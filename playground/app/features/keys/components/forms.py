@@ -5,6 +5,22 @@ from app.features.keys.state import KeysState
 from app.shared.components.forms import entity_form_input_field
 
 
+def keys_settings_form_fields() -> rx.Component:
+    """Fields of the key settings form."""
+    return rx.grid(
+        entity_form_input_field(
+            label="Name",
+            value=KeysState.entity.name,
+            on_change=lambda value: KeysState.set_edit_entity_attribut("name", value),
+            disabled=KeysState.edit_entity_loading,
+            placeholder="Enter key name",
+        ),
+        columns="1",
+        spacing=SPACING_MEDIUM,
+        width="100%",
+    )
+
+
 def keys_create_form_fields() -> rx.Component:
     """Fields of the key create form."""
     return rx.grid(

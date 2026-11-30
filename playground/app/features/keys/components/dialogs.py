@@ -14,8 +14,9 @@ from app.core.variables import (
     SPACING_TINY,
     TEXT_SIZE_LABEL,
 )
+from app.features.keys.components.forms import keys_settings_form_fields
 from app.features.keys.state import KeysState
-from app.shared.components.dialogs import entity_delete_dialog
+from app.shared.components.dialogs import entity_delete_dialog, entity_settings_dialog
 
 
 def keys_created_dialog() -> rx.Component:
@@ -94,6 +95,14 @@ def keys_created_dialog() -> rx.Component:
         ),
         open=KeysState.is_created_dialog_open,
         on_open_change=KeysState.handle_created_dialog_change,
+    )
+
+
+def keys_settings_dialog() -> rx.Component:
+    return entity_settings_dialog(
+        state=KeysState,
+        title="Rename key",
+        fields=keys_settings_form_fields(),
     )
 
 

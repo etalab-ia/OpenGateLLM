@@ -1,7 +1,7 @@
 import reflex as rx
 
 from app.core.variables import SELECT_MEDIUM_WIDTH, SPACING_SMALL, TEXT_SIZE_LABEL, TEXT_SIZE_LARGE
-from app.features.keys.components.dialogs import keys_delete_dialog
+from app.features.keys.components.dialogs import keys_delete_dialog, keys_settings_dialog
 from app.features.keys.models import Key
 from app.features.keys.state import KeysState
 from app.shared.components.lists import entity_list, entity_row
@@ -124,6 +124,7 @@ def keys_list() -> rx.Component:
         no_entities_message="No keys yet",
         no_entities_description="Create your first key to get started",
         delete_dialog=keys_delete_dialog(),
+        settings_dialog=keys_settings_dialog(),
         filters=key_filters(),
         pagination=True,
         sorting=True,

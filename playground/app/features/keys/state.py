@@ -224,6 +224,69 @@ class KeysState(EntityState):
             yield
 
     ############################################################
+    # Entity settings
+    ############################################################
+    entity: Key = Key()
+
+    @rx.event
+    def set_entity_settings(self, entity: Key):
+        """Set entity settings."""
+        self.entity = entity.model_copy()
+
+    @rx.event
+    def set_edit_entity_attribut(self, attribute: str, value: str | bool | None):
+        """Set edit entity attributes."""
+        if isinstance(value, str):
+            setattr(self.entity, attribute, value.strip())
+        else:
+            setattr(self.entity, attribute, value)
+
+    @rx.var
+    def is_settings_entity_dialog_open(self) -> bool:
+        """Check if settings dialog should be open."""
+        return self.entity.id is not None
+
+    @rx.event
+    def handle_settings_entity_dialog_change(self, is_open: bool):
+        """Handle settings dialog open/close state change."""
+        if not is_open:
+            self.entity = Key()
+
+    @rx.event
+    async def edit_entity(self):
+        """Rename a key."""
+        if not (self.entity.name or "").strip():
+            yield rx.toast.warning("Name is required", position="bottom-right")
+            return
+
+        self.edit_entity_loading = True
+        yield
+
+        payload = {"name": self.entity.name}
+
+        response = None
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.patch(
+                    url=f"{self.opengatellm_url}/v1/keys/{self.entity.id}",
+                    json=payload,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    timeout=self.opengatellm_timeout,
+                )
+                response.raise_for_status()
+
+                self.handle_settings_entity_dialog_change(is_open=False)
+                yield rx.toast.success("Key renamed successfully", position="bottom-right")
+                async for event in self.load_entities():
+                    yield event
+
+        except Exception as e:
+            yield httpx_error_toast(exception=e, response=response)
+        finally:
+            self.edit_entity_loading = False
+            yield
+
+    ############################################################
     # Pagination & filters
     ############################################################
     page: int = 1
