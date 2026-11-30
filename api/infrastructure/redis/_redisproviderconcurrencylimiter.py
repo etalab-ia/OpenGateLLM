@@ -163,6 +163,8 @@ class RedisProviderConcurrencyLimiter(ProviderConcurrencyLimiter):
         heartbeat.cancel()
 
         try:
+            # must stay the first await: on a client disconnect the request is cancelled at the first suspension,
+            # and the ZREM is sent before the cancellation lands, so the place is freed at once
             await self.redis_client.zrem(self._load_key(reservation.provider.id), reservation.request_id)
         except RedisError:
             level = logging.DEBUG if self._redis_is_unreachable else logging.ERROR
