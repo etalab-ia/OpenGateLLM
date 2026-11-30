@@ -13,7 +13,12 @@ import tiktoken
 from tiktoken.core import Encoding
 
 from api.dependencies import get_postgres_session
-from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelVectorSizeError, ModelNotFoundError
+from api.domain.model.errors import (
+    InconsistentModelMaxContextLengthError,
+    InconsistentModelQosLimitError,
+    InconsistentModelVectorSizeError,
+    ModelNotFoundError,
+)
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderInvalidResponseError, ProviderNotReachableError
 from api.domain.router.errors import RouterNameAlreadyExistsError
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
@@ -33,6 +38,7 @@ from api.infrastructure.postgres import (
     PostgresUsageRepository,
     PostgresUserRepository,
 )
+from api.infrastructure.redis import RedisCommandDeniedError, RedisProviderConcurrencyLimiter
 from api.use_cases.admin import (
     BootstrapAdminCommand,
     BootstrapAdminUseCase,
@@ -59,6 +65,7 @@ async def lifespan(app: FastAPI):
     configuration = app.state.configuration
 
     global_context.redis_pool = await create_redis_pool(configuration)
+    await check_redis_permissions(global_context.redis_pool)
     global_context.openfga_client = await create_openfga_client(configuration)
     global_context.postgres_engine = create_postgres_engine(configuration)
     global_context.postgres_session_factory = create_postgres_session_factory(engine=global_context.postgres_engine)
@@ -94,6 +101,17 @@ async def create_redis_pool(configuration: Configuration) -> redis.ConnectionPoo
         raise RuntimeError("Redis database is not reachable.")
     await client.aclose()
     return pool
+
+
+async def check_redis_permissions(pool: redis.ConnectionPool) -> None:
+    async with redis.Redis(connection_pool=pool) as client:
+        result = await RedisProviderConcurrencyLimiter(redis_client=client).check_permissions()
+
+    match result:
+        case RedisCommandDeniedError() as error:
+            logger.error("%s. The API starts without enforcing them.", error.message)
+        case None:
+            logger.info("Redis allows every command the provider limits need.")
 
 
 def create_postgres_engine(configuration: Configuration) -> AsyncEngine:
@@ -182,6 +200,10 @@ async def bootstrap_models(configuration: Configuration, postgres_session: Async
             raise RuntimeError(f"Inconsistent model vector size ({error.router_name}).")
         case InconsistentModelMaxContextLengthError() as error:
             raise RuntimeError(f"Inconsistent model max context length ({error.router_name}).")
+        case InconsistentModelQosLimitError() as error:
+            raise RuntimeError(
+                f"Inconsistent qos_limit ({error.router_name}): the open providers of a model must all have a qos_limit, or none of them."
+            )
 
 
 def map_models_to_routers_to_create(models: list[ModelConfiguration]) -> list[RouterToCreate]:

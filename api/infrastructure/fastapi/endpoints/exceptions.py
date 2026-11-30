@@ -16,6 +16,17 @@ class InconsistentModelMaxContextLengthHTTPException(HTTPException):
         )
 
 
+class InconsistentModelQosLimitHTTPException(HTTPException):
+    status_code = 400
+    detail = "Inconsistent qos_limit for router {router_id}: its open providers must all have a qos_limit, or none of them."
+
+    def __init__(self, router_id: int) -> None:
+        super().__init__(
+            status_code=self.status_code,
+            detail=f"Inconsistent qos_limit for router {router_id}: its open providers must all have a qos_limit, or none of them.",
+        )
+
+
 class InconsistentModelVectorSizeHTTPException(HTTPException):
     status_code = 400
     detail = "Inconsistent vector size for {model_name}. Expected: {expected_size}. Actual: {actual_size}"
@@ -307,6 +318,14 @@ class FileSizeLimitExceededHTTPException(HTTPException):
 
 
 # 422
+class TextNotTokenizableHTTPException(HTTPException):
+    status_code = 422
+    detail = "The prompt cannot be tokenized: it may contain a run of whitespace too long to process."
+
+    def __init__(self) -> None:
+        super().__init__(status_code=self.status_code, detail=self.detail)
+
+
 class WrongModelTypeHTTPException(HTTPException):
     status_code = 422
     detail = "Model has wrong type. Expected: {expected_type}. Actual: {actual_type}."

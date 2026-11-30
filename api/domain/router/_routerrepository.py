@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
-from api.domain import SortField, SortOrder
-from api.domain.router.entities import Router, RouterPage, RouterType
+from api.domain import RouterType, SortField, SortOrder
+from api.domain.router.entities import Router, RouterPage
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, RouterNotFoundError
 
 
@@ -23,6 +23,10 @@ class RouterRepository(ABC):
     @abstractmethod
     async def get_router_by_id(self, router_id: int) -> Router | RouterNotFoundError:
         pass
+
+    @abstractmethod
+    async def lock_and_get_router_by_id(self, router_id: int) -> Router | RouterNotFoundError:
+        """Locks the router until the end of the transaction: every create or update of its providers goes through this lock."""
 
     @abstractmethod
     async def get_router_by_name_or_alias(self, name_or_alias: str) -> Router | RouterNotFoundError:

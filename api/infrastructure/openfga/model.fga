@@ -8,10 +8,22 @@ type platform
     define admin: [user]
 
     define can_create_organization: admin
+    define can_read_organization: admin
+
     define can_create_user: admin
-    define can_delete_user: admin
     define can_read_user: admin
     define can_update_user: admin
+    define can_delete_user: admin
+
+    define can_create_router: admin
+    define can_read_router: admin
+    define can_update_router: admin
+    define can_delete_router: admin
+
+    define can_create_role: admin
+    define can_read_role: admin
+    define can_update_role: admin
+    define can_delete_role: admin
 
 type organization
   relations

@@ -1,6 +1,7 @@
 import pytest
 import tiktoken
 
+from api.domain.model.errors import TextNotTokenizableError
 from api.infrastructure.tiktoken import TiktokenModelTokenizer
 
 
@@ -60,3 +61,25 @@ class TestTiktokenModelTokenizer:
 
         # Assert
         assert result == len(encoding.encode(" ".join(texts).strip()))
+
+    def test_should_count_a_special_token_as_ordinary_text_when_a_text_contains_one(self, tokenizer):
+        # Arrange
+        text = "a <|endoftext|> b"
+        encoding = tiktoken.get_encoding("gpt2")
+
+        # Act
+        result = tokenizer.compute_tokens(texts=[text])
+
+        # Assert
+        assert result == len(encoding.encode(text, disallowed_special=()))
+        assert result > len(encoding.encode(text, allowed_special="all"))
+
+    def test_should_return_a_text_not_tokenizable_error_when_tiktoken_cannot_encode_the_text(self, tokenizer):
+        # Arrange: tiktoken 0.14.0 runs out of regex stack on a run of 1M spaces
+        texts = ["Repeat after me: " + " " * 1_000_000 + "a"]
+
+        # Act
+        result = tokenizer.compute_tokens(texts=texts)
+
+        # Assert
+        assert result == TextNotTokenizableError()

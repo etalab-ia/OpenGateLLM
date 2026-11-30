@@ -51,7 +51,12 @@ class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCo
             case error:
                 return error
 
-        estimated_prompt_tokens = self.model_tokenizer.compute_tokens(texts=command.get_prompts())
+        result = self.model_tokenizer.compute_tokens(texts=command.get_prompts())
+        match result:
+            case int() as estimated_prompt_tokens:
+                pass
+            case error:
+                return error
 
         result = await self._get_remaining_rate_limits(
             authenticated_user=authenticated_user, router=router, estimated_prompt_tokens=estimated_prompt_tokens
@@ -65,12 +70,10 @@ class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCo
         request_id = self.usage_context.get_request_id()
 
         if command.stream:
-            providers = await self.provider_repository.get_all_providers_of_router(router_id=router.id)
             request = ProviderRequest(id=request_id, endpoint=self.ENDPOINT, payload=command.payload)
 
             result = await self._reserve_provider(
-                providers=providers,
-                retries_before_reject=router.qos_retries_before_reject,
+                router=router,
                 request_id=request_id,
             )
             match result:
