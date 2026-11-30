@@ -237,7 +237,24 @@ class TestGetUsageBucketsPage:
         assert oldest.total_tokens == 40
         assert oldest.cost == pytest.approx(0.15)
         assert oldest.requests == 2
-        assert oldest.impacts == EnvironmentalImpacts(kWh=0.015, kgCO2eq=0.03)
+        assert oldest.impacts.kWh == pytest.approx(0.015)
+        assert oldest.impacts.kgCO2eq == pytest.approx(0.03)
+
+    async def test_should_keep_eight_decimal_precision_when_aggregating_impacts(self, repository, db_session):
+        # Arrange
+        user = UserSQLFactory()
+        UsageSQLFactory(user=user, created=DAY.replace(hour=10), kwh=1.2e-7, kgco2eq=5e-8)
+        UsageSQLFactory(user=user, created=DAY.replace(hour=11), kwh=3.4e-7, kgco2eq=2.5e-8)
+        await db_session.flush()
+
+        # Act
+        start_time, end_time = _window()
+        result = await repository.get_usage_buckets_page(user_id=user.id, start_time=start_time, end_time=end_time, offset=0, limit=10)
+
+        # Assert
+        bucket = result.data[0]
+        assert bucket.impacts.kWh == pytest.approx(4.6e-7, abs=1e-12)
+        assert bucket.impacts.kgCO2eq == pytest.approx(7.5e-8, abs=1e-12)
 
     async def test_omits_days_with_no_usage(self, repository, db_session):
         user = UserSQLFactory()

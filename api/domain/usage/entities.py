@@ -7,11 +7,6 @@ class EnvironmentalImpacts(BaseModel):
     kWh: float = 0.0
     kgCO2eq: float = 0.0
 
-    @field_validator("kWh", "kgCO2eq")
-    @classmethod
-    def round_to_six_decimals(cls, value: float) -> float:
-        return round(number=value, ndigits=6)
-
 
 class PromptTokensDetails(BaseModel):
     cached_tokens: int = 0

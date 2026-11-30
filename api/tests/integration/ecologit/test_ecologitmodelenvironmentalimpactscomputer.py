@@ -129,3 +129,72 @@ class TestEcologitModelEnvironmentalImpactsComputer:
 
         # Assert
         assert result == EnvironmentalImpacts(kWh=0.0, kgCO2eq=0.0)
+
+    def test_should_round_impacts_to_eight_decimals_when_values_have_more_digits(self, computer, mocker):
+        # Arrange
+        mocker.patch(
+            "api.infrastructure.ecologit._ecologitmodelenvironmentalimpactscomputer.electricity_mixes.find_electricity_mix",
+            return_value=SimpleNamespace(adpe=1, pe=2, gwp=3, wue=4),
+        )
+        mocker.patch(
+            "api.infrastructure.ecologit._ecologitmodelenvironmentalimpactscomputer.compute_llm_impacts",
+            return_value=SimpleNamespace(energy=SimpleNamespace(value=1.234567891234), gwp=SimpleNamespace(value=0.000123456789)),
+        )
+
+        # Act
+        result = computer.compute(
+            model_active_params=7,
+            model_total_params=7,
+            model_zone=HostingZone.WOR,
+            completion_tokens=1000,
+            request_latency=12000,
+        )
+
+        # Assert
+        assert result == EnvironmentalImpacts(kWh=1.23456789, kgCO2eq=0.00012346)
+
+    def test_should_keep_small_nonzero_impacts_when_they_fit_in_eight_decimals(self, computer, mocker):
+        # Arrange
+        mocker.patch(
+            "api.infrastructure.ecologit._ecologitmodelenvironmentalimpactscomputer.electricity_mixes.find_electricity_mix",
+            return_value=SimpleNamespace(adpe=1, pe=2, gwp=3, wue=4),
+        )
+        mocker.patch(
+            "api.infrastructure.ecologit._ecologitmodelenvironmentalimpactscomputer.compute_llm_impacts",
+            return_value=SimpleNamespace(energy=SimpleNamespace(value=3.4e-7), gwp=SimpleNamespace(value=5e-8)),
+        )
+
+        # Act
+        result = computer.compute(
+            model_active_params=7,
+            model_total_params=7,
+            model_zone=HostingZone.WOR,
+            completion_tokens=1000,
+            request_latency=12000,
+        )
+
+        # Assert
+        assert result == EnvironmentalImpacts(kWh=3.4e-7, kgCO2eq=5e-8)
+
+    def test_should_round_to_zero_when_impacts_are_below_eight_decimals(self, computer, mocker):
+        # Arrange
+        mocker.patch(
+            "api.infrastructure.ecologit._ecologitmodelenvironmentalimpactscomputer.electricity_mixes.find_electricity_mix",
+            return_value=SimpleNamespace(adpe=1, pe=2, gwp=3, wue=4),
+        )
+        mocker.patch(
+            "api.infrastructure.ecologit._ecologitmodelenvironmentalimpactscomputer.compute_llm_impacts",
+            return_value=SimpleNamespace(energy=SimpleNamespace(value=1.2e-9), gwp=SimpleNamespace(value=4e-10)),
+        )
+
+        # Act
+        result = computer.compute(
+            model_active_params=7,
+            model_total_params=7,
+            model_zone=HostingZone.WOR,
+            completion_tokens=1000,
+            request_latency=12000,
+        )
+
+        # Assert
+        assert result == EnvironmentalImpacts(kWh=0.0, kgCO2eq=0.0)
