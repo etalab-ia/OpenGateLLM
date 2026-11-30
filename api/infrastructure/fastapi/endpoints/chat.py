@@ -46,10 +46,12 @@ router = APIRouter(prefix="/v1", tags=[RouterName.CHAT.title()])
 async def _as_stream_chunks(chunks: AsyncGenerator[ProviderChunkResponse]) -> AsyncGenerator[StreamChunk]:
     first_chunk = True
 
+    # async for does not close what it consumes: a disconnect must reach the use case's finally, which bills the delivered tokens
     async with aclosing(chunks):
         async for chunk in chunks:
             failed = chunk.status_code // 100 != 2
 
+            # the response status comes from the first chunk, so it goes unframed: it is the body the client parses
             if failed and first_chunk:
                 yield chunk.content, chunk.status_code
                 return
