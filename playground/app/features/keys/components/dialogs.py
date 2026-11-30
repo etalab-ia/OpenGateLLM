@@ -111,4 +111,5 @@ def keys_delete_dialog() -> rx.Component:
         state=KeysState,
         title="Revoke key",
         description="Are you sure you want to revoke this key? It will no longer be usable.",
+        confirm_label="Revoke",
     )

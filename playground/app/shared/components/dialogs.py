@@ -42,7 +42,7 @@ def entity_settings_dialog(state: rx.State, title: str, fields: rx.grid, descrip
     )
 
 
-def entity_delete_dialog(state: rx.State, title: str, description: str) -> rx.Component:
+def entity_delete_dialog(state: rx.State, title: str, description: str, confirm_label: str = "Delete") -> rx.Component:
     """Dialog for deleting an entity."""
     return rx.alert_dialog.root(
         rx.alert_dialog.content(
@@ -58,7 +58,7 @@ def entity_delete_dialog(state: rx.State, title: str, description: str) -> rx.Co
                 ),
                 rx.alert_dialog.action(
                     rx.button(
-                        "Delete",
+                        confirm_label,
                         on_click=lambda: state.delete_entity(),
                         color_scheme="red",
                         loading=state.delete_entity_loading,
