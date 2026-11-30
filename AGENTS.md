@@ -56,7 +56,7 @@ Reference implementations of these patterns:
 
 Self-service `/v1/keys` reuses the admin key use cases (`CreateKeyUseCase`, `GetKeysUseCase`, `GetOneKeyUseCase`, `UpdateKeyUseCase`, `DeleteKeyUseCase`). Pass `user_id=authenticated_user.id` on the command to scope the operation to the current user. Admin get-one omits `user_id` (it defaults to `None`) so it can load any key. `PATCH /v1/keys/{id}` updates the name; `DELETE` revokes the key (it stays in the database and cannot be reactivated).
 
-Self-service `/v1/organizations/me` reuses `GetOneOrganizationUseCase` with `organization_id=authenticated_user.organization_id`. Later org routes land in the same module (`api/infrastructure/fastapi/endpoints/organizations.py`).
+Self-service `/v1/organizations/me` has its own `GetMyOrganizationUseCase` (`api/use_cases/organizations/`), called with `organization_id=authenticated_user.organization_id` and no permission check: unlike the admin `GetOneOrganizationUseCase`, it does not ask OpenFGA. Later org routes land in the same module (`api/infrastructure/fastapi/endpoints/organizations.py`).
 
 
 ---
@@ -502,7 +502,7 @@ Two session factories. Choose **in the use-case factory** in `api/dependencies.p
 | `get_postgres_session`            | transactional `AsyncSession` | Admin CRUD, auth login/SSO, bootstrap, anything with `@with_lock` or multi-statement atomicity |
 | `get_autocommit_postgres_session` | `AutocommitSession`          | Use cases that call AI models (provider forward / inference)                                   |
 
-**Why:** a transactional session stays checked out and `idle in transaction` for the whole request. Inference can take minutes and pin a pool connection. `AutocommitSession` commits after each `execute` / `scalar` / `get`, so the connection returns to the pool **before** the provider call. Everything wired to it is a read — the router and provider lookups, and the `AccessController` key and user lookups. Writes and multi-statement work take the transactional factory.
+**Why:** a transactional session stays checked out and `idle in transaction` for the whole request. Inference can take minutes and pin a pool connection. `AutocommitSession` commits after each `execute` / `scalar` / `get`, so the connection returns to the pool **before** the provider call. Everything wired to it is a read — the router lookup (which loads the router's providers), and the `AccessController` key and user lookups. Writes and multi-statement work take the transactional factory.
 
 Autocommit wiring:
 
@@ -515,7 +515,6 @@ def create_embeddings_use_case_factory(
     ...
 ) -> CreateEmbeddingsUseCase:
     return CreateEmbeddingsUseCase(
-        provider_repository=_provider_repository(postgres_session),
         router_repository=_router_repository(postgres_session),
         ...
     )
@@ -539,6 +538,7 @@ When adding a model-forward use case, also add a `ForwardScenario` in `api/tests
 - **Adapter:** `api/infrastructure/postgres/_postgres<entity>repository.py` — SQLAlchemy, maps `IntegrityError` → domain errors. `<entity>` is **singular** (`_postgreskeyrepository.py`, `_postgresrouterrepository.py`). `_postgresrolesrepository.py` and `_postgresusersrepository.py` predate the rule — do not copy their plural
 - **Pagination:** `EntitiesPage["Entity"]` alias (e.g. `RolePage = EntitiesPage["Role"]`). List queries use `func.count().over().label("total")` plus `fetch_page_with_total` (see `_postgreskeyrepository.py`)
 - `@with_lock` needs a transactional session — never wire a locked method through `get_autocommit_postgres_session`
+- A rule checked on a router's providers is checked and written under one lock: a create or an update loads the router it writes to with `lock_and_get_router_by_id`. Only that router is locked: a delete cannot break the rule, nor can a provider leaving its router. The create holds the lock while it probes the provider: provider writes are rare (less than one a week), so a concurrent write to the same router waiting for the probe costs less than reading the router twice
 - No `*` keyword-only separator on method signatures
 
 ### `IntegrityError` mapping
@@ -574,7 +574,7 @@ Reference: `ModelQuery` / `ModelView` / `PostgresModelQuery` (models API), `Auth
 
 A view is read-only: no `update_*` methods, no domain invariants. It may carry the id of the aggregate it was projected from (`ModelView.router_id`) so the use case can run access control on it.
 
-**Do not put a derived field on an entity just to expose it.** `vector_size` and `max_context_length` belong to `Provider`; `Router` does not mirror them. Consistency between providers of the same router is checked in the use case by reading the router's existing providers, and the models API reads the capability from the provider through `ModelQuery`.
+**Do not put a derived field on an entity just to expose it.** `vector_size` and `max_context_length` belong to `Provider`; `Router` does not mirror them. Consistency between providers of the same router is a rule of the `Providers` collection, which the use cases ask through `Router` (`check_new_provider` for a provider not created yet, `check_provider` for one that changes or moves), and the models API reads the capability from the provider through `ModelQuery`.
 
 ---
 
@@ -704,26 +704,36 @@ inconsistency is a bug.
 `AccessController` (`api/infrastructure/fastapi/accesscontroller.py`) takes `only_admin` and `allow_expired`, both
 `False` by default; `only_admin=True` reads `user.is_admin` — the Postgres role, not a relation.
 
-Today **only `POST` and `DELETE` on `/v1/admin/organizations`, and `GET` (list and get-one), `POST`, `PATCH` and `DELETE`
-on `/v1/admin/users`, ask OpenFGA**. They are the admin routes guarded by a bare `AccessController()`; the other organization routes still carry
-`AccessController(only_admin=True)`. Never put both on one route: two
-sources of truth for the same decision drift, and `only_admin` short-circuits any rule that would let a non-admin
-through (an organization member reading their own organization, for one).
+Today **only `GET` (list and get-one), `POST`, `PATCH` and `DELETE` on `/v1/admin/organizations`, `GET` (list and get-one), `POST`, `PATCH`
+and `DELETE` on `/v1/admin/users`, `GET` (list and get-one), `POST`, `PATCH` and `DELETE` on `/v1/admin/routers`, and `GET` (list and get-one), `POST`, `PATCH` and `DELETE` on `/v1/admin/roles`, ask
+OpenFGA**. They are the admin routes guarded by a bare
+`AccessController()`. Never put both on one route: two sources of truth for the same decision drift, and `only_admin` short-circuits any
+rule that would let a non-admin through (an organization member reading their own organization, for one).
 
-**What is actually wired.** Eight relations the model declares are reached by code:
+**What is actually wired.** Eighteen relations the model declares are reached by code:
 
-| Relation                                  | Written by                                                                                                       | Checked by                             |
-|-------------------------------------------|------------------------------------------------------------------------------------------------------------------|----------------------------------------|
-| `platform:api#admin@user:<id>`            | `BootstrapAdminUseCase`, at every start-up; `CreateUserUseCase`, admin role only; deleted by `DeleteUserUseCase` | — (only via the rules below)           |
-| `platform:api#can_create_organization`    | computed from `admin`, never written                                                                             | `CreateOrganizationUseCase`            |
-| `platform:api#can_create_user`            | computed from `admin`, never written                                                                             | `CreateUserUseCase`                    |
-| `platform:api#can_delete_user`            | computed from `admin`, never written                                                                             | `DeleteUserUseCase`                    |
-| `platform:api#can_read_user`              | computed from `admin`, never written                                                                             | `GetUsersUseCase`, `GetOneUserUseCase` |
-| `platform:api#can_update_user`            | computed from `admin`, never written                                                                             | `UpdateUserUseCase`                    |
-| `organization:<id>#platform@platform:api` | `CreateOrganizationUseCase` on creation, deleted by `DeleteOrganizationUseCase`                                  | — (only via the rule below)            |
-| `organization:<id>#can_delete`            | computed from `admin from platform`, never written                                                               | `DeleteOrganizationUseCase`            |
+| Relation                                  | Written by                                                                                                       | Checked by                                             |
+|-------------------------------------------|------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
+| `platform:api#admin@user:<id>`            | `BootstrapAdminUseCase`, at every start-up; `CreateUserUseCase`, admin role only; deleted by `DeleteUserUseCase` | — (only via the rules below)                           |
+| `platform:api#can_read_organization`      | computed from `admin`, never written                                                                             | `GetOrganizationsUseCase`, `GetOneOrganizationUseCase` |
+| `platform:api#can_create_organization`    | computed from `admin`, never written                                                                             | `CreateOrganizationUseCase`                            |
+| `platform:api#can_create_user`            | computed from `admin`, never written                                                                             | `CreateUserUseCase`                                    |
+| `platform:api#can_create_router`          | computed from `admin`, never written                                                                             | `CreateRouterUseCase`                                  |
+| `platform:api#can_delete_router`          | computed from `admin`, never written                                                                             | `DeleteRouterUseCase`                                  |
+| `platform:api#can_update_router`          | computed from `admin`, never written                                                                             | `UpdateRouterUseCase`                                  |
+| `platform:api#can_delete_user`            | computed from `admin`, never written                                                                             | `DeleteUserUseCase`                                    |
+| `platform:api#can_read_user`              | computed from `admin`, never written                                                                             | `GetUsersUseCase`, `GetOneUserUseCase`                 |
+| `platform:api#can_update_user`            | computed from `admin`, never written                                                                             | `UpdateUserUseCase`                                    |
+| `platform:api#can_read_router`            | computed from `admin`, never written                                                                             | `GetRoutersUseCase`, `GetOneRouterUseCase`             |
+| `platform:api#can_create_role`            | computed from `admin`, never written                                                                             | `CreateRoleUseCase`                                    |
+| `platform:api#can_read_role`              | computed from `admin`, never written                                                                             | `GetRolesUseCase`, `GetOneRoleUseCase`                 |
+| `platform:api#can_update_role`            | computed from `admin`, never written                                                                             | `UpdateRoleUseCase`                                    |
+| `platform:api#can_delete_role`            | computed from `admin`, never written                                                                             | `DeleteRoleUseCase`                                    |
+| `organization:<id>#platform@platform:api` | `CreateOrganizationUseCase` on creation, deleted by `DeleteOrganizationUseCase`                                  | — (only via the rule below)                            |
+| `organization:<id>#can_delete`            | computed from `admin from platform`, never written                                                               | `DeleteOrganizationUseCase`                            |
+| `organization:<id>#can_update`            | computed from `admin from platform`, never written                                                               | `UpdateOrganizationUseCase`                            |
 
-`can_read` and `can_update` exist in `model.fga` **and** in `OrganizationRelation`, and nothing reads them yet. The schema is ahead of the code on purpose: adding the
+`can_read` exists in `model.fga` **and** in `OrganizationRelation`, and nothing reads it yet. The schema is ahead of the code on purpose: adding the
 route that needs one is the work, not the modelling.
 
 **Three layers, narrowest first.**
@@ -777,7 +787,8 @@ renamed relation turns every check into a silent `false`. The deployment repo ow
 **Publishing the model is a start-up step, but it happens once, before the workers fork.** `scripts/startup_api.sh`
 runs `scripts/setup_openfga.sh` before starting gunicorn; it can also be run on its own. Unlike the Alembic migrations,
 which a deployment runs once before starting the API containers (`db-migrate` in `compose.example.yml`), it still runs
-in every API container, where the diff below keeps a restart from appending a version. It uses the `fga`
+in every API container, where the diff below keeps a restart from appending a version. `db-migrate` runs it too, before
+the OpenFGA data migrations, which need the published model. It uses the `fga`
 CLI alone: it looks the store up by name (creating it if missing), then compares the published model with `model.fga` and writes a new version **only when they differ**.
 
 The configuration file is the only source of the connection. The script reads `dependencies.openfga` from
@@ -802,6 +813,22 @@ before the API starts, so it would otherwise publish the model to an arbitrary o
 or admin from platform` is a question you ask, and writing it returns a 400. In this model the `can_*` prefix marks
 exactly the non-writable relations. A check, by contrast, accepts any relation.
 
+**Relations are grouped by resource, in CRUD order.** In `model.fga` and in the relation enums
+(`api/domain/authorization/entities.py`), the stored relations of a type come first (`admin`, `platform`, `member`),
+then one block per resource, in the order create, read, update, delete, then any other verb of that resource
+(`can_add_member`, `can_remove_member`). In `model.fga` a blank line separates the blocks; the enums follow the same
+order. A new relation goes into the block of its resource, never appended at the end, so the relations of one resource
+are never scattered among those of another.
+
+```
+define can_create_router: admin
+define can_read_router: admin
+define can_update_router: admin
+define can_delete_router: admin
+
+define can_create_role: admin
+```
+
 **Objects are typed; tuple direction is on you.** Build each side through `AuthorizationObject.platform()` /
 `.organization(id)` / `.user(id)`, never as a formatted string — a typo in a hand-written `"organization:42"` yields a
 silent `false`, not an error. The platform is a singleton, `platform:api` (`PLATFORM_ID`). `RelationTuple` carries no
@@ -811,9 +838,9 @@ organization` therefore means `organization:42#platform@platform:api`, and writi
 (`relation 'platform#platform' not found`).
 
 **Creation is checked on the platform.** A permission is checked against an object, and the object does not exist yet
-when it is being created — so `can_create_organization` and `can_create_user` live on `platform:api`. Anything acting on an existing
-organization belongs on `organization:<id>`. A list has no single object either, so `can_read_user` lives on the
-platform too: all or 403, with pagination and filters left to Postgres. Get-one reuses it through
+when it is being created — so `can_create_organization`, `can_create_user`, `can_create_router` and `can_create_role` live on `platform:api`. Anything
+actioning on an existing organization belongs on `organization:<id>`. A list has no single object either, so `can_read_user` lives
+on the platform too: all or 403, with pagination and filters left to Postgres. Get-one reuses it through
 `UserAuthorization.can_read_user(user_id, target_user_id)`: the adapter ignores the target today, so a finer rule later changes the
 adapter and `model.fga`, not the use case.
 
@@ -824,8 +851,8 @@ Postgres transaction back, so it cannot leave an organization no one can reach.
 **Unregistering the organization is part of deleting it, mirrored.** `DeleteOrganizationUseCase` checks
 `organization:<id>#can_delete` first, then `unregister_organization` removes `organization:<id>#platform@platform:api` *after* the row and *before*
 returning success, so a failed delete rolls the row back. The check runs before the existence lookup: an organization
-that was never registered — an unknown id, or one created before OpenFGA and not yet backfilled by the deployment repo's
-`m002_organizations_platform.py` — answers 403, not 404.
+that was never registered — an unknown id, or one created before OpenFGA and not yet backfilled by
+`m002_organizations_platform` (see [OpenFGA data migrations](#openfga-data-migrations)) — answers 403, not 404.
 
 **Never fail open.** The port returns a plain `bool`. An OpenFGA outage raises out of the adapter and surfaces as a 500:
 deliberately unhandled for now, but never swallowed into a `False`, which would read as a denial and hide the outage.
@@ -863,13 +890,43 @@ registration it removes is guaranteed by the `can_delete` check, so a missing on
 
 Those are the only paths. A user created with an admin role by SSO login, or promoted or demoted through
 `PATCH /users` or `PATCH /roles`, writes or removes no tuple, so OpenFGA drifts from the Postgres role until
-something projects one onto the other — still missing. The deployment repo's `openfga_migrations` role backfills the
-admins present when it runs (`m001_platform_admins.py`): a photograph, not a projection.
+something projects one onto the other — still missing. `m001_platform_admins` backfills the admins present when it
+runs (see [OpenFGA data migrations](#openfga-data-migrations)): a photograph, not a projection.
 
 **Nothing above is covered by tests, with three exceptions.** `api/tests/store.fga.yaml` does not exist yet, so
 `fga model test --tests api/tests/store.fga.yaml` fails for the moment; CI does not validate `model.fga` either (issue #1209). The exceptions are the
 unit tests of `BootstrapAdminUseCase`, `CreateUserUseCase` and `DeleteUserUseCase`, which do cover the grant and the
 revoke: which branches write or remove it, and which must not.
+
+### OpenFGA data migrations
+
+A PR adding a relation that rows already in Postgres must hold ships, in the same PR, the data migration that writes
+it for them — as it would an Alembic revision for a new column. Decision and rationale: `adr/2026-11-20-openfga-data-migrations.md`.
+
+| What | Where |
+|------|-------|
+| Migrations | `api/infrastructure/openfga/migrations/m<NNN>_<slug>.py`, next to `model.fga` |
+| Runner | `python -m api.infrastructure.openfga.migrations [--dry-run] [--only m<NNN>_<slug>]` (`__main__.py`) |
+| OpenFGA client | `OpenFgaMigrationClient` (`_openfgamigrationclient.py`): store and latest model resolved by name, `check`, `write` |
+| Deployment | `db-migrate` in `compose.example.yml`: Alembic upgrade, then `scripts/setup_openfga.sh`, then the runner |
+| Tests | none: a migration ships without tests, check it with `--dry-run` instead |
+
+A migration is a module exposing `DESCRIPTION: str` and `async def run(connection: asyncpg.Connection, openfga:
+OpenFgaMigrationClient, dry_run: bool) -> dict[str, int]`. The runner reads only `dependencies.postgres` and
+`dependencies.openfga` from `CONFIG_FILE` (`get_postgres_dependency`, `get_openfga_dependency`), like Alembic, so a
+deployment does not hand it the other secrets the file interpolates. It runs every `mNNN_*` module in name order and
+exits non-zero if any of them failed, which keeps the API from starting.
+
+- **Raw SQL reads, SDK writes.** The rows come from Postgres through `asyncpg` and plain SQL, the tuples go through the
+  OpenFGA API — never into OpenFGA's own tables, whose schema is internal to it.
+- **Idempotent and additive.** No ledger: every deployment re-runs every migration, so each one `check`s a tuple before
+  writing it, and never deletes one. A second run reports `granted=0`. `--dry-run` checks without writing.
+- **Frozen, like an Alembic revision.** Object types and relations are string constants of the module, not
+  `AuthorizationObject` or the relation enums: a later rename must not change what an old migration wrote.
+- **Never drop what a migration reads.** The source rows stay in Postgres; an Alembic contract that removes a table or
+  column a migration still reads waits until that migration is deleted.
+- **Temporary.** A migration is deleted once every supported release has run it; the window is not defined yet.
+- How a renamed or removed relation gets its old tuples deleted is not settled: until it is, a migration only adds.
 
 ---
 

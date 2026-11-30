@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
+from api.domain import RouterType
 from api.domain.role.entities import LimitType
-from api.domain.router.entities import RouterType
 
 
 @dataclass
@@ -33,7 +33,27 @@ class RouterHasWrongTypeError:
 
 
 @dataclass
+class UserCannotCreateRouterError:
+    user_id: int
+
+
+@dataclass
+class UserCannotDeleteRouterError:
+    user_id: int
+
+
+@dataclass
+class UserCannotUpdateRouterError:
+    user_id: int
+
+
+@dataclass
 class RouterRateLimitExceededError:
     id: int
     limit_type: LimitType
     headers: dict[str, str]
+
+
+@dataclass
+class UserCannotReadRouterError:
+    user_id: int

@@ -7,16 +7,15 @@ import pytest
 
 from api.domain import ForwardablePayload
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
-from api.domain.model.errors import TooBusyModelError
+from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
 from api.domain.provider import (
     ProviderClient,
     ProviderConcurrencyLimiter,
     ProviderLimitsCannotBeEnforced,
-    ProviderRepository,
     ProviderReservation,
     ProviderReservationRefused,
 )
-from api.domain.provider.entities import ProviderEndpoint, ProviderJsonResponse, ProviderLoads, ProviderResponse, ProviderType
+from api.domain.provider.entities import ProviderEndpoint, ProviderJsonResponse, ProviderLoads, ProviderResponse, Providers, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
 from api.domain.role.entities import Limit, LimitType
 from api.domain.router import RouterRateLimiter, RouterRepository
@@ -89,11 +88,6 @@ def provider_concurrency_limiter():
 
 
 @pytest.fixture
-def provider_repository():
-    return create_autospec(ProviderRepository, instance=True, spec_set=True)
-
-
-@pytest.fixture
 def router_rate_limiter():
     return create_autospec(RouterRateLimiter, instance=True, spec_set=True)
 
@@ -126,12 +120,12 @@ def mock_random_generator():
 
 
 @pytest.fixture
-def router():
+def router(provider):
     return RouterFactory(
         id=1,
         name="test-router",
         type=RouterType.TEXT_GENERATION,
-        providers=1,
+        providers=[provider],
         cost_prompt_tokens=2.0,
         cost_completion_tokens=4.0,
     )
@@ -175,7 +169,6 @@ def use_case(
     model_tokenizer,
     provider_client,
     provider_concurrency_limiter,
-    provider_repository,
     router_rate_limiter,
     router_repository,
     mock_usage_context,
@@ -187,7 +180,6 @@ def use_case(
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
         provider_concurrency_limiter=provider_concurrency_limiter,
-        provider_repository=provider_repository,
         router_rate_limiter=router_rate_limiter,
         router_repository=router_repository,
         usage_context=mock_usage_context,
@@ -213,7 +205,7 @@ class TestGetUsableRouter:
     @pytest.mark.asyncio
     async def test_should_return_router_has_no_providers_error_when_router_has_no_providers(self, use_case, admin_user):
         # Arrange
-        router = RouterFactory(id=1, name="test-router", type=RouterType.TEXT_GENERATION, providers=0)
+        router = RouterFactory(id=1, name="test-router", type=RouterType.TEXT_GENERATION, providers=[])
         use_case.router_repository.get_router_by_name_or_alias.return_value = router
 
         # Act
@@ -227,7 +219,7 @@ class TestGetUsableRouter:
     @pytest.mark.asyncio
     async def test_should_return_router_has_wrong_type_error_when_router_type_does_not_match(self, use_case, admin_user):
         # Arrange
-        router = RouterFactory(id=1, name="test-router", type=RouterType.TEXT_EMBEDDINGS_INFERENCE, providers=1)
+        router = RouterFactory(id=1, name="test-router", type=RouterType.TEXT_EMBEDDINGS_INFERENCE, providers=[ProviderFactory()])
         use_case.router_repository.get_router_by_name_or_alias.return_value = router
 
         # Act
@@ -339,7 +331,6 @@ class TestGetRemainingRateLimits:
 class TestForwardRequestToProvider:
     @pytest.fixture(autouse=True)
     def configure_provider_flow(self, use_case, provider, sample_data):
-        use_case.provider_repository.get_all_providers_of_router.return_value = [provider]
         use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider.id: 0})
         use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider, request_id=REQUEST_ID)
         use_case.provider_client.forward.return_value = ProviderResponse(data=sample_data)
@@ -423,7 +414,7 @@ class TestForwardRequestToProvider:
         # Arrange
         router.qos_retries_before_reject = 2
         provider_with_limit = provider.with_qos_limit(2)
-        use_case.provider_repository.get_all_providers_of_router.return_value = [provider_with_limit]
+        router.providers = Providers([provider_with_limit])
         use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider_with_limit.id: 2})
         use_case.provider_concurrency_limiter.reserve.side_effect = [
             ProviderReservationRefused(),
@@ -486,7 +477,6 @@ class TestForwardRequestToProvider:
             cost=0.000006,
             impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0),
         )
-        use_case.provider_repository.get_all_providers_of_router.assert_awaited_once_with(router_id=router.id)
         forwarded_request = use_case.provider_client.forward.call_args.kwargs["request"]
         use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(request_id=forwarded_request.id, provider=provider, limit=None)
         use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
@@ -606,6 +596,35 @@ class TestForwardRequestToProvider:
         )
 
     @pytest.mark.asyncio
+    async def test_should_bill_no_completion_tokens_and_record_the_error_when_the_completion_cannot_be_tokenized(
+        self, use_case, router, payload, model_tokenizer, user_with_router_access
+    ):
+        # Arrange
+        model_tokenizer.compute_tokens.side_effect = None
+        model_tokenizer.compute_tokens.return_value = TextNotTokenizableError()
+        use_case.usage_context.elapsed_ms.return_value = 12000
+
+        # Act
+        result = await use_case._forward_request_to_provider(
+            authenticated_user=user_with_router_access, router=router, estimated_prompt_tokens=1, payload=payload, request_id=REQUEST_ID
+        )
+
+        # Assert
+        assert isinstance(result, ProviderResponse)
+        assert result.data.usage.prompt_tokens == 1
+        assert result.data.usage.completion_tokens == 0
+        use_case.usage_context.record_error.assert_called_once_with(error="TextNotTokenizableError")
+        use_case.usage_repository.save_record.assert_called_once_with(record=use_case.usage_context.get_record.return_value)
+        use_case.router_rate_limiter.update_rate_limit_state.assert_called_once_with(
+            user_id=user_with_router_access.id,
+            router_limits=[Limit(router_id=router.id, type=LimitType.RPM, value=100)],
+            router_id=router.id,
+            prompt_tokens=1,
+            completion_tokens=0,
+            cached_tokens=0,
+        )
+
+    @pytest.mark.asyncio
     async def test_should_not_charge_rate_limits_when_user_is_admin(self, use_case, router, payload, admin_user):
         # Act
         result = await use_case._forward_request_to_provider(
@@ -631,9 +650,7 @@ class TestReserveProvider:
 
         # Act
         result = await use_case._reserve_provider(
-            providers=[available_provider, full_provider],
-            retries_before_reject=None,
-            request_id=REQUEST_ID,
+            router=RouterFactory(providers=[available_provider, full_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
         )
 
         # Assert
@@ -653,9 +670,7 @@ class TestReserveProvider:
 
         # Act
         await use_case._reserve_provider(
-            providers=[closed_provider, open_provider],
-            retries_before_reject=None,
-            request_id=REQUEST_ID,
+            router=RouterFactory(providers=[closed_provider, open_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
         )
 
         # Assert
@@ -669,7 +684,7 @@ class TestReserveProvider:
         use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
 
         # Act
-        await use_case._reserve_provider(providers=[provider_with_limit], retries_before_reject=None, request_id=REQUEST_ID)
+        await use_case._reserve_provider(router=RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=None), request_id=REQUEST_ID)
 
         # Assert
         use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(request_id=REQUEST_ID, provider=provider_with_limit, limit=None)
@@ -683,7 +698,9 @@ class TestReserveProvider:
         use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=idle_provider, request_id=REQUEST_ID)
 
         # Act
-        await use_case._reserve_provider(providers=[idle_provider, busy_provider], retries_before_reject=None, request_id=REQUEST_ID)
+        await use_case._reserve_provider(
+            router=RouterFactory(providers=[idle_provider, busy_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
+        )
 
         # Assert
         use_case.provider_concurrency_limiter.read_loads.assert_awaited_once_with(providers=[idle_provider, busy_provider])
@@ -698,7 +715,9 @@ class TestReserveProvider:
         use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
 
         # Act
-        await use_case._reserve_provider(providers=[provider_without_limit, provider_with_limit], retries_before_reject=None, request_id=REQUEST_ID)
+        await use_case._reserve_provider(
+            router=RouterFactory(providers=[provider_without_limit, provider_with_limit], qos_retries_before_reject=None), request_id=REQUEST_ID
+        )
 
         # Assert
         use_case.random_generator.sample.assert_called_once_with([provider_without_limit, provider_with_limit], k=2)
@@ -711,7 +730,9 @@ class TestReserveProvider:
         provider_without_limit = ProviderFactory(id=1, qos_limit=None)
 
         # Act
-        result = await use_case._reserve_provider(providers=[provider_without_limit], retries_before_reject=3, request_id=REQUEST_ID)
+        result = await use_case._reserve_provider(
+            router=RouterFactory(providers=[provider_without_limit], qos_retries_before_reject=3), request_id=REQUEST_ID
+        )
 
         # Assert
         assert result == ProviderReservation(provider=provider_without_limit, request_id=REQUEST_ID)
@@ -726,7 +747,9 @@ class TestReserveProvider:
         use_case.provider_concurrency_limiter.reserve.return_value = ProviderLimitsCannotBeEnforced()
 
         # Act
-        result = await use_case._reserve_provider(providers=[closed_provider, open_provider], retries_before_reject=3, request_id=REQUEST_ID)
+        result = await use_case._reserve_provider(
+            router=RouterFactory(providers=[closed_provider, open_provider], qos_retries_before_reject=3), request_id=REQUEST_ID
+        )
 
         # Assert
         assert result == ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
@@ -740,7 +763,9 @@ class TestReserveProvider:
         use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLimitsCannotBeEnforced()
 
         # Act
-        result = await use_case._reserve_provider(providers=[open_provider], retries_before_reject=None, request_id=REQUEST_ID)
+        result = await use_case._reserve_provider(
+            router=RouterFactory(providers=[open_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
+        )
 
         # Assert
         assert result == ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
@@ -752,7 +777,9 @@ class TestReserveProvider:
         closed_provider = ProviderFactory(id=1, qos_limit=0)
 
         # Act
-        result = await use_case._reserve_provider(providers=[closed_provider], retries_before_reject=3, request_id=REQUEST_ID)
+        result = await use_case._reserve_provider(
+            router=RouterFactory(providers=[closed_provider], qos_retries_before_reject=3), request_id=REQUEST_ID
+        )
 
         # Assert
         assert result == ProviderReservationRefused()
@@ -801,6 +828,24 @@ class TestExecute:
         assert result is error
         use_case._get_usable_router.assert_awaited_once_with(authenticated_user=admin_user, model_name_or_alias="test-router")
         use_case.model_tokenizer.compute_tokens.assert_not_called()
+        use_case._get_remaining_rate_limits.assert_not_awaited()
+        use_case._forward_request_to_provider.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_return_the_tokenizer_error_without_checking_rate_limits_or_forwarding_when_the_prompt_cannot_be_tokenized(
+        self, use_case, command
+    ):
+        # Arrange
+        error = TextNotTokenizableError()
+        use_case.model_tokenizer.compute_tokens.side_effect = None
+        use_case.model_tokenizer.compute_tokens.return_value = error
+
+        # Act
+        result = await use_case.execute(command=command)
+
+        # Assert
+        assert result is error
+        use_case.model_tokenizer.compute_tokens.assert_called_once_with(texts=["hello"])
         use_case._get_remaining_rate_limits.assert_not_awaited()
         use_case._forward_request_to_provider.assert_not_awaited()
 
