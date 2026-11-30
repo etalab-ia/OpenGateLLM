@@ -96,6 +96,8 @@ def key_renderer_row(key: Key, with_settings: bool = False) -> rx.Component:
         row_content=key_row_content(key),
         row_description=key_row_description(key),
         with_settings=with_settings,
+        show_delete=~(key.is_expired | key.is_revoked),
+        delete_label="Revoke key",
     )
 
 

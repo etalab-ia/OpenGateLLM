@@ -24,6 +24,8 @@ def entity_row(
     row_content: rx.Component,
     row_description: rx.Component,
     with_settings: bool = False,
+    show_delete: bool | rx.Var[bool] = True,
+    delete_label: str = "Delete",
 ) -> rx.Component:
     """Display a single entity item with update and delete buttons."""
     return rx.box(
@@ -46,14 +48,21 @@ def entity_row(
                         size=TEXT_SIZE_LABEL,
                     ),
                 ),
-                rx.button(
-                    rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
-                    on_click=lambda: state.set_entity_to_delete(entity=entity).stop_propagation,
-                    variant="soft",
-                    color_scheme="red",
-                    size=TEXT_SIZE_LABEL,
-                    disabled=state.delete_entity_loading,
-                    loading=state.delete_entity_loading,
+                rx.cond(
+                    show_delete,
+                    rx.tooltip(
+                        rx.button(
+                            rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
+                            on_click=lambda: state.set_entity_to_delete(entity=entity).stop_propagation,
+                            variant="soft",
+                            color_scheme="red",
+                            size=TEXT_SIZE_LABEL,
+                            disabled=state.delete_entity_loading,
+                            loading=state.delete_entity_loading,
+                            aria_label=delete_label,
+                        ),
+                        content=delete_label,
+                    ),
                 ),
                 spacing=SPACING_SMALL,
             ),
