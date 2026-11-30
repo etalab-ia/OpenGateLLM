@@ -16,8 +16,8 @@ class TestUsagePromptTokensDetails:
 
 
 class TestEnvironmentalImpacts:
-    def test_should_round_values_to_six_decimals(self):
+    def test_should_preserve_supplied_precision(self):
         impacts = EnvironmentalImpacts(kWh=1.23456789, kgCO2eq=0.123456789)
 
-        assert impacts.kWh == 1.234568
-        assert impacts.kgCO2eq == 0.123457
+        assert impacts.kWh == 1.23456789
+        assert impacts.kgCO2eq == 0.123456789

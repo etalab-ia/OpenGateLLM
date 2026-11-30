@@ -25,6 +25,7 @@ class OpenFgaBootstrapAuthorization(BootstrapAuthorization):
             await self.openfga_client.write_relation(relation_tuple)
             logger.info(f"OpenFGA platform admin relation granted to the bootstrap admin (user ID: {user_id}).")
         except OpenApiException:
+            # workers race on a fresh store, but the same 400 also means an invalid tuple: re-raise only if the relation does not hold
             if not await self.openfga_client.check(subject=user_subject, relation=PlatformRelation.ADMIN, object=platform_object):
                 raise
             logger.info(f"OpenFGA platform admin relation already granted to the bootstrap admin (user ID: {user_id}), skipping...")

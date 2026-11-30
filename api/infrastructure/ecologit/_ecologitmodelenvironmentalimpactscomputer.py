@@ -36,4 +36,4 @@ class EcologitModelEnvironmentalImpactsComputer(ModelEnvironmentalImpactsCompute
             request_latency=request_latency / 1000,  # milliseconds to seconds
         )
 
-        return EnvironmentalImpacts(kWh=(impacts.energy.value or 0.0), kgCO2eq=(impacts.gwp.value or 0.0))
+        return EnvironmentalImpacts(kWh=round(impacts.energy.value or 0.0, 8), kgCO2eq=round(impacts.gwp.value or 0.0, 8))
