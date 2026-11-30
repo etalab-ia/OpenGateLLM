@@ -98,7 +98,7 @@
 | api/domain/router/views.py                                                                                      |        7 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/usage/\_usagecontext.py                                                                              |       25 |        7 |        0 |        0 |     72.00% |10, 14, 18, 22, 26, 30, 34 |
 | api/domain/usage/\_usagerepository.py                                                                           |       10 |        2 |        0 |        0 |     80.00% |    12, 26 |
-| api/domain/usage/entities.py                                                                                    |       52 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/usage/entities.py                                                                                    |       48 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/user/\_authenticateduserquery.py                                                                     |       10 |        2 |        0 |        0 |     80.00% |    10, 14 |
 | api/domain/user/\_bootstrapauthorization.py                                                                     |        5 |        1 |        0 |        0 |     80.00% |         7 |
 | api/domain/user/\_userauthorization.py                                                                          |       23 |        7 |        0 |        0 |     69.57% |7, 11, 15, 19, 23, 27, 31 |
@@ -281,7 +281,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8480** |  **624** | **1516** |  **180** | **91.10%** |           |
+| **TOTAL**                                                                                                       | **8476** |  **624** | **1516** |  **180** | **91.09%** |           |
 
 
 ## Setup coverage badge
