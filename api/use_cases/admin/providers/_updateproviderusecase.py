@@ -18,6 +18,8 @@ class UpdateProviderCommand:
     model_total_params: int
     model_active_params: int
     qos_limit: QosLimit
+    # the router the provider must already belong to; None on the deprecated /v1/admin/providers route, which can move it
+    expected_router_id: int | None = None
 
 
 @dataclass
@@ -52,6 +54,9 @@ class UpdateProviderUseCase:
                 return error
             case Provider() as existing_provider:
                 pass
+
+        if not existing_provider.belongs_to(command.expected_router_id):
+            return ProviderNotFoundError(id=command.provider_id)
 
         provider_to_persist = (
             existing_provider.with_router_id(command.router_id)
