@@ -9,7 +9,7 @@ from api.domain.model.errors import (
     ModelNotFoundError,
 )
 from api.domain.provider import ProviderRepository
-from api.domain.provider.entities import HostingZone, Provider, ProviderType
+from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderInvalidResponseError, ProviderNotReachableError
 from api.domain.router import RouterRepository
 from api.domain.router.entities import RouterType
@@ -25,7 +25,7 @@ class ProviderToCreate:
     url: str
     key: str | None
     timeout: int
-    qos_limit: int | None
+    qos_limit: QosLimit
     model_name: str
     model_hosting_zone: HostingZone
     model_total_params: int
