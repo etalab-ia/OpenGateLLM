@@ -71,6 +71,7 @@ from api.use_cases.admin.providers import (
 @router.post(
     path=EndpointRoute.ADMIN_PROVIDERS,
     dependencies=[Security(dependency=AccessController(only_admin=True))],
+    deprecated=True,
     status_code=201,
     responses=get_documentation_responses(
         exceptions=[
@@ -92,6 +93,9 @@ async def create_provider(
     create_provider_use_case: CreateProviderUseCase = Depends(create_provider_use_case_factory),
     authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
 ) -> CreateProviderResponse:
+    """
+    Deprecated: use `POST /v1/admin/routers/{router_id}/providers` instead. This route is removed in a later release.
+    """
     command = CreateProviderCommand(
         user_id=authenticated_user.id,
         router_id=body.router_id,
@@ -142,6 +146,7 @@ async def create_provider(
 @router.delete(
     path=EndpointRoute.ADMIN_PROVIDERS + "/{provider_id}",
     dependencies=[Security(dependency=AccessController(only_admin=True))],
+    deprecated=True,
     status_code=200,
     responses=get_documentation_responses(exceptions=[ProviderNotFoundHTTPException, NotAdminUserHTTPException]),
 )
@@ -149,6 +154,9 @@ async def delete_provider(
     provider_id: int = Path(description="The ID of the provider to delete."),
     delete_provider_use_case: DeleteProviderUseCase = Depends(delete_provider_use_case_factory),
 ) -> ProviderResponse:
+    """
+    Deprecated: use `DELETE /v1/admin/routers/{router_id}/providers/{provider_id}` instead. This route is removed in a later release.
+    """
     command = DeleteProviderCommand(provider_id=provider_id)
     result = await delete_provider_use_case.execute(command)
 
@@ -163,6 +171,7 @@ async def delete_provider(
 @router.patch(
     path=EndpointRoute.ADMIN_PROVIDERS + "/{provider_id}",
     dependencies=[Security(dependency=AccessController(only_admin=True))],
+    deprecated=True,
     status_code=200,
     responses=get_documentation_responses(
         [
@@ -182,6 +191,9 @@ async def update_provider(
     body: UpdateProviderBody = Body(description="The provider update request."),
     update_provider_use_case: UpdateProviderUseCase = Depends(update_provider_use_case_factory),
 ) -> ProviderResponse:
+    """
+    Deprecated: use `PATCH /v1/admin/routers/{router_id}/providers/{provider_id}` instead. This route is removed in a later release.
+    """
     command = UpdateProviderCommand(
         provider_id=provider_id,
         router_id=body.router_id,
@@ -222,6 +234,7 @@ async def update_provider(
 @router.get(
     path=EndpointRoute.ADMIN_PROVIDERS + "/{provider_id}",
     dependencies=[Security(dependency=AccessController(only_admin=True))],
+    deprecated=True,
     status_code=200,
     responses=get_documentation_responses([NotAdminUserHTTPException, ProviderNotFoundHTTPException]),
 )
@@ -229,6 +242,9 @@ async def get_provider(
     provider_id: int = Path(description="The ID of the provider to get."),
     get_one_provider_use_case: GetOneProviderUseCase = Depends(get_one_provider_use_case_factory),
 ) -> ProviderResponse:
+    """
+    Deprecated: use `GET /v1/admin/routers/{router_id}/providers/{provider_id}` instead. This route is removed in a later release.
+    """
     command = GetOneProviderCommand(provider_id=provider_id)
     result = await get_one_provider_use_case.execute(command)
     match result:
@@ -242,6 +258,7 @@ async def get_provider(
 @router.get(
     path=EndpointRoute.ADMIN_PROVIDERS,
     dependencies=[Security(dependency=AccessController(only_admin=True))],
+    deprecated=True,
     status_code=200,
     response_model=ProvidersResponse,
     responses=get_documentation_responses([NotAdminUserHTTPException]),
@@ -254,6 +271,9 @@ async def get_providers(
     sort_order: SortOrder = Query(default=SortOrder.ASC, description="Sort order."),
     get_providers_use_case: GetProvidersUseCase = Depends(get_providers_use_case_factory),
 ) -> ProvidersResponse:
+    """
+    Deprecated: use `GET /v1/admin/routers/{router_id}/providers` instead. This route is removed in a later release.
+    """
     command = GetProvidersCommand(router_id=router_id, offset=offset, limit=limit, sort_by=sort_by, sort_order=sort_order)
     result = await get_providers_use_case.execute(command)
     match result:

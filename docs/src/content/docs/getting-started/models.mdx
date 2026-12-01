@@ -138,7 +138,7 @@ For example, Mistral's audio models are served by the `/v1/chat/completions` end
         Use POST <code>/v1/admin/routers</code> endpoint.
       </li>
       <li>
-        Create a provider with POST <code>/v1/admin/providers</code> endpoint.
+        Create a provider under this router with POST <code>{"/v1/admin/routers/{router_id}/providers"}</code> endpoint.
       </li>
       <li>
         Verify configuration.
