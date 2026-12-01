@@ -5,10 +5,10 @@ import httpx2
 import huggingface_hub
 import huggingface_hub.utils._http as hf_http
 import pytest
-from tokenizers import CompiledTokenizer, Tokenizer, models
+from tokenizers import Tokenizer, models
 
 from api.domain.provider.errors import TokenizerNotLoadableError
-from api.infrastructure.huggingface import HuggingFaceTokenizerRegistry
+from api.infrastructure.huggingface import HuggingFaceModelTokenizer, HuggingFaceTokenizerRegistry
 
 TOKENIZER_JSON = Tokenizer(models.WordLevel({"a": 0}, unk_token="a")).to_str().encode()
 
@@ -68,7 +68,7 @@ async def test_should_return_the_tokenizer_when_it_is_on_the_hub(mock_hub):
 
     result = await registry.get("org/tok", hf_token="hf_test")
 
-    assert isinstance(result, CompiledTokenizer)
+    assert isinstance(result, HuggingFaceModelTokenizer)
     tokenizer_requests = [r for r in requests if r.url.path.endswith("/tokenizer.json")]
     assert tokenizer_requests[0].headers["Authorization"] == "Bearer hf_test"
 
@@ -78,7 +78,7 @@ async def test_should_return_an_error_when_a_gated_tokenizer_was_cached_with_ano
     responses, _ = mock_hub
     _serve_gated_tokenizer(responses, "org/gated")
     registry = HuggingFaceTokenizerRegistry()
-    assert isinstance(await registry.get("org/gated", hf_token="hf_ok"), CompiledTokenizer)
+    assert isinstance(await registry.get("org/gated", hf_token="hf_ok"), HuggingFaceModelTokenizer)
 
     result = await registry.get("org/gated", hf_token=None)
 
@@ -123,7 +123,7 @@ async def test_should_retry_the_load_when_the_previous_load_failed(mock_hub):
     second = await registry.get("org/tok", hf_token=None)
 
     assert isinstance(first, TokenizerNotLoadableError)
-    assert isinstance(second, CompiledTokenizer)
+    assert isinstance(second, HuggingFaceModelTokenizer)
     assert len(requests) > count
 
 
@@ -175,13 +175,13 @@ async def test_should_return_an_error_when_the_name_is_not_a_hub_repository_id(m
 async def test_should_load_the_tokenizer_from_the_disk_cache_when_the_hub_is_offline(mock_hub, monkeypatch):
     responses, _ = mock_hub
     _serve_tokenizer(responses, "org/tok")
-    assert isinstance(await HuggingFaceTokenizerRegistry().get("org/tok", hf_token=None), CompiledTokenizer)
+    assert isinstance(await HuggingFaceTokenizerRegistry().get("org/tok", hf_token=None), HuggingFaceModelTokenizer)
     monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_OFFLINE", True)
     responses.clear()
 
     result = await HuggingFaceTokenizerRegistry().get("org/tok", hf_token=None)
 
-    assert isinstance(result, CompiledTokenizer)
+    assert isinstance(result, HuggingFaceModelTokenizer)
 
 
 @pytest.mark.asyncio(loop_scope="session")

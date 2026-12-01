@@ -21,17 +21,19 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema.
 
-    Expand: both columns are nullable so the previous release can still insert providers. Existing providers get their
-    model name as tokenizer, unvalidated: an admin fixes an unloadable one through PATCH, and sets an hf_token for a gated one.
+    Every existing provider gets the built-in `tiktoken_gpt2` tokenizer, and `tokenizer_name` becomes NOT NULL: an admin
+    switches a provider to its own tokenizer (a Hugging Face Hub name) through PATCH, and sets an hf_token for a gated one.
 
-    Breaking for API clients: PATCH /v1/admin/providers/{id} requires tokenizer_name and checks it on every update, so
-    a provider whose model name is not a Hub repository (e.g. "gemma3:1b") cannot be updated until it gets a tokenizer.
-    Creating or updating a provider, and bootstrapping the models section, needs the Hub unless the tokenizer is in the
-    disk cache and HF_HUB_OFFLINE=1.
+    Not expand-only, on purpose: the previous release inserts providers without a `tokenizer_name`, so a provider it
+    creates while this release rolls out fails until that release is gone. Provider writes are rare.
+
+    Breaking for API clients: PATCH /v1/admin/providers/{id} requires tokenizer_name and checks it on every update.
+    A Hugging Face tokenizer needs the Hub unless it is in the disk cache and HF_HUB_OFFLINE=1.
     """
     op.add_column("provider", sa.Column("tokenizer_name", sa.String(), nullable=True))
     op.add_column("provider", sa.Column("hf_token", sa.String(), nullable=True))
-    op.execute("UPDATE provider SET tokenizer_name = model_name")
+    op.execute("UPDATE provider SET tokenizer_name = 'tiktoken_gpt2'")
+    op.alter_column("provider", "tokenizer_name", existing_type=sa.String(), nullable=False)
 
 
 def downgrade() -> None:

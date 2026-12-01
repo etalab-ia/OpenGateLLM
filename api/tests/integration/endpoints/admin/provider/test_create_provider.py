@@ -4,9 +4,9 @@ from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 import respx
-from tokenizers import CompiledTokenizer
 
 from api.dependencies import _tokenizer_registry, create_provider_use_case_factory
+from api.domain.model import ModelTokenizer
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelVectorSizeError, ModelNotFoundError
 from api.domain.provider import TokenizerRegistry
 from api.domain.provider.entities import ProviderType
@@ -53,7 +53,7 @@ class TestCreateProvider:
         self.admin_user = UserSQLFactory(admin_user=True)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
         mock_tokenizer_registry = create_autospec(TokenizerRegistry, instance=True, spec_set=True)
-        mock_tokenizer_registry.get.return_value = create_autospec(CompiledTokenizer, instance=True)
+        mock_tokenizer_registry.get.return_value = create_autospec(ModelTokenizer, instance=True)
         app.dependency_overrides[_tokenizer_registry] = lambda: mock_tokenizer_registry
 
     @respx.mock
@@ -130,7 +130,7 @@ class TestCreateProvider:
             (
                 TokenizerNotLoadableError(tokenizer_name="org/tok", detail="GatedRepoError"),
                 400,
-                "Tokenizer org/tok cannot be loaded from the Hugging Face Hub (GatedRepoError).",
+                "Tokenizer org/tok cannot be loaded (GatedRepoError).",
             ),
             (
                 DefaultTokenizerNotLoadableError(model_name="my-model", detail="RepositoryNotFoundError"),

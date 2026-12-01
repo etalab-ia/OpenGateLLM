@@ -353,10 +353,10 @@ class ProviderInvalidResponseHTTPException(HTTPException):
 
 class TokenizerNotLoadableHTTPException(HTTPException):
     status_code = 400
-    detail = "Tokenizer {tokenizer_name} cannot be loaded from the Hugging Face Hub ({detail})."
+    detail = "Tokenizer {tokenizer_name} cannot be loaded ({detail})."
 
     def __init__(self, tokenizer_name: str, detail: str) -> None:
-        super().__init__(status_code=self.status_code, detail=f"Tokenizer {tokenizer_name} cannot be loaded from the Hugging Face Hub ({detail}).")
+        super().__init__(status_code=self.status_code, detail=f"Tokenizer {tokenizer_name} cannot be loaded ({detail}).")
 
 
 class DefaultTokenizerNotLoadableHTTPException(HTTPException):

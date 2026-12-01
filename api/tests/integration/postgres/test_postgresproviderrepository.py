@@ -359,17 +359,3 @@ class TestGetProviderIdsByUserId:
 
         # Assert
         assert sorted(result) == sorted([provider_1.id, provider_2.id])
-
-
-@pytest.mark.asyncio(loop_scope="session")
-class TestTokenizerNameFallback:
-    async def test_get_one_provider_should_return_the_model_name_as_tokenizer_when_the_tokenizer_name_is_null(self, repository, db_session):
-        # Arrange
-        provider = ProviderSQLFactory(model_name="org/model", tokenizer_name=None)
-        await db_session.flush()
-
-        # Act
-        result = await repository.get_one_provider(provider.id)
-
-        # Assert
-        assert result.tokenizer_name == "org/model"

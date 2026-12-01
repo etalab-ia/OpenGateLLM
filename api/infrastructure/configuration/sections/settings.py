@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StringConstraints, field_validator
 
+from api.domain.provider.entities import Tokenizer
 from api.infrastructure.configuration._validationerrors import HiddenInputSchema, custom_validation_error
 from api.infrastructure.fastapi.routes import RouterName
 from api.infrastructure.fastapi.schemas import reject_password_over_max_bytes
@@ -15,15 +16,6 @@ class LimitingStrategy(StrEnum):
     MOVING_WINDOW = "moving_window"
     FIXED_WINDOW = "fixed_window"
     SLIDING_WINDOW = "sliding_window"
-
-
-class Tokenizer(StrEnum):
-    TIKTOKEN_GPT2 = "tiktoken_gpt2"
-    TIKTOKEN_R50K_BASE = "tiktoken_r50k_base"
-    TIKTOKEN_P50K_BASE = "tiktoken_p50k_base"
-    TIKTOKEN_P50K_EDIT = "tiktoken_p50k_edit"
-    TIKTOKEN_CL100K_BASE = "tiktoken_cl100k_base"
-    TIKTOKEN_O200K_BASE = "tiktoken_o200k_base"
 
 
 @custom_validation_error

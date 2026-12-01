@@ -9,7 +9,6 @@ from openfga_sdk.credentials import CredentialConfiguration, Credentials
 from openfga_sdk.models import Store
 import redis.asyncio as redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-import tiktoken
 from tiktoken.core import Encoding
 
 from api.dependencies import get_postgres_session
@@ -29,7 +28,7 @@ from api.domain.provider.errors import (
 )
 from api.domain.router.errors import RouterNameAlreadyExistsError
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
-from api.infrastructure.configuration import Configuration, Tokenizer
+from api.infrastructure.configuration import Configuration
 from api.infrastructure.configuration import Model as ModelConfiguration
 from api.infrastructure.context import global_context
 from api.infrastructure.http import HttpProviderAdapterBuilder, HttpProviderClient
@@ -47,6 +46,8 @@ from api.infrastructure.postgres import (
     PostgresUserRepository,
 )
 from api.infrastructure.redis import RedisCommandDeniedError, RedisProviderConcurrencyLimiter
+from api.infrastructure.tiktoken import TiktokenTokenizerRegistry, get_tiktoken_encoding
+from api.infrastructure.tokenizer import TokenizerRegistryRouter
 from api.use_cases.admin import (
     BootstrapAdminCommand,
     BootstrapAdminUseCase,
@@ -78,7 +79,9 @@ async def lifespan(app: FastAPI):
     global_context.postgres_engine = create_postgres_engine(configuration)
     global_context.postgres_session_factory = create_postgres_session_factory(engine=global_context.postgres_engine)
     global_context.autocommit_postgres_session_factory = create_autocommit_postgres_session_factory(engine=global_context.postgres_engine)
-    global_context.tokenizer_registry = HuggingFaceTokenizerRegistry()
+    global_context.tokenizer_registry = TokenizerRegistryRouter(
+        tiktoken_registry=TiktokenTokenizerRegistry(), huggingface_registry=HuggingFaceTokenizerRegistry()
+    )
 
     async for postgres_session in get_postgres_session():
         bootstrap_admin_user_id = await bootstrap_admin_role_and_user(configuration=configuration, postgres_session=postgres_session)
@@ -222,7 +225,7 @@ async def bootstrap_models(
                 f"Inconsistent qos_limit ({error.router_name}): the open providers of a model must all have a qos_limit, or none of them."
             )
         case TokenizerNotLoadableError() as error:
-            raise RuntimeError(f"Tokenizer {error.tokenizer_name} cannot be loaded from the Hugging Face Hub ({error.detail}).")
+            raise RuntimeError(f"Tokenizer {error.tokenizer_name} cannot be loaded ({error.detail}).")
         case DefaultTokenizerNotLoadableError() as error:
             raise RuntimeError(
                 f"Model name {error.model_name} cannot be loaded as a tokenizer from the Hugging Face Hub ({error.detail}). "
@@ -261,19 +264,7 @@ def map_models_to_routers_to_create(models: list[ModelConfiguration]) -> list[Ro
 
 
 def initialize_tokenizer(configuration: Configuration) -> Encoding:
-    match configuration.settings.usage_tokenizer:
-        case Tokenizer.TIKTOKEN_O200K_BASE:
-            return tiktoken.get_encoding("o200k_base")
-        case Tokenizer.TIKTOKEN_P50K_BASE:
-            return tiktoken.get_encoding("p50k_base")
-        case Tokenizer.TIKTOKEN_R50K_BASE:
-            return tiktoken.get_encoding("r50k_base")
-        case Tokenizer.TIKTOKEN_P50K_EDIT:
-            return tiktoken.get_encoding("p50k_edit")
-        case Tokenizer.TIKTOKEN_CL100K_BASE:
-            return tiktoken.get_encoding("cl100k_base")
-        case Tokenizer.TIKTOKEN_GPT2:
-            return tiktoken.get_encoding("gpt2")
+    return get_tiktoken_encoding(configuration.settings.usage_tokenizer)
 
 
 def create_langfuse(configuration: Configuration) -> Langfuse | None:

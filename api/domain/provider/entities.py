@@ -20,6 +20,17 @@ class ProviderEndpoint(StrEnum):
     RERANK = "/rerank"
 
 
+class Tokenizer(StrEnum):
+    """Built-in tokenizers a provider can use instead of a Hugging Face Hub name."""
+
+    TIKTOKEN_GPT2 = "tiktoken_gpt2"
+    TIKTOKEN_R50K_BASE = "tiktoken_r50k_base"
+    TIKTOKEN_P50K_BASE = "tiktoken_p50k_base"
+    TIKTOKEN_P50K_EDIT = "tiktoken_p50k_edit"
+    TIKTOKEN_CL100K_BASE = "tiktoken_cl100k_base"
+    TIKTOKEN_O200K_BASE = "tiktoken_o200k_base"
+
+
 # Add world as a country code, default value of the carbon footprint computation framework
 _country_codes = [country.alpha_3 for country in pycountry.countries] + ["WOR"]
 HostingZone = StrEnum("HostingZone", {str(code).upper(): str(code) for code in sorted(set(_country_codes))})

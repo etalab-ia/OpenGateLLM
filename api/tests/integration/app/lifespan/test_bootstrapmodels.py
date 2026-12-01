@@ -101,7 +101,7 @@ class TestBootstrapModels:
             ),
             (
                 TokenizerNotLoadableError(tokenizer_name="org/missing", detail="RepositoryNotFoundError"),
-                "Tokenizer org/missing cannot be loaded from the Hugging Face Hub (RepositoryNotFoundError).",
+                "Tokenizer org/missing cannot be loaded (RepositoryNotFoundError).",
             ),
             (
                 DefaultTokenizerNotLoadableError(model_name="my-model", detail="GatedRepoError"),
