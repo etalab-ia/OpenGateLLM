@@ -56,21 +56,21 @@ class Router(BaseModel):
             return self._check_new_qos_limit(provider)
         if not self.is_compatible_with_provider_type(provider.type):
             return InvalidProviderTypeError(provider_type=provider.type.value, router_type=self.type.value)
-        return self.check_new_provider(capabilities=provider.capabilities, qos_limit=provider.qos_limit)
+        return self.check_provider_to_create(capabilities=provider.capabilities, qos_limit=provider.qos_limit)
 
-    def check_new_provider(
+    def check_provider_to_create(
         self, capabilities: ProviderCapabilities, qos_limit: int | None
     ) -> InconsistentModelVectorSizeError | InconsistentModelMaxContextLengthError | InconsistentModelQosLimitError | None:
-        if not self.providers.are_compatible_with_vector_size(capabilities.vector_size):
+        if self.has_providers and capabilities.vector_size != self.vector_size:
             return InconsistentModelVectorSizeError(
                 actual_vector_size=capabilities.vector_size,
-                expected_vector_size=self.providers.capabilities.vector_size,
+                expected_vector_size=self.vector_size,
                 router_name=self.name,
             )
-        if not self.providers.are_compatible_with_max_context_length(capabilities.max_context_length):
+        if self.has_providers and capabilities.max_context_length != self.max_context_length:
             return InconsistentModelMaxContextLengthError(
                 actual_max_context_length=capabilities.max_context_length,
-                expected_max_context_length=self.providers.capabilities.max_context_length,
+                expected_max_context_length=self.max_context_length,
                 router_name=self.name,
             )
         if not self.providers.are_compatible_with_qos_limit(qos_limit):
@@ -86,6 +86,18 @@ class Router(BaseModel):
     @property
     def has_providers(self) -> bool:
         return len(self.providers) > 0
+
+    @property
+    def vector_size(self) -> int | None:
+        """The vector size of the first provider, which every other provider must match: None without providers."""
+        capabilities = self.providers.capabilities
+        return capabilities.vector_size if capabilities is not None else None
+
+    @property
+    def max_context_length(self) -> int | None:
+        """The max context length of the first provider, which every other provider must match: None without providers."""
+        capabilities = self.providers.capabilities
+        return capabilities.max_context_length if capabilities is not None else None
 
     @property
     def open_providers(self) -> list[Provider]:

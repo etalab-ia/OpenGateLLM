@@ -141,7 +141,7 @@ class BootstrapModelsUseCase:
                     case provider_capabilities:
                         pass
 
-                inconsistency = router.check_new_provider(capabilities=provider_capabilities, qos_limit=provider_to_create.qos_limit)
+                inconsistency = router.check_provider_to_create(capabilities=provider_capabilities, qos_limit=provider_to_create.qos_limit)
                 if inconsistency is not None:
                     await self.router_repository.delete_all_routers()
                     return inconsistency

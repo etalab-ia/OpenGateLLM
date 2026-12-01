@@ -77,7 +77,7 @@ class TestBootstrapModels:
             ),
             (
                 InconsistentModelVectorSizeError(actual_vector_size=384, expected_vector_size=768, router_name="my-router"),
-                "Inconsistent model vector size (my-router).",
+                "Inconsistent model vector size (my-router): expected 768, a provider returned 384.",
             ),
             (
                 InconsistentModelMaxContextLengthError(
@@ -85,7 +85,7 @@ class TestBootstrapModels:
                     expected_max_context_length=4096,
                     router_name="my-router",
                 ),
-                "Inconsistent model max context length (my-router).",
+                "Inconsistent model max context length (my-router): expected 4096, a provider reported 2048.",
             ),
         ],
     )

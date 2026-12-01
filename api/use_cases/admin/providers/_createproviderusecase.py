@@ -93,7 +93,7 @@ class CreateProviderUseCase:
             case provider_capabilities:
                 pass
 
-        inconsistency = router.check_new_provider(capabilities=provider_capabilities, qos_limit=command.qos_limit)
+        inconsistency = router.check_provider_to_create(capabilities=provider_capabilities, qos_limit=command.qos_limit)
         if inconsistency is not None:
             return inconsistency
 

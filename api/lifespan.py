@@ -197,9 +197,13 @@ async def bootstrap_models(configuration: Configuration, postgres_session: Async
         case ProviderInvalidResponseError() as error:
             raise RuntimeError(f"Provider {error.model_name} returned an invalid response: {error.detail}")
         case InconsistentModelVectorSizeError() as error:
-            raise RuntimeError(f"Inconsistent model vector size ({error.router_name}).")
+            raise RuntimeError(
+                f"Inconsistent model vector size ({error.router_name}): expected {error.expected_vector_size}, a provider returned {error.actual_vector_size}."
+            )
         case InconsistentModelMaxContextLengthError() as error:
-            raise RuntimeError(f"Inconsistent model max context length ({error.router_name}).")
+            raise RuntimeError(
+                f"Inconsistent model max context length ({error.router_name}): expected {error.expected_max_context_length}, a provider reported {error.actual_max_context_length}."
+            )
         case InconsistentModelQosLimitError() as error:
             raise RuntimeError(
                 f"Inconsistent qos_limit ({error.router_name}): the open providers of a model must all have a qos_limit, or none of them."
