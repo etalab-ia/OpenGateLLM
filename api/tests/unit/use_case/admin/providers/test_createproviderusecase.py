@@ -64,7 +64,6 @@ def sample_router_with_providers(existing_provider_of_router):
         id=1,
         name="test-router",
         type=RouterType.TEXT_GENERATION,
-        max_context_length=4096,
         providers=[existing_provider_of_router],
     )
 
@@ -75,8 +74,6 @@ def sample_embedding_router_with_providers(existing_embedding_provider_of_router
         id=1,
         name="embedding-router",
         type=RouterType.TEXT_EMBEDDINGS_INFERENCE,
-        vector_size=768,
-        max_context_length=512,
         providers=[existing_embedding_provider_of_router],
     )
 
@@ -213,23 +210,6 @@ class TestCreateProviderUseCase:
             max_context_length=4096,
             vector_size=None,
         )
-        router_repository.update_router_capabilities.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_should_write_the_capabilities_of_the_first_provider_when_the_router_declares_none(
-        self, use_case, router_repository, provider_repository, provider_capabilities_probe, sample_router, sample_provider, default_command
-    ):
-        # Arrange
-        router_repository.lock_and_get_router_by_id.return_value = sample_router
-        provider_capabilities_probe.get_capabilities.return_value = ProviderCapabilities(max_context_length=4096, vector_size=None)
-        provider_repository.create_provider.return_value = sample_provider
-
-        # Act
-        result = await use_case.execute(default_command)
-
-        # Assert
-        assert isinstance(result, CreateProviderUseCaseSuccess)
-        router_repository.update_router_capabilities.assert_awaited_once_with(router_id=sample_router.id, vector_size=None, max_context_length=4096)
 
     @pytest.mark.asyncio
     async def test_should_create_embedding_provider_when_vector_size_matches(
@@ -507,9 +487,7 @@ class TestCreateProviderUseCase:
         default_command,
     ):
         # Arrange
-        router = RouterFactory(
-            id=1, type=RouterType.TEXT_GENERATION, max_context_length=4096, providers=[ProviderFactory(max_context_length=4096, qos_limit=None)]
-        )
+        router = RouterFactory(id=1, type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(max_context_length=4096, qos_limit=None)])
         router_repository.lock_and_get_router_by_id.return_value = router
         provider_capabilities_probe.get_capabilities.return_value = ProviderCapabilities(max_context_length=4096, vector_size=None)
 

@@ -30,7 +30,6 @@ class TestGetModels:
             cost_prompt_tokens=0.001,
             cost_completion_tokens=0.002,
             providers=2,
-            max_context_length=2048,
             providers__max_context_length=2048,
             alias=["alias1_m1", "alias2_m1", "alias3_m1"],
         )
@@ -41,7 +40,6 @@ class TestGetModels:
             cost_prompt_tokens=0.0,
             cost_completion_tokens=0.0,
             providers=1,
-            max_context_length=16384,
             providers__max_context_length=16384,
         )
         LimitSQLFactory(role=self.user.role, router=router_1)
@@ -101,7 +99,6 @@ class TestGetModel:
             cost_prompt_tokens=0.001,
             cost_completion_tokens=0.002,
             providers=2,
-            max_context_length=2048,
             providers__max_context_length=2048,
             alias=["alias1_m1", "alias2_m1", "alias3_m1"],
         )
@@ -112,7 +109,6 @@ class TestGetModel:
             cost_prompt_tokens=0.0,
             cost_completion_tokens=0.0,
             providers=1,
-            max_context_length=16384,
             providers__max_context_length=16384,
         )
         LimitSQLFactory(role=self.user.role, router=router_1)

@@ -48,7 +48,7 @@ class TestCreateRouter:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(name="test-router-1", aliases=["alias_1", "alias_2"], vector_size=1024, max_context_length=512),
+            json=_valid_body(name="test-router-1", aliases=["alias_1", "alias_2"]),
         )
 
         assert response.status_code == 201, response.text
@@ -57,7 +57,6 @@ class TestCreateRouter:
         assert isinstance(data.get("id"), int)
         assert data.get("aliases") == ["alias_1", "alias_2"]
         assert data["qos_retries_before_reject"] == 4
-        assert (data["vector_size"], data["max_context_length"]) == (1024, 512)
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",

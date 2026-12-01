@@ -10,7 +10,7 @@ from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import ProviderSQLFactory, RouterSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROUTERS}"
 
@@ -44,6 +44,19 @@ class TestGetRouter:
         assert data["providers"] == 2
         assert data["created"] == int(router.created.timestamp())
         assert data["updated"] == int(router.updated.timestamp())
+
+    async def test_should_return_the_capabilities_of_its_first_provider_when_it_has_providers(self, client: AsyncClient, db_session):
+        # Arrange
+        router = RouterSQLFactory(user=self.admin_user, type=RouterType.TEXT_EMBEDDINGS_INFERENCE)
+        ProviderSQLFactory(router=router, vector_size=1024, max_context_length=512)
+        await db_session.flush()
+
+        # Act
+        response = await client.get(url=f"{URL}/{router.id}", headers={"Authorization": f"Bearer {self.key.token}"})
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert (response.json()["vector_size"], response.json()["max_context_length"]) == (1024, 512)
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",

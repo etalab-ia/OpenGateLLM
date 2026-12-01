@@ -69,7 +69,7 @@ class TestBootstrapModelsUseCase:
     ):
         # Arrange
         provider_to_create = ProviderToCreateFactory(qos_limit=8)
-        router_to_create = RouterToCreateFactory(providers=[provider_to_create], qos_retries_before_reject=3, max_context_length=4096)
+        router_to_create = RouterToCreateFactory(providers=[provider_to_create], qos_retries_before_reject=3)
         router = RouterFactory(id=10, name=router_to_create.name, type=RouterType.TEXT_GENERATION, max_context_length=4096, vector_size=None)
         provider = ProviderFactory(id=100, router_id=10, user_id=BOOTSTRAP_ADMIN_USER_ID)
 
@@ -92,8 +92,6 @@ class TestBootstrapModelsUseCase:
             cost_completion_tokens=router_to_create.cost_completion_tokens,
             user_id=BOOTSTRAP_ADMIN_USER_ID,
             aliases=router_to_create.aliases,
-            vector_size=None,
-            max_context_length=4096,
         )
         provider_capabilities_probe.get_capabilities.assert_awaited_once_with(
             router_type=router.type,
@@ -118,34 +116,7 @@ class TestBootstrapModelsUseCase:
             max_context_length=4096,
             vector_size=None,
         )
-        router_repository.update_router_capabilities.assert_not_awaited()
         router_repository.delete_all_routers.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_should_write_the_capabilities_of_the_first_provider_when_the_model_declares_none(
-        self, use_case, router_repository, provider_repository, provider_capabilities_probe
-    ):
-        # Arrange
-        router_to_create = RouterToCreateFactory(embedding=True, vector_size=None, max_context_length=None)
-        created_router = RouterFactory(
-            id=10,
-            name=router_to_create.name,
-            type=RouterType.TEXT_EMBEDDINGS_INFERENCE,
-            vector_size=None,
-            max_context_length=None,
-            providers=[],
-        )
-        router_repository.get_all_routers.return_value = []
-        router_repository.create_router.return_value = created_router
-        provider_capabilities_probe.get_capabilities.return_value = ProviderCapabilities(max_context_length=512, vector_size=768)
-        provider_repository.create_provider.return_value = ProviderFactory(id=100, router_id=10, max_context_length=512, vector_size=768)
-
-        # Act
-        result = await use_case.execute(BootstrapModelsCommand(routers_to_create=[router_to_create], bootstrap_admin_user_id=BOOTSTRAP_ADMIN_USER_ID))
-
-        # Assert
-        assert result == BootstrapModelsUseCaseSuccess(number_of_routers=1)
-        router_repository.update_router_capabilities.assert_awaited_once_with(router_id=created_router.id, vector_size=768, max_context_length=512)
 
     @pytest.mark.asyncio
     async def test_successfully_creates_multiple_routers_with_multiple_providers(

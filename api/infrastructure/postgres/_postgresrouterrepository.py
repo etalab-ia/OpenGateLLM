@@ -26,8 +26,6 @@ class PostgresRouterRepository(RouterRepository):
         RouterTable.qos_retries_before_reject,
         RouterTable.cost_prompt_tokens,
         RouterTable.cost_completion_tokens,
-        RouterTable.vector_size,
-        RouterTable.max_context_length,
         RouterTable.created,
         RouterTable.updated,
     )
@@ -69,8 +67,6 @@ class PostgresRouterRepository(RouterRepository):
             cost_prompt_tokens=row.cost_prompt_tokens or 0.0,
             cost_completion_tokens=row.cost_completion_tokens or 0.0,
             providers=providers,
-            vector_size=row.vector_size,
-            max_context_length=row.max_context_length,
             created=row.created,
             updated=row.updated,
         )
@@ -140,8 +136,6 @@ class PostgresRouterRepository(RouterRepository):
         user_id: int,
         aliases: list[str] | None = None,
         qos_retries_before_reject: int | None = None,
-        vector_size: int | None = None,
-        max_context_length: int | None = None,
     ) -> Router | RouterNameAlreadyExistsError | RouterAliasAlreadyExistsError:
         aliases = aliases or []
 
@@ -155,8 +149,6 @@ class PostgresRouterRepository(RouterRepository):
                     qos_retries_before_reject=qos_retries_before_reject,
                     cost_prompt_tokens=cost_prompt_tokens,
                     cost_completion_tokens=cost_completion_tokens,
-                    vector_size=vector_size,
-                    max_context_length=max_context_length,
                 )
                 .returning(*self._RETURNING_COLUMNS)
             )
@@ -207,9 +199,6 @@ class PostgresRouterRepository(RouterRepository):
         return routers
 
     async def update_router(self, router: Router) -> Router | RouterNameAlreadyExistsError:
-        # vector_size and max_context_length are left out: they never change after creation, and this router was read
-        # without a lock, so writing them back could erase the values a first provider has just set
-        # (see update_router_capabilities).
         try:
             update_query = (
                 update(RouterTable)
@@ -239,10 +228,6 @@ class PostgresRouterRepository(RouterRepository):
             raise
 
         return self._row_to_router(row=row, aliases=router.aliases, providers=router.providers)
-
-    async def update_router_capabilities(self, router_id: int, vector_size: int | None, max_context_length: int | None) -> None:
-        update_query = update(RouterTable).where(RouterTable.id == router_id).values(vector_size=vector_size, max_context_length=max_context_length)
-        await self.postgres_session.execute(update_query)
 
     async def get_router_ids_by_user_id(self, user_id: int) -> list[int]:
         result = await self.postgres_session.execute(statement=select(RouterTable.id).where(RouterTable.user_id == user_id))

@@ -65,8 +65,6 @@ class RouterFactory(factory.Factory):
     qos_retries_before_reject = None
     cost_prompt_tokens = factory.Faker("pyfloat", left_digits=1, right_digits=4, min_value=0, max_value=1)
     cost_completion_tokens = factory.Faker("pyfloat", left_digits=1, right_digits=4, min_value=0, max_value=1)
-    vector_size = None
-    max_context_length = None
     providers = factory.LazyFunction(list)
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
@@ -199,8 +197,6 @@ class RouterToCreateFactory(factory.Factory):
     qos_retries_before_reject = None
     cost_prompt_tokens = 0.0
     cost_completion_tokens = 0.0
-    vector_size = None
-    max_context_length = None
     providers = factory.LazyFunction(lambda: [ProviderToCreateFactory()])
 
     class Params:

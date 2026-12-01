@@ -46,7 +46,6 @@ class TestGetModels:
             cost_prompt_tokens=0.001,
             cost_completion_tokens=0.002,
             alias=["alias1", "alias2"],
-            max_context_length=512,
             providers=1,
             created=datetime(2024, 5, 17, 10, 30),  # whole second: the query rounds the epoch to an int
         )
@@ -64,14 +63,15 @@ class TestGetModels:
                 aliases=["alias1", "alias2"],
                 created=int(router.created.timestamp()),
                 owned_by=router.user.organization.name,
-                max_context_length=512,
+                max_context_length=router.provider[0].max_context_length,
                 costs={"prompt_tokens": 0.001, "completion_tokens": 0.002},
             )
         ]
 
-    async def test_should_return_the_max_context_length_declared_by_the_router_when_its_provider_reports_another_one(self, query, db_session):
+    async def test_returns_the_max_context_length_of_the_first_provider_of_the_router(self, query, db_session):
         # Arrange
-        router = RouterSQLFactory(name="declared-router", max_context_length=4096)
+        router = RouterSQLFactory(name="multi-provider-router")
+        first_provider = ProviderSQLFactory(router=router, max_context_length=4096)
         ProviderSQLFactory(router=router, max_context_length=8192)
         await db_session.flush()
 
@@ -79,7 +79,7 @@ class TestGetModels:
         result = await query.get_models()
 
         # Assert
-        assert result[0].max_context_length == 4096
+        assert result[0].max_context_length == first_provider.max_context_length
 
 
 @pytest.mark.asyncio(loop_scope="session")

@@ -219,8 +219,6 @@ def map_models_to_routers_to_create(models: list[ModelConfiguration]) -> list[Ro
             qos_retries_before_reject=model.qos_retries_before_reject,
             cost_prompt_tokens=model.cost_prompt_tokens,
             cost_completion_tokens=model.cost_completion_tokens,
-            vector_size=model.vector_size,
-            max_context_length=model.max_context_length,
             providers=[
                 ProviderToCreate(
                     type=provider.type,

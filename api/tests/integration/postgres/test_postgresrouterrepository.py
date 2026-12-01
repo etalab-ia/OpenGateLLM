@@ -23,8 +23,6 @@ def to_router_domain(router_sql, aliases: list[str] | None = None) -> Router:
         qos_retries_before_reject=router_sql.qos_retries_before_reject,
         cost_prompt_tokens=router_sql.cost_prompt_tokens or 0.0,
         cost_completion_tokens=router_sql.cost_completion_tokens or 0.0,
-        vector_size=router_sql.vector_size,
-        max_context_length=router_sql.max_context_length,
         providers=[],
         created=int(router_sql.created.timestamp()),
         updated=int(router_sql.updated.timestamp()),
@@ -106,26 +104,6 @@ class TestCreateRouter:
         assert result.id is not None
         assert result.created is not None
         assert result.updated is not None
-
-    async def test_should_persist_the_capabilities_when_the_router_declares_them(self, repository, db_session):
-        # Arrange
-        user = UserSQLFactory()
-        await db_session.flush()
-
-        # Act
-        result = await repository.create_router(
-            name="embeddings-router",
-            router_type=RouterType.TEXT_EMBEDDINGS_INFERENCE,
-            cost_prompt_tokens=0.0,
-            cost_completion_tokens=0.0,
-            user_id=user.id,
-            vector_size=1024,
-            max_context_length=512,
-        )
-
-        # Assert
-        persisted = (await db_session.execute(select(RouterTable).where(RouterTable.id == result.id))).scalar_one()
-        assert (persisted.vector_size, persisted.max_context_length) == (1024, 512)
 
     async def test_create_router_should_return_router_name_already_exists_when_name_is_duplicate(self, repository, db_session):
         # Arrange
@@ -636,33 +614,6 @@ class TestUpdateRouter:
         # Assert
         assert isinstance(result, RouterNameAlreadyExistsError)
         assert result.name == "taken-name"
-
-    async def test_should_keep_the_stored_capabilities_when_the_router_is_updated(self, repository, db_session):
-        # Arrange
-        router = RouterSQLFactory(vector_size=1024, max_context_length=512)
-        await db_session.flush()
-        router_with_other_capabilities = to_router_domain(router).model_copy(update={"vector_size": None, "max_context_length": None})
-
-        # Act
-        result = await repository.update_router(router_with_other_capabilities.with_name("renamed-router"))
-
-        # Assert
-        assert (result.vector_size, result.max_context_length) == (1024, 512)
-
-
-@pytest.mark.asyncio(loop_scope="session")
-class TestUpdateRouterCapabilities:
-    async def test_should_write_the_capabilities_of_the_router(self, repository, db_session):
-        # Arrange
-        router = RouterSQLFactory(vector_size=None, max_context_length=None)
-        await db_session.flush()
-
-        # Act
-        await repository.update_router_capabilities(router_id=router.id, vector_size=768, max_context_length=512)
-
-        # Assert
-        persisted = (await db_session.execute(select(RouterTable).where(RouterTable.id == router.id))).scalar_one()
-        assert (persisted.vector_size, persisted.max_context_length) == (768, 512)
 
 
 @pytest.mark.asyncio(loop_scope="session")

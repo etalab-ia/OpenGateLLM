@@ -68,8 +68,6 @@ async def create_router(
         qos_retries_before_reject=body.qos_retries_before_reject,
         cost_prompt_tokens=body.cost_prompt_tokens,
         cost_completion_tokens=body.cost_completion_tokens,
-        vector_size=body.vector_size,
-        max_context_length=body.max_context_length,
     )
     result = await create_router_use_case.execute(command)
 

@@ -75,12 +75,6 @@ class UpdateProviderUseCase:
         if inconsistency is not None:
             return inconsistency
 
-        if target_router.lacks_capabilities_of(provider_to_persist.capabilities):
-            filled_router = target_router.with_missing_capabilities_from(provider_to_persist.capabilities)
-            await self.router_repository.update_router_capabilities(
-                router_id=filled_router.id, vector_size=filled_router.vector_size, max_context_length=filled_router.max_context_length
-            )
-
         result = await self.provider_repository.update_provider(provider_to_persist)
 
         match result:

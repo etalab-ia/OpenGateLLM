@@ -28,6 +28,24 @@ class TestRouterHasProviders:
         assert router.has_providers is False
 
 
+class TestRouterCapabilities:
+    def test_should_be_the_capabilities_of_the_first_provider_when_the_router_has_providers(self):
+        # Arrange
+        router = RouterFactory(
+            providers=[ProviderFactory(id=1, vector_size=768, max_context_length=512), ProviderFactory(id=2, vector_size=768, max_context_length=512)]
+        )
+
+        # Act & Assert
+        assert (router.vector_size, router.max_context_length) == (768, 512)
+
+    def test_should_be_none_when_the_router_has_no_provider(self):
+        # Arrange
+        router = RouterFactory(providers=[])
+
+        # Act & Assert
+        assert (router.vector_size, router.max_context_length) == (None, None)
+
+
 class TestRouterIsCompatibleWithProviderType:
     @pytest.mark.parametrize(("router_type", "expected"), [(RouterType.TEXT_EMBEDDINGS_INFERENCE, True), (RouterType.TEXT_GENERATION, False)])
     def test_should_be_compatible_with_a_provider_type_only_when_the_router_type_allows_it(self, router_type, expected):
@@ -38,75 +56,21 @@ class TestRouterIsCompatibleWithProviderType:
         assert router.is_compatible_with_provider_type(ProviderType.TEI) is expected
 
 
-class TestRouterLacksCapabilitiesOf:
-    def test_should_be_true_when_the_provider_fills_a_capability_the_router_does_not_declare(self):
-        # Arrange
-        router = RouterFactory(vector_size=None, max_context_length=512, providers=[])
-
-        # Act & Assert
-        assert router.lacks_capabilities_of(ProviderCapabilities(vector_size=768, max_context_length=512))
-
-    def test_should_be_false_when_the_provider_brings_nothing_the_router_does_not_declare(self):
-        # Arrange
-        router = RouterFactory(vector_size=None, max_context_length=4096, providers=[])
-
-        # Act & Assert
-        assert not router.lacks_capabilities_of(ProviderCapabilities(vector_size=None, max_context_length=4096))
-
-    def test_should_be_false_when_the_router_already_has_a_provider(self):
-        # Arrange
-        router = RouterFactory(vector_size=None, max_context_length=None, providers=[ProviderFactory(vector_size=None, max_context_length=None)])
-
-        # Act & Assert
-        assert not router.lacks_capabilities_of(ProviderCapabilities(vector_size=768, max_context_length=512))
-
-
-class TestRouterWithMissingCapabilitiesFrom:
-    def test_should_take_the_capabilities_of_the_first_provider_when_the_router_declares_none(self):
-        # Arrange
-        router = RouterFactory(vector_size=None, max_context_length=None, providers=[])
-
-        # Act
-        result = router.with_missing_capabilities_from(ProviderCapabilities(vector_size=768, max_context_length=512))
-
-        # Assert
-        assert result.capabilities == ProviderCapabilities(vector_size=768, max_context_length=512)
-
-    def test_should_keep_a_declared_capability_when_the_router_has_no_provider(self):
-        # Arrange
-        router = RouterFactory(vector_size=768, max_context_length=None, providers=[])
-
-        # Act
-        result = router.with_missing_capabilities_from(ProviderCapabilities(vector_size=384, max_context_length=512))
-
-        # Assert
-        assert result.capabilities == ProviderCapabilities(vector_size=768, max_context_length=512)
-
-    def test_should_keep_the_capabilities_when_the_router_already_has_a_provider(self):
-        # Arrange
-        router = RouterFactory(vector_size=None, max_context_length=None, providers=[ProviderFactory(vector_size=None, max_context_length=None)])
-
-        # Act
-        result = router.with_missing_capabilities_from(ProviderCapabilities(vector_size=768, max_context_length=512))
-
-        # Assert
-        assert result.capabilities == ProviderCapabilities(vector_size=None, max_context_length=None)
-
-
 class TestRouterCheckProviderToCreate:
     @pytest.fixture
     def router(self):
-        return RouterFactory(
-            id=1,
-            name="my-router",
-            vector_size=768,
-            max_context_length=512,
-            providers=[ProviderFactory(vector_size=768, max_context_length=512, qos_limit=5)],
-        )
+        return RouterFactory(id=1, name="my-router", providers=[ProviderFactory(vector_size=768, max_context_length=512, qos_limit=5)])
 
     def test_should_return_nothing_when_the_provider_is_consistent(self, router):
         # Act & Assert
         assert router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=512), qos_limit=10) is None
+
+    def test_should_return_nothing_whatever_the_capabilities_when_the_router_has_no_provider(self):
+        # Arrange
+        router = RouterFactory(providers=[])
+
+        # Act & Assert
+        assert router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=4096), qos_limit=None) is None
 
     def test_should_return_inconsistent_vector_size_error_when_the_vector_sizes_differ(self, router):
         # Act
@@ -130,23 +94,6 @@ class TestRouterCheckProviderToCreate:
 
         # Assert
         assert result == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
-
-    def test_should_return_nothing_when_the_router_has_no_provider_and_declares_no_capability(self):
-        # Arrange
-        router = RouterFactory(vector_size=None, max_context_length=None, providers=[])
-
-        # Act & Assert
-        assert router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=512), qos_limit=None) is None
-
-    def test_should_return_inconsistent_vector_size_error_when_the_router_has_no_provider_but_declares_another_vector_size(self):
-        # Arrange
-        router = RouterFactory(name="my-router", vector_size=1024, max_context_length=None, providers=[])
-
-        # Act
-        result = router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=512), qos_limit=None)
-
-        # Assert
-        assert result == InconsistentModelVectorSizeError(expected_vector_size=1024, actual_vector_size=768, router_name="my-router")
 
 
 class TestRouterCheckProvider:
@@ -187,10 +134,7 @@ class TestRouterCheckProvider:
     def test_should_check_the_capabilities_when_a_provider_joins_the_router(self):
         # Arrange
         router = RouterFactory(
-            type=RouterType.TEXT_GENERATION,
-            name="my-router",
-            max_context_length=512,
-            providers=[ProviderFactory(vector_size=None, max_context_length=512)],
+            type=RouterType.TEXT_GENERATION, name="my-router", providers=[ProviderFactory(vector_size=None, max_context_length=512)]
         )
         provider = ProviderFactory(type=ProviderType.VLLM, vector_size=None, max_context_length=1024)
 

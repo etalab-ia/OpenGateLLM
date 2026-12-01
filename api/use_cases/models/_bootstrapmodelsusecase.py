@@ -40,8 +40,6 @@ class RouterToCreate:
     qos_retries_before_reject: int | None
     cost_prompt_tokens: float
     cost_completion_tokens: float
-    vector_size: int | None
-    max_context_length: int | None
     providers: list[ProviderToCreate]
 
 
@@ -119,8 +117,6 @@ class BootstrapModelsUseCase:
                 cost_completion_tokens=router_to_create.cost_completion_tokens,
                 user_id=command.bootstrap_admin_user_id,
                 aliases=router_to_create.aliases,
-                vector_size=router_to_create.vector_size,
-                max_context_length=router_to_create.max_context_length,
             )
 
             for provider_to_create in router_to_create.providers:
@@ -149,20 +145,6 @@ class BootstrapModelsUseCase:
                 if inconsistency is not None:
                     await self.router_repository.delete_all_routers()
                     return inconsistency
-
-                if router.lacks_capabilities_of(provider_capabilities):
-                    filled_router = router.with_missing_capabilities_from(provider_capabilities)
-                    logger.warning(
-                        "Model %s does not declare its capabilities: vector_size=%s and max_context_length=%s are taken from its first "
-                        "provider. Declare them in the configuration file, a later release makes them required.",
-                        router.name,
-                        filled_router.vector_size,
-                        filled_router.max_context_length,
-                    )
-                    await self.router_repository.update_router_capabilities(
-                        router_id=filled_router.id, vector_size=filled_router.vector_size, max_context_length=filled_router.max_context_length
-                    )
-                    router = filled_router
 
                 result = await self.provider_repository.create_provider(
                     router_id=router.id,
