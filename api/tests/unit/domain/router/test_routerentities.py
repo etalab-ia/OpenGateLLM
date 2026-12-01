@@ -5,7 +5,7 @@ import pytest
 
 from api.domain import RouterType
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
-from api.domain.provider.entities import ProviderCapabilities, ProviderType
+from api.domain.provider.entities import ProviderCapabilities, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
 from api.domain.role.entities import LimitType
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
@@ -63,25 +63,25 @@ class TestRouterCheckProviderToCreate:
 
     def test_should_return_nothing_when_the_provider_is_consistent(self, router):
         # Act & Assert
-        assert router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=512), qos_limit=10) is None
+        assert router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=512), qos_limit=QosLimit(10)) is None
 
     def test_should_return_nothing_whatever_the_capabilities_when_the_router_has_no_provider(self):
         # Arrange
         router = RouterFactory(providers=[])
 
         # Act & Assert
-        assert router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=4096), qos_limit=None) is None
+        assert router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=4096), qos_limit=QosLimit(None)) is None
 
     def test_should_return_inconsistent_vector_size_error_when_the_vector_sizes_differ(self, router):
         # Act
-        result = router.check_provider_to_create(ProviderCapabilities(vector_size=384, max_context_length=512), qos_limit=10)
+        result = router.check_provider_to_create(ProviderCapabilities(vector_size=384, max_context_length=512), qos_limit=QosLimit(10))
 
         # Assert
         assert result == InconsistentModelVectorSizeError(expected_vector_size=768, actual_vector_size=384, router_name="my-router")
 
     def test_should_return_inconsistent_max_context_length_error_when_the_max_context_lengths_differ(self, router):
         # Act
-        result = router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=1024), qos_limit=10)
+        result = router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=1024), qos_limit=QosLimit(10))
 
         # Assert
         assert result == InconsistentModelMaxContextLengthError(
@@ -90,7 +90,7 @@ class TestRouterCheckProviderToCreate:
 
     def test_should_return_inconsistent_qos_limit_error_when_the_limit_mixes_open_providers_with_and_without_one(self, router):
         # Act
-        result = router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=512), qos_limit=None)
+        result = router.check_provider_to_create(ProviderCapabilities(vector_size=768, max_context_length=512), qos_limit=QosLimit(None))
 
         # Assert
         assert result == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
@@ -103,7 +103,7 @@ class TestRouterCheckProvider:
         router = RouterFactory(providers=[provider])
 
         # Act & Assert
-        assert router.check_provider(provider.with_qos_limit(None)) is None
+        assert router.check_provider(provider.with_qos_limit(QosLimit(None))) is None
 
     def test_should_return_inconsistent_qos_limit_error_when_the_limit_mixes_open_providers_with_and_without_one(self):
         # Arrange
@@ -111,7 +111,7 @@ class TestRouterCheckProvider:
         router = RouterFactory(id=1, name="my-router", providers=[provider, ProviderFactory(qos_limit=5)])
 
         # Act & Assert
-        assert router.check_provider(provider.with_qos_limit(None)) == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
+        assert router.check_provider(provider.with_qos_limit(QosLimit(None))) == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
 
     def test_should_accept_a_closed_provider_in_a_mixed_router(self):
         # Arrange
@@ -119,7 +119,7 @@ class TestRouterCheckProvider:
         router = RouterFactory(providers=[provider, ProviderFactory(qos_limit=5), ProviderFactory(qos_limit=None)])
 
         # Act & Assert
-        assert router.check_provider(provider.with_qos_limit(0)) is None
+        assert router.check_provider(provider.with_qos_limit(QosLimit(0))) is None
 
     def test_should_return_invalid_provider_type_error_when_a_provider_of_an_incompatible_type_joins_the_router(self):
         # Arrange

@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from api.domain import SortField, SortOrder
+from api.domain.provider.entities import QosLimit
 from api.domain.router.entities import Router, RouterType
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, RouterNotFoundError
 from api.infrastructure.postgres import PostgresRouterRepository
@@ -69,9 +70,9 @@ class TestGetAllRouters:
         assert result[0].cost_prompt_tokens == 0.001
         assert result[0].cost_completion_tokens == 0.002
         first_provider, second_provider = result[0].providers
-        assert first_provider.qos_limit == 10
+        assert first_provider.qos_limit == QosLimit(10)
         assert first_provider.key == "secret"
-        assert second_provider.qos_limit is None
+        assert second_provider.qos_limit.is_unlimited
 
 
 @pytest.mark.asyncio(loop_scope="session")
