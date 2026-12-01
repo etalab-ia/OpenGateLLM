@@ -1,7 +1,7 @@
 from unittest.mock import create_autospec
 
 import pytest
-from tokenizers import Tokenizer
+from tokenizers import CompiledTokenizer
 
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
 from api.domain.provider import ProviderRepository, TokenizerRegistry
@@ -39,7 +39,7 @@ def provider_repository():
 @pytest.fixture
 def mock_tokenizer_registry():
     registry = create_autospec(TokenizerRegistry, instance=True, spec_set=True)
-    registry.get.return_value = create_autospec(Tokenizer, instance=True)
+    registry.get.return_value = create_autospec(CompiledTokenizer, instance=True)
     return registry
 
 

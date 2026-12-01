@@ -43,7 +43,7 @@ api = [
     "sqlalchemy-utils==0.43.0",
     "sqlalchemy[asyncio]==2.1.8",
     "tiktoken==0.14.0",
-    "tokenizers==0.23.3",
+    "tokenizers==1.0.0rc5",
     "uvicorn==0.54.0"
 ]
 dev = [

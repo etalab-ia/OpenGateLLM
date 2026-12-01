@@ -3,7 +3,7 @@ import asyncio
 import httpx2
 from huggingface_hub import get_hf_file_metadata, hf_hub_download, hf_hub_url
 from huggingface_hub.errors import EntryNotFoundError, HFValidationError, OfflineModeIsEnabled
-from tokenizers import Tokenizer
+from tokenizers import CompiledTokenizer, Tokenizer
 
 from api.domain.provider import TokenizerRegistry
 from api.domain.provider.errors import TokenizerNotLoadableError
@@ -30,10 +30,10 @@ class HuggingFaceTokenizerRegistry(TokenizerRegistry):
     """
 
     def __init__(self):
-        self._tokenizers: dict[tuple[str, str | None], Tokenizer] = {}
+        self._tokenizers: dict[tuple[str, str | None], CompiledTokenizer] = {}
         self._locks: dict[tuple[str, str | None], asyncio.Lock] = {}
 
-    async def get(self, tokenizer_name: str, hf_token: str | None) -> Tokenizer | TokenizerNotLoadableError:
+    async def get(self, tokenizer_name: str, hf_token: str | None) -> CompiledTokenizer | TokenizerNotLoadableError:
         key = (tokenizer_name, hf_token)
         if key in self._tokenizers:
             return self._tokenizers[key]
@@ -46,12 +46,12 @@ class HuggingFaceTokenizerRegistry(TokenizerRegistry):
                 result = await asyncio.to_thread(self._load, tokenizer_name, hf_token)
             except (httpx2.HTTPError, EntryNotFoundError, HFValidationError) as error:
                 return TokenizerNotLoadableError(tokenizer_name=tokenizer_name, detail=type(error).__name__)
-            if isinstance(result, Tokenizer):
+            if isinstance(result, CompiledTokenizer):
                 self._tokenizers[key] = result
             return result
 
     @staticmethod
-    def _load(tokenizer_name: str, hf_token: str | None) -> Tokenizer | TokenizerNotLoadableError:
+    def _load(tokenizer_name: str, hf_token: str | None) -> CompiledTokenizer | TokenizerNotLoadableError:
         try:
             get_hf_file_metadata(
                 hf_hub_url(tokenizer_name, TOKENIZER_FILE),
@@ -61,6 +61,6 @@ class HuggingFaceTokenizerRegistry(TokenizerRegistry):
             pass
         path = hf_hub_download(tokenizer_name, TOKENIZER_FILE, token=hf_token or False)
         try:
-            return Tokenizer.from_file(path)
-        except Exception:  # noqa: BLE001 # the tokenizers library raises a bare Exception for an unparsable file
+            return Tokenizer.from_file(path).compile()
+        except Exception:  # noqa: BLE001 # the tokenizers library raises a bare Exception for an unparsable file, and a ValueError for one it cannot compile
             return TokenizerNotLoadableError(tokenizer_name=tokenizer_name, detail=INVALID_TOKENIZER_FILE)

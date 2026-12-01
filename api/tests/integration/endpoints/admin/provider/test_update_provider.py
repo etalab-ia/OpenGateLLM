@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, create_autospec
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
-from tokenizers import Tokenizer
+from tokenizers import CompiledTokenizer
 
 from api.dependencies import _tokenizer_registry, update_provider_use_case_factory
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelVectorSizeError
@@ -42,7 +42,7 @@ class TestUpdateProvider:
         self.admin_user = UserSQLFactory(admin_user=True)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
         mock_tokenizer_registry = create_autospec(TokenizerRegistry, instance=True, spec_set=True)
-        mock_tokenizer_registry.get.return_value = create_autospec(Tokenizer, instance=True)
+        mock_tokenizer_registry.get.return_value = create_autospec(CompiledTokenizer, instance=True)
         app.dependency_overrides[_tokenizer_registry] = lambda: mock_tokenizer_registry
 
     async def test_happy_path(self, client: AsyncClient, db_session):

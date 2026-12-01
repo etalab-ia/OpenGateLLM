@@ -4,7 +4,7 @@ from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 import respx
-from tokenizers import Tokenizer
+from tokenizers import CompiledTokenizer
 
 from api.dependencies import _tokenizer_registry, create_provider_use_case_factory
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelVectorSizeError, ModelNotFoundError
@@ -53,7 +53,7 @@ class TestCreateProvider:
         self.admin_user = UserSQLFactory(admin_user=True)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
         mock_tokenizer_registry = create_autospec(TokenizerRegistry, instance=True, spec_set=True)
-        mock_tokenizer_registry.get.return_value = create_autospec(Tokenizer, instance=True)
+        mock_tokenizer_registry.get.return_value = create_autospec(CompiledTokenizer, instance=True)
         app.dependency_overrides[_tokenizer_registry] = lambda: mock_tokenizer_registry
 
     @respx.mock
