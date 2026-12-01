@@ -9,7 +9,7 @@ from api.domain.model.errors import (
     ModelNotFoundError,
 )
 from api.domain.provider import ProviderRepository
-from api.domain.provider.entities import HostingZone, ProviderCapabilities, ProviderType
+from api.domain.provider.entities import HostingZone, ProviderCapabilities, ProviderType, QosLimit
 from api.domain.provider.errors import (
     InvalidProviderTypeError,
     ProviderAlreadyExistsError,
@@ -113,7 +113,7 @@ def default_command():
         model_hosting_zone=HostingZone.WOR,
         model_total_params=0,
         model_active_params=0,
-        qos_limit=7,
+        qos_limit=QosLimit(7),
     )
 
 
@@ -202,7 +202,7 @@ class TestCreateProviderUseCase:
             url="https://example.com/",
             key=None,
             timeout=30,
-            qos_limit=7,
+            qos_limit=QosLimit(7),
             model_name="my-model",
             model_hosting_zone=HostingZone.WOR,
             model_total_params=0,
@@ -241,7 +241,7 @@ class TestCreateProviderUseCase:
             url="https://example.com/",
             key=None,
             timeout=30,
-            qos_limit=7,
+            qos_limit=QosLimit(7),
             model_name="my-model",
             model_hosting_zone=HostingZone.WOR,
             model_total_params=0,
@@ -313,7 +313,7 @@ class TestCreateProviderUseCase:
             url="https://example.com/",
             key=None,
             timeout=30,
-            qos_limit=7,
+            qos_limit=QosLimit(7),
             model_name="my-model",
             model_hosting_zone=HostingZone.WOR,
             model_total_params=0,

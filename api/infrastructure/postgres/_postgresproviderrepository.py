@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.domain import SortOrder
 from api.domain.provider import ProviderRepository
-from api.domain.provider.entities import HostingZone, Provider, ProviderPage, ProviderSortField, ProviderType
+from api.domain.provider.entities import HostingZone, Provider, ProviderPage, ProviderSortField, ProviderType, QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
 from api.infrastructure.postgres._providermapping import row_to_provider
@@ -25,7 +25,7 @@ class PostgresProviderRepository(ProviderRepository):
                 .values(
                     router_id=provider.router_id,
                     timeout=provider.timeout,
-                    qos_limit=provider.qos_limit,
+                    qos_limit=provider.qos_limit.max_concurrent_requests,
                     model_hosting_zone=provider.model_hosting_zone,
                     model_total_params=provider.model_total_params,
                     model_active_params=provider.model_active_params,
@@ -87,7 +87,7 @@ class PostgresProviderRepository(ProviderRepository):
         model_active_params: int,
         vector_size: int,
         max_context_length: int,
-        qos_limit: int | None = None,
+        qos_limit: QosLimit = QosLimit(None),
     ) -> Provider | ProviderAlreadyExistsError:
         try:
             query = (
@@ -99,7 +99,7 @@ class PostgresProviderRepository(ProviderRepository):
                     url=url,
                     key=key,
                     timeout=timeout,
-                    qos_limit=qos_limit,
+                    qos_limit=qos_limit.max_concurrent_requests,
                     model_name=model_name,
                     model_hosting_zone=model_hosting_zone,
                     model_total_params=model_total_params,

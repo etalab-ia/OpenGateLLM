@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from api.domain import SortOrder
-from api.domain.provider.entities import HostingZone, Provider, ProviderPage, ProviderSortField, ProviderType
+from api.domain.provider.entities import HostingZone, Provider, ProviderPage, ProviderSortField, ProviderType, QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderNotFoundError
 
 
@@ -21,7 +21,7 @@ class ProviderRepository(ABC):
         model_active_params: int,
         vector_size: int,
         max_context_length: int,
-        qos_limit: int | None = None,
+        qos_limit: QosLimit = QosLimit(None),
     ) -> Provider | ProviderAlreadyExistsError:
         pass
 

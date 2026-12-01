@@ -293,10 +293,10 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
                 return limits_cannot_be_enforced
 
         for provider in ordered_providers:
-            if provider.qos_limit is None:
+            if provider.qos_limit.is_unlimited:
                 return ProviderReservation(provider=provider, request_id=request_id)
 
-            limit = provider.qos_limit if router.enforces_limits else None
+            limit = provider.qos_limit.max_concurrent_requests if router.enforces_limits else None
             result = await self.provider_concurrency_limiter.reserve(request_id=request_id, provider=provider, limit=limit)
             match result:
                 case ProviderReservationRefused():
