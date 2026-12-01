@@ -54,7 +54,7 @@ class AccountState(AuthState):
             async with httpx.AsyncClient() as client:
                 response = await client.patch(
                     url=f"{self.opengatellm_url}/v1/me",
-                    headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                    headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
                     json={
                         "name": self.user_name,
                         "email": self.user_email,
@@ -96,7 +96,7 @@ class AccountState(AuthState):
             async with httpx.AsyncClient() as client:
                 response = await client.patch(
                     url=f"{self.opengatellm_url}/v1/me",
-                    headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                    headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
                     json={"name": self.edit_name.strip(), "email": self.user_email},
                     timeout=self.opengatellm_timeout,
                 )
