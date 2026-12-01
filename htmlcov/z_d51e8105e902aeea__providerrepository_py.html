@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_d51e8105e902aeea_entities_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-01 12:43 +0000
+            created at 2026-12-01 14:12 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -85,7 +85,7 @@
     <p class="run"><span class="n"><a id="t1" href="#t1">1</a></span><span class="t"><span class="key">from</span> <span class="nam">abc</span> <span class="key">import</span> <span class="nam">ABC</span><span class="op">,</span> <span class="nam">abstractmethod</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t2" href="#t2">2</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t3" href="#t3">3</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span> <span class="key">import</span> <span class="nam">SortOrder</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t4" href="#t4">4</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">provider</span><span class="op">.</span><span class="nam">entities</span> <span class="key">import</span> <span class="nam">HostingZone</span><span class="op">,</span> <span class="nam">Provider</span><span class="op">,</span> <span class="nam">ProviderPage</span><span class="op">,</span> <span class="nam">ProviderSortField</span><span class="op">,</span> <span class="nam">ProviderType</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t4" href="#t4">4</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">provider</span><span class="op">.</span><span class="nam">entities</span> <span class="key">import</span> <span class="nam">HostingZone</span><span class="op">,</span> <span class="nam">Provider</span><span class="op">,</span> <span class="nam">ProviderPage</span><span class="op">,</span> <span class="nam">ProviderSortField</span><span class="op">,</span> <span class="nam">ProviderType</span><span class="op">,</span> <span class="nam">QosLimit</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t5" href="#t5">5</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">provider</span><span class="op">.</span><span class="nam">errors</span> <span class="key">import</span> <span class="nam">ProviderAlreadyExistsError</span><span class="op">,</span> <span class="nam">ProviderNotFoundError</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t6" href="#t6">6</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t7" href="#t7">7</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -105,7 +105,7 @@
     <p class="run run2"><span class="n"><a id="t21" href="#t21">21</a></span><span class="t">        <span class="nam">model_active_params</span><span class="op">:</span> <span class="nam">int</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t22" href="#t22">22</a></span><span class="t">        <span class="nam">vector_size</span><span class="op">:</span> <span class="nam">int</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t23" href="#t23">23</a></span><span class="t">        <span class="nam">max_context_length</span><span class="op">:</span> <span class="nam">int</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t24" href="#t24">24</a></span><span class="t">        <span class="nam">qos_limit</span><span class="op">:</span> <span class="nam">int</span> <span class="op">|</span> <span class="key">None</span> <span class="op">=</span> <span class="key">None</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t24" href="#t24">24</a></span><span class="t">        <span class="nam">qos_limit</span><span class="op">:</span> <span class="nam">QosLimit</span> <span class="op">=</span> <span class="nam">QosLimit</span><span class="op">(</span><span class="key">None</span><span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t25" href="#t25">25</a></span><span class="t">    <span class="op">)</span> <span class="op">-&gt;</span> <span class="nam">Provider</span> <span class="op">|</span> <span class="nam">ProviderAlreadyExistsError</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="mis show_mis"><span class="n"><a id="t26" href="#t26">26</a></span><span class="t">        <span class="key">pass</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t27" href="#t27">27</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -144,7 +144,7 @@
             <a class="nav" href="z_d51e8105e902aeea_entities_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-01 12:43 +0000
+            created at 2026-12-01 14:12 +0000
         </p>
     </div>
 </footer>

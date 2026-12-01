@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_5bfd12c52558b641__bootstrapadminusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-01 12:43 +0000
+            created at 2026-12-01 14:12 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -377,10 +377,10 @@
     <p class="run"><span class="n"><a id="t293" href="#t293">293</a></span><span class="t">                <span class="key">return</span> <span class="nam">limits_cannot_be_enforced</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t294" href="#t294">294</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t295" href="#t295">295</a></span><span class="t">        <span class="key">for</span> <span class="nam">provider</span> <span class="key">in</span> <span class="nam">ordered_providers</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t296" href="#t296">296</a></span><span class="t">            <span class="key">if</span> <span class="nam">provider</span><span class="op">.</span><span class="nam">qos_limit</span> <span class="key">is</span> <span class="key">None</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t296" href="#t296">296</a></span><span class="t">            <span class="key">if</span> <span class="nam">provider</span><span class="op">.</span><span class="nam">qos_limit</span><span class="op">.</span><span class="nam">is_unlimited</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t297" href="#t297">297</a></span><span class="t">                <span class="key">return</span> <span class="nam">ProviderReservation</span><span class="op">(</span><span class="nam">provider</span><span class="op">=</span><span class="nam">provider</span><span class="op">,</span> <span class="nam">request_id</span><span class="op">=</span><span class="nam">request_id</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t298" href="#t298">298</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t299" href="#t299">299</a></span><span class="t">            <span class="nam">limit</span> <span class="op">=</span> <span class="nam">provider</span><span class="op">.</span><span class="nam">qos_limit</span> <span class="key">if</span> <span class="nam">router</span><span class="op">.</span><span class="nam">enforces_limits</span> <span class="key">else</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t299" href="#t299">299</a></span><span class="t">            <span class="nam">limit</span> <span class="op">=</span> <span class="nam">provider</span><span class="op">.</span><span class="nam">qos_limit</span><span class="op">.</span><span class="nam">max_concurrent_requests</span> <span class="key">if</span> <span class="nam">router</span><span class="op">.</span><span class="nam">enforces_limits</span> <span class="key">else</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t300" href="#t300">300</a></span><span class="t">            <span class="nam">result</span> <span class="op">=</span> <span class="key">await</span> <span class="nam">self</span><span class="op">.</span><span class="nam">provider_concurrency_limiter</span><span class="op">.</span><span class="nam">reserve</span><span class="op">(</span><span class="nam">request_id</span><span class="op">=</span><span class="nam">request_id</span><span class="op">,</span> <span class="nam">provider</span><span class="op">=</span><span class="nam">provider</span><span class="op">,</span> <span class="nam">limit</span><span class="op">=</span><span class="nam">limit</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t301" href="#t301">301</a></span><span class="t">            <span class="key">match</span> <span class="nam">result</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t302" href="#t302">302</a></span><span class="t">                <span class="key">case</span> <span class="nam">ProviderReservationRefused</span><span class="op">(</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
@@ -478,7 +478,7 @@
             <a class="nav" href="z_5bfd12c52558b641__bootstrapadminusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-01 12:43 +0000
+            created at 2026-12-01 14:12 +0000
         </p>
     </div>
 </footer>

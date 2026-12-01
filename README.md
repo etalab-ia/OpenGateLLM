@@ -70,7 +70,7 @@
 | api/domain/model/\_modelenvironmentalimpactscomputer.py                                                         |        7 |        1 |        0 |        0 |     85.71% |        29 |
 | api/domain/model/\_modelquery.py                                                                                |       10 |        2 |        0 |        0 |     80.00% |    10, 14 |
 | api/domain/model/\_modeltokenizer.py                                                                            |        6 |        1 |        0 |        0 |     83.33% |         9 |
-| api/domain/model/entities.py                                                                                    |       26 |        0 |        8 |        0 |    100.00% |           |
+| api/domain/model/entities.py                                                                                    |       27 |        0 |        8 |        0 |    100.00% |           |
 | api/domain/model/errors.py                                                                                      |       20 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/model/views.py                                                                                       |        8 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/ocr/entities.py                                                                                      |       37 |        0 |        2 |        0 |    100.00% |           |
@@ -81,7 +81,7 @@
 | api/domain/provider/\_providerclient.py                                                                         |       16 |        2 |        0 |        0 |     87.50% |    29, 33 |
 | api/domain/provider/\_providerconcurrencylimiter.py                                                             |       23 |        2 |        0 |        0 |     91.30% |    29, 42 |
 | api/domain/provider/\_providerrepository.py                                                                     |       23 |        6 |        0 |        0 |     73.91% |26, 30, 34, 45, 49, 53 |
-| api/domain/provider/entities.py                                                                                 |      127 |        4 |       12 |        2 |     95.68% |131, 134, 221, 224 |
+| api/domain/provider/entities.py                                                                                 |      141 |        4 |       12 |        2 |     96.08% |153, 156, 244, 247 |
 | api/domain/provider/errors.py                                                                                   |       22 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/rerank/entities.py                                                                                   |       12 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/role/\_limitrepository.py                                                                            |       12 |        3 |        0 |        0 |     75.00% | 9, 16, 23 |
@@ -149,7 +149,7 @@
 | api/infrastructure/fastapi/routes.py                                                                            |       46 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/fastapi/schemas/admin/keys.py                                                                |       16 |        6 |        4 |        0 |     50.00% |     17-25 |
 | api/infrastructure/fastapi/schemas/admin/organizations.py                                                       |        8 |        0 |        0 |        0 |    100.00% |           |
-| api/infrastructure/fastapi/schemas/admin/providers.py                                                           |       11 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/fastapi/schemas/admin/providers.py                                                           |       13 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/fastapi/schemas/admin/roles.py                                                               |       19 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/fastapi/schemas/admin/routers.py                                                             |       12 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/fastapi/schemas/admin/users.py                                                               |       20 |        1 |        4 |        1 |     91.67% |        22 |
@@ -229,7 +229,7 @@
 | api/infrastructure/redis/\_redisproviderconcurrencylimiter.py                                                   |      118 |        2 |       14 |        1 |     97.73% |   78, 176 |
 | api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      117 |       15 |       42 |        9 |     84.91% |33-\>exit, 52, 65-\>39, 68, 110-111, 115, 120-\>exit, 127, 137-140, 159, 168-169, 173-176 |
 | api/infrastructure/tiktoken/\_tiktokenmodeltokenizer.py                                                         |       13 |        0 |        2 |        0 |    100.00% |           |
-| api/lifespan.py                                                                                                 |      177 |       81 |       68 |        5 |     48.57% |65-93, 97-103, 113-\>exit, 118, 122, 156-159, 160-\>exit, 198, 207-208, 242-254, 258-266, 270-292, 296-306 |
+| api/lifespan.py                                                                                                 |      178 |       81 |       68 |        5 |     48.78% |66-94, 98-104, 114-\>exit, 119, 123, 157-160, 161-\>exit, 199, 208-209, 243-255, 259-267, 271-293, 297-307 |
 | api/main.py                                                                                                     |        2 |        2 |        0 |        0 |      0.00% |       1-3 |
 | api/use\_cases/\_providerrequestforwardingusecase.py                                                            |      192 |        2 |       58 |        3 |     98.00% |225-\>231, 279-281, 340-\>exit |
 | api/use\_cases/admin/\_bootstrapadminusecase.py                                                                 |       76 |        0 |       30 |        7 |     93.40% |74-\>82, 79-\>82, 85-\>113, 87-\>113, 92-\>100, 97-\>100, 110-\>113 |
@@ -281,7 +281,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8480** |  **624** | **1516** |  **180** | **91.10%** |           |
+| **TOTAL**                                                                                                       | **8498** |  **624** | **1516** |  **180** | **91.11%** |           |
 
 
 ## Setup coverage badge
