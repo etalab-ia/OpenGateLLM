@@ -9,7 +9,7 @@ class InconsistentModelMaxContextLengthHTTPException(HTTPException):
     status_code = 400
     detail = "Inconsistent max context length for {model_name}. Expected: {expected_length}. Actual: {actual_length}"
 
-    def __init__(self, input_max_context_length: int, model_max_context_length: int, model_name: str) -> None:
+    def __init__(self, input_max_context_length: int | None, model_max_context_length: int | None, model_name: str) -> None:
         super().__init__(
             status_code=self.status_code,
             detail=f"Inconsistent max context length for {model_name}. Expected: {model_max_context_length}. Actual: {input_max_context_length}",
@@ -31,7 +31,7 @@ class InconsistentModelVectorSizeHTTPException(HTTPException):
     status_code = 400
     detail = "Inconsistent vector size for {model_name}. Expected: {expected_size}. Actual: {actual_size}"
 
-    def __init__(self, input_vector_size: int, model_vector_size: int, model_name: str) -> None:
+    def __init__(self, input_vector_size: int | None, model_vector_size: int | None, model_name: str) -> None:
         super().__init__(
             status_code=self.status_code,
             detail=f"Inconsistent vector size for {model_name}. Expected: {model_vector_size}. Actual: {input_vector_size}",

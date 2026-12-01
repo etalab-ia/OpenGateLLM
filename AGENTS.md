@@ -88,7 +88,7 @@ An API credential is a **key** (`Key`, `/admin/keys`), never a `token`.
 - **Entities are Pydantic `BaseModel` (from `api.domain`), never `@dataclass`**: a dataclass validates nothing and skips the `UtcDatetime` normalization. The `with_*` helpers rely on `model_copy(update=...)`.
 - `@dataclass` only for domain errors and `Command` / `UseCaseSuccess`.
 - Repository and query ports are `ABC`s returning `Entity | DomainError`.
-- Do not put a derived field on an entity just to expose it; read it through a query (`ModelQuery` reads `Provider.vector_size`, `Router` does not mirror it).
+- Do not put a derived field on an entity just to expose it; read it through a query. A declared field is not derived: `Router` declares `vector_size` and `max_context_length` at creation, never changes them, and each provider must match them (`check_provider_to_create`, `check_provider`). Until they are required, a router without providers takes what it lacks from its first provider (`Router.with_missing_capabilities_from`), written with `update_router_capabilities`, never `update_router`, which reads the router without the lock its providers are written under.
 
 ## Imports
 

@@ -24,6 +24,8 @@ class Router(BaseModel):
     created: UtcDatetime
     updated: UtcDatetime
     qos_retries_before_reject: int | None = None
+    vector_size: int | None = None
+    max_context_length: int | None = None
 
     def with_name(self, name: str) -> "Router":
         return self.model_copy(update={"name": name})
@@ -46,6 +48,19 @@ class Router(BaseModel):
     def with_provider(self, provider: Provider) -> "Router":
         return self.model_copy(update={"providers": self.providers.with_provider(provider)})
 
+    def with_missing_capabilities_from(self, capabilities: ProviderCapabilities) -> "Router":
+        if self.has_providers:
+            return self
+        return self.model_copy(
+            update={
+                "vector_size": capabilities.vector_size if self.vector_size is None else self.vector_size,
+                "max_context_length": capabilities.max_context_length if self.max_context_length is None else self.max_context_length,
+            }
+        )
+
+    def lacks_capabilities_of(self, capabilities: ProviderCapabilities) -> bool:
+        return self.with_missing_capabilities_from(capabilities).capabilities != self.capabilities
+
     def is_compatible_with_provider_type(self, provider_type: ProviderType) -> bool:
         return provider_type.is_compatible_with(router_type=self.type)
 
@@ -56,21 +71,22 @@ class Router(BaseModel):
             return self._check_new_qos_limit(provider)
         if not self.is_compatible_with_provider_type(provider.type):
             return InvalidProviderTypeError(provider_type=provider.type.value, router_type=self.type.value)
-        return self.check_new_provider(capabilities=provider.capabilities, qos_limit=provider.qos_limit)
+        return self.check_provider_to_create(capabilities=provider.capabilities, qos_limit=provider.qos_limit)
 
-    def check_new_provider(
+    def check_provider_to_create(
         self, capabilities: ProviderCapabilities, qos_limit: int | None
     ) -> InconsistentModelVectorSizeError | InconsistentModelMaxContextLengthError | InconsistentModelQosLimitError | None:
-        if not self.providers.are_compatible_with_vector_size(capabilities.vector_size):
+        expected = self.with_missing_capabilities_from(capabilities)
+        if capabilities.vector_size != expected.vector_size:
             return InconsistentModelVectorSizeError(
                 actual_vector_size=capabilities.vector_size,
-                expected_vector_size=self.providers.capabilities.vector_size,
+                expected_vector_size=expected.vector_size,
                 router_name=self.name,
             )
-        if not self.providers.are_compatible_with_max_context_length(capabilities.max_context_length):
+        if capabilities.max_context_length != expected.max_context_length:
             return InconsistentModelMaxContextLengthError(
                 actual_max_context_length=capabilities.max_context_length,
-                expected_max_context_length=self.providers.capabilities.max_context_length,
+                expected_max_context_length=expected.max_context_length,
                 router_name=self.name,
             )
         if not self.providers.are_compatible_with_qos_limit(qos_limit):
@@ -82,6 +98,10 @@ class Router(BaseModel):
         if not other_providers.are_compatible_with_qos_limit(provider.qos_limit):
             return InconsistentModelQosLimitError(router_id=self.id, router_name=self.name)
         return None
+
+    @property
+    def capabilities(self) -> ProviderCapabilities:
+        return ProviderCapabilities(max_context_length=self.max_context_length, vector_size=self.vector_size)
 
     @property
     def has_providers(self) -> bool:

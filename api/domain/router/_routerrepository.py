@@ -42,6 +42,8 @@ class RouterRepository(ABC):
         user_id: int,
         aliases: list[str] | None = None,
         qos_retries_before_reject: int | None = None,
+        vector_size: int | None = None,
+        max_context_length: int | None = None,
     ) -> Router | RouterNameAlreadyExistsError | RouterAliasAlreadyExistsError:
         pass
 
@@ -59,7 +61,11 @@ class RouterRepository(ABC):
 
     @abstractmethod
     async def update_router(self, router: Router) -> Router | RouterNameAlreadyExistsError:
-        pass
+        """Writes everything but the capabilities, which only update_router_capabilities writes."""
+
+    @abstractmethod
+    async def update_router_capabilities(self, router_id: int, vector_size: int | None, max_context_length: int | None) -> None:
+        """Writes the capabilities a router without providers takes from its first provider."""
 
     @abstractmethod
     async def get_router_ids_by_user_id(self, user_id: int) -> list[int]:

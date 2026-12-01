@@ -146,7 +146,9 @@ class TestUpdateProviderUseCase:
         # Arrange
 
         provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.TEI, vector_size=768)
-        new_router = RouterFactory(id=2, name="other-router", type=RouterType.TEXT_EMBEDDINGS_INFERENCE, providers=[ProviderFactory(vector_size=384)])
+        new_router = RouterFactory(
+            id=2, name="other-router", type=RouterType.TEXT_EMBEDDINGS_INFERENCE, vector_size=384, providers=[ProviderFactory(vector_size=384)]
+        )
         provider_repository.get_one_provider.return_value = provider
         stub_locked_routers(router_repository, RouterFactory(id=1), new_router)
 
@@ -167,7 +169,9 @@ class TestUpdateProviderUseCase:
         # Arrange
 
         provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.VLLM, max_context_length=4096)
-        new_router = RouterFactory(id=2, name="other-router", type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(max_context_length=8192)])
+        new_router = RouterFactory(
+            id=2, name="other-router", type=RouterType.TEXT_GENERATION, max_context_length=8192, providers=[ProviderFactory(max_context_length=8192)]
+        )
         provider_repository.get_one_provider.return_value = provider
         stub_locked_routers(router_repository, RouterFactory(id=1), new_router)
 
@@ -264,6 +268,27 @@ class TestUpdateProviderUseCase:
         assert isinstance(result, UpdateProviderUseCaseSuccess)
         assert result.provider == updated_provider
         provider_repository.update_provider.assert_called_once_with(updated_provider)
+
+    @pytest.mark.asyncio
+    async def test_should_write_the_capabilities_of_the_provider_when_it_moves_to_a_router_that_declares_none(
+        self, use_case, provider_repository, router_repository
+    ):
+        # Arrange
+        provider = ProviderFactory(id=10, router_id=1, type=ProviderType.VLLM, max_context_length=4096)
+        new_router = RouterFactory(id=2, type=RouterType.TEXT_GENERATION, max_context_length=None, providers=[])
+        command = full_command(provider, router_id=new_router.id)
+        provider_repository.get_one_provider.return_value = provider
+        stub_locked_routers(router_repository, RouterFactory(id=1), new_router)
+        provider_repository.update_provider.return_value = provider_after_command(provider, command)
+
+        # Act
+        result = await use_case.execute(command=command)
+
+        # Assert
+        assert isinstance(result, UpdateProviderUseCaseSuccess)
+        router_repository.update_router_capabilities.assert_awaited_once_with(
+            router_id=new_router.id, vector_size=provider.vector_size, max_context_length=4096
+        )
 
     @pytest.mark.asyncio
     async def test_should_propagate_provider_already_exists_error_from_repository(self, use_case, provider_repository, sample_provider):

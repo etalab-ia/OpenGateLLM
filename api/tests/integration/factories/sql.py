@@ -148,6 +148,8 @@ class RouterSQLFactory(BaseSQLFactory):
     qos_retries_before_reject = None
     cost_prompt_tokens = factory.Faker("pyfloat", left_digits=1, right_digits=4, min_value=0, max_value=1)
     cost_completion_tokens = factory.Faker("pyfloat", left_digits=1, right_digits=4, min_value=0, max_value=1)
+    vector_size = None
+    max_context_length = None
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 

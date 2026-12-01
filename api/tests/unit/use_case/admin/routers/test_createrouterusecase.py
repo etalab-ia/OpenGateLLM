@@ -59,6 +59,7 @@ class TestCreateRouterUseCase:
                 cost_prompt_tokens=0.01,
                 cost_completion_tokens=0.02,
                 qos_retries_before_reject=3,
+                max_context_length=4096,
             )
         )
 
@@ -75,6 +76,8 @@ class TestCreateRouterUseCase:
             cost_completion_tokens=0.02,
             user_id=1,
             aliases=["alias1", "alias2"],
+            vector_size=None,
+            max_context_length=4096,
         )
 
     @pytest.mark.asyncio
@@ -115,6 +118,8 @@ class TestCreateRouterUseCase:
             cost_completion_tokens=0.0,
             user_id=1,
             aliases=[],
+            vector_size=None,
+            max_context_length=None,
         )
 
     @pytest.mark.asyncio
@@ -167,6 +172,8 @@ class TestCreateRouterUseCase:
             name="test-model",
             router_type=RouterType.TEXT_GENERATION,
             user_id=1,
+            vector_size=None,
+            max_context_length=None,
         )
 
     @pytest.mark.asyncio
@@ -196,4 +203,6 @@ class TestCreateRouterUseCase:
             cost_prompt_tokens=0.0,
             cost_completion_tokens=0.0,
             aliases=["alias1", "alias2"],
+            vector_size=None,
+            max_context_length=None,
         )

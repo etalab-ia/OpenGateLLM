@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 @dataclass
 class InconsistentModelVectorSizeError:
-    expected_vector_size: int
-    actual_vector_size: int
+    expected_vector_size: int | None
+    actual_vector_size: int | None
     router_name: str
 
 
@@ -21,8 +21,8 @@ class ModelNotFoundError:
 
 @dataclass
 class InconsistentModelMaxContextLengthError:
-    expected_max_context_length: int
-    actual_max_context_length: int
+    expected_max_context_length: int | None
+    actual_max_context_length: int | None
     router_name: str
 
 

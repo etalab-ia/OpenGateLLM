@@ -54,6 +54,8 @@ class Model(HiddenInputSchema):
     cost_prompt_tokens: Annotated[float, Field(default=0.0, ge=0.0, description="Model costs prompt tokens for usage tracking. The cost is by 1M tokens.", examples=[0.1])]  # fmt: off
     cost_completion_tokens: Annotated[float, Field(default=0.0, ge=0.0, description="Model costs completion tokens for usage tracking. The cost is by 1M tokens. Set to `0.0` to disable cost computation for this model.", examples=[0.1])]  # fmt: off
     qos_retries_before_reject: Annotated[int | None, Field(default=None, ge=0, description="Number of admission retries before rejecting a saturated request. If omitted, admission is unlimited.")]  # fmt: off
+    vector_size: Annotated[int | None, Field(default=None, ge=1, description="Dimension of the vectors of the model, for embeddings models only. Every provider of the model must return vectors of this size. If omitted, it is taken from the first provider, with a warning: a later release makes it required.", examples=[1024])]  # fmt: off
+    max_context_length: Annotated[int | None, Field(default=None, ge=1, description="Maximum amount of tokens a context can contain. Every provider of the model must report this value. If omitted, it is taken from the first provider, with a warning: a later release makes it required.", examples=[32768])]  # fmt: off
     providers: Annotated[list[ModelProvider], Field(description="API providers of the model. If there are multiple providers, the model will be load balanced between them according to the routing strategy. The different models have to the same type.")]  # fmt: off
 
     @model_validator(mode="after")

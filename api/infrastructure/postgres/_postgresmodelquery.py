@@ -46,17 +46,6 @@ class PostgresModelQuery(ModelQuery):
             .label("aliases")
         )
 
-        # capabilities live on provider: the models API exposes the ones of the first provider of the router
-        max_context_length_subquery = (
-            select(ProviderTable.max_context_length)
-            .where(ProviderTable.router_id == RouterTable.id)
-            .correlate(RouterTable)
-            .order_by(ProviderTable.id)
-            .limit(1)
-            .scalar_subquery()
-            .label("max_context_length")
-        )
-
         has_providers = select(literal(1)).where(ProviderTable.router_id == RouterTable.id).correlate(RouterTable).exists()
 
         return (
@@ -67,7 +56,7 @@ class PostgresModelQuery(ModelQuery):
                 RouterTable.cost_prompt_tokens,
                 RouterTable.cost_completion_tokens,
                 aliases_subquery,
-                max_context_length_subquery,
+                RouterTable.max_context_length,
                 OrganizationTable.name.label("owned_by"),
                 RouterTable.created,
             )

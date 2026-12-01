@@ -76,26 +76,6 @@ class TestProvidersAreCompatibleWithQosLimit:
         assert providers.are_compatible_with_qos_limit(0)
 
 
-class TestProvidersAreCompatibleWithCapabilities:
-    def test_should_accept_any_capability_when_there_is_no_provider(self):
-        # Arrange
-        providers = Providers([])
-
-        # Act & Assert
-        assert providers.are_compatible_with_vector_size(768)
-        assert providers.are_compatible_with_max_context_length(4096)
-
-    def test_should_accept_only_the_same_capabilities_when_there_is_a_provider(self):
-        # Arrange
-        providers = Providers([ProviderFactory(vector_size=768, max_context_length=512)])
-
-        # Act & Assert
-        assert providers.are_compatible_with_vector_size(768)
-        assert not providers.are_compatible_with_vector_size(None)
-        assert providers.are_compatible_with_max_context_length(512)
-        assert not providers.are_compatible_with_max_context_length(1024)
-
-
 class TestProviderLoads:
     @pytest.fixture
     def mock_random_generator(self):

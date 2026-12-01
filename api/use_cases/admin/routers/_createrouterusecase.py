@@ -14,6 +14,8 @@ class CreateRouterCommand:
     cost_prompt_tokens: float
     cost_completion_tokens: float
     qos_retries_before_reject: int | None = None
+    vector_size: int | None = None
+    max_context_length: int | None = None
 
 
 @dataclass
@@ -45,6 +47,8 @@ class CreateRouterUseCase:
             cost_completion_tokens=command.cost_completion_tokens,
             user_id=command.user_id,
             aliases=command.aliases,
+            vector_size=command.vector_size,
+            max_context_length=command.max_context_length,
         )
 
         match result:

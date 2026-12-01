@@ -23,7 +23,6 @@ from api.infrastructure.fastapi.dependencies import get_authenticated_user
 from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import (
-    NotAdminUserHTTPException,
     RouterAliasAlreadyExistsHTTPException,
     RouterAlreadyExistsHTTPException,
     RouterNotFoundHTTPException,
@@ -69,6 +68,8 @@ async def create_router(
         qos_retries_before_reject=body.qos_retries_before_reject,
         cost_prompt_tokens=body.cost_prompt_tokens,
         cost_completion_tokens=body.cost_completion_tokens,
+        vector_size=body.vector_size,
+        max_context_length=body.max_context_length,
     )
     result = await create_router_use_case.execute(command)
 

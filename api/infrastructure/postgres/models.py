@@ -176,6 +176,8 @@ class Router(Base):
     qos_retries_before_reject: Mapped[int | None]
     cost_prompt_tokens: Mapped[float] = mapped_column(default=0.0)
     cost_completion_tokens: Mapped[float] = mapped_column(default=0.0)
+    vector_size: Mapped[int | None]
+    max_context_length: Mapped[int | None]
     created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
     updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
 

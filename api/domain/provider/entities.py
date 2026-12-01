@@ -170,16 +170,6 @@ class Providers(RootModel[list[Provider]]):
         open_providers = self.open_providers
         return len(open_providers) > 0 and all(provider.qos_limit is not None for provider in open_providers)
 
-    @property
-    def capabilities(self) -> "ProviderCapabilities | None":
-        return self.root[0].capabilities if self.root else None
-
-    def are_compatible_with_vector_size(self, vector_size: int | None) -> bool:
-        return self.capabilities is None or self.capabilities.vector_size == vector_size
-
-    def are_compatible_with_max_context_length(self, max_context_length: int | None) -> bool:
-        return self.capabilities is None or self.capabilities.max_context_length == max_context_length
-
     def are_compatible_with_qos_limit(self, qos_limit: int | None) -> bool:
         if qos_limit == 0:
             return True

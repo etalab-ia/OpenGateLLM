@@ -15,6 +15,8 @@ class CreateRouterBody(BaseModel):
     cost_prompt_tokens: Annotated[float, Field(default=0.0, ge=0.0, description="Cost of a million prompt tokens")]
     cost_completion_tokens: Annotated[float, Field(default=0.0, ge=0.0, description="Cost of a million completion tokens")]
     qos_retries_before_reject: Annotated[int | None, Field(default=None, ge=0, description="Number of admission retries before rejecting a saturated request. Null disables the admission limit.")]  # fmt: off
+    vector_size: Annotated[int | None, Field(default=None, ge=1, description="Dimension of the vectors of the model, for embeddings models only. Every provider of the router must return vectors of this size. It cannot be changed afterwards. If omitted, it is taken from the first provider added to the router.")]  # fmt: off
+    max_context_length: Annotated[int | None, Field(default=None, ge=1, description="Maximum amount of tokens a context can contain. Every provider of the router must report this value. It cannot be changed afterwards. If omitted, it is taken from the first provider added to the router.")]  # fmt: off
 
 
 class UpdateRouterBody(BaseModel):
@@ -40,6 +42,8 @@ class RouterResponse(BaseModel):
     cost_prompt_tokens: Annotated[float, Field(description="Cost of a million prompt tokens")]
     cost_completion_tokens: Annotated[float, Field(description="Cost of a million completion tokens")]
     qos_retries_before_reject: Annotated[int | None, Field(default=None, ge=0, description="Number of admission retries before rejecting a saturated request. Null disables the admission limit.")]  # fmt: off
+    vector_size: Annotated[int | None, Field(default=None, description="Dimension of the vectors of the model, for embeddings models only. Every provider of the router returns vectors of this size.")]  # fmt: off
+    max_context_length: Annotated[int | None, Field(default=None, description="Maximum amount of tokens a context can contain. Null when unknown.")]  # fmt: off
     providers: Annotated[int, BeforeValidator(_count_providers), Field(default=0, description="Number of providers in the router.")]
     created: Annotated[UnixTimestamp, Field(description="Time of creation, as Unix timestamp.")]
     updated: Annotated[UnixTimestamp, Field(description="Time of last update, as Unix timestamp.")]
