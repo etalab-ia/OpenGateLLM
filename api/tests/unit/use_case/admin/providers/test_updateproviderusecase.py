@@ -99,6 +99,21 @@ class TestUpdateProviderUseCase:
         provider_repository.update_provider.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_should_return_provider_not_found_error_without_locking_when_the_provider_belongs_to_another_router(
+        self, use_case, provider_repository, router_repository, sample_provider
+    ):
+        # Arrange
+        provider_repository.get_one_provider.return_value = sample_provider
+
+        # Act
+        result = await use_case.execute(command=full_command(sample_provider, router_id=2, expected_router_id=2))
+
+        # Assert
+        assert result == ProviderNotFoundError(id=sample_provider.id)
+        router_repository.lock_and_get_router_by_id.assert_not_called()
+        provider_repository.update_provider.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_should_return_router_not_found_error_when_new_router_does_not_exist(
         self,
         use_case,

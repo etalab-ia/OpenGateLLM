@@ -158,6 +158,9 @@ class Provider(BaseModel):
     def with_qos_limit(self, qos_limit: QosLimit) -> "Provider":
         return self.model_copy(update={"qos_limit": qos_limit})
 
+    def belongs_to(self, router_id: int | None) -> bool:
+        return router_id is None or self.router_id == router_id
+
     @property
     def is_closed(self) -> bool:
         return self.qos_limit.is_closed
