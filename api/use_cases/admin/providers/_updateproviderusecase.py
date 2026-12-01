@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
 from api.domain.provider import ProviderRepository
-from api.domain.provider.entities import HostingZone, Provider
+from api.domain.provider.entities import HostingZone, Provider, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError
 from api.domain.router import RouterRepository
 from api.domain.router.entities import Router
@@ -17,7 +17,7 @@ class UpdateProviderCommand:
     model_hosting_zone: HostingZone
     model_total_params: int
     model_active_params: int
-    qos_limit: int | None
+    qos_limit: QosLimit
 
 
 @dataclass

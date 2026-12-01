@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from api.domain import EntitiesPage, RouterType, UtcDatetime
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
-from api.domain.provider.entities import Provider, ProviderCapabilities, Providers, ProviderType
+from api.domain.provider.entities import Provider, ProviderCapabilities, Providers, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
 from api.domain.role.entities import LimitType
 
@@ -59,7 +59,7 @@ class Router(BaseModel):
         return self.check_provider_to_create(capabilities=provider.capabilities, qos_limit=provider.qos_limit)
 
     def check_provider_to_create(
-        self, capabilities: ProviderCapabilities, qos_limit: int | None
+        self, capabilities: ProviderCapabilities, qos_limit: QosLimit
     ) -> InconsistentModelVectorSizeError | InconsistentModelMaxContextLengthError | InconsistentModelQosLimitError | None:
         if self.has_providers and capabilities.vector_size != self.vector_size:
             return InconsistentModelVectorSizeError(

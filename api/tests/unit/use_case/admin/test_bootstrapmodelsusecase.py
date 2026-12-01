@@ -9,7 +9,7 @@ from api.domain.model.errors import (
     ModelNotFoundError,
 )
 from api.domain.provider import ProviderRepository
-from api.domain.provider.entities import ProviderCapabilities
+from api.domain.provider.entities import ProviderCapabilities, QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderInvalidResponseError, ProviderNotReachableError
 from api.domain.router import RouterRepository
 from api.domain.router.entities import RouterType
@@ -68,7 +68,7 @@ class TestBootstrapModelsUseCase:
         self, use_case, router_repository, provider_repository, provider_capabilities_probe
     ):
         # Arrange
-        provider_to_create = ProviderToCreateFactory(qos_limit=8)
+        provider_to_create = ProviderToCreateFactory(qos_limit=QosLimit(8))
         router_to_create = RouterToCreateFactory(providers=[provider_to_create], qos_retries_before_reject=3)
         router = RouterFactory(id=10, name=router_to_create.name, type=RouterType.TEXT_GENERATION, max_context_length=4096, vector_size=None)
         provider = ProviderFactory(id=100, router_id=10, user_id=BOOTSTRAP_ADMIN_USER_ID)
@@ -259,8 +259,8 @@ class TestBootstrapModelsUseCase:
         router_to_create = RouterToCreateFactory(
             name="mixed-model",
             providers=[
-                ProviderToCreateFactory(url="https://provider-a.com/", qos_limit=5),
-                ProviderToCreateFactory(url="https://provider-b.com/", qos_limit=None),
+                ProviderToCreateFactory(url="https://provider-a.com/", qos_limit=QosLimit(5)),
+                ProviderToCreateFactory(url="https://provider-b.com/", qos_limit=QosLimit(None)),
             ],
         )
         router = RouterFactory(id=1, name="mixed-model", type=RouterType.TEXT_GENERATION, providers=[])

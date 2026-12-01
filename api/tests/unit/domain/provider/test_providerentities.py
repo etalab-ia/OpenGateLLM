@@ -1,9 +1,10 @@
 import random
 from unittest.mock import create_autospec
 
+from pydantic import ValidationError
 import pytest
 
-from api.domain.provider.entities import ProviderEndpoint, ProviderLoads, ProviderRequest, ProviderResponse, Providers
+from api.domain.provider.entities import ProviderEndpoint, ProviderLoads, ProviderRequest, ProviderResponse, Providers, QosLimit
 from api.domain.rerank.entities import Rerank
 from api.domain.usage.entities import Usage
 from api.tests.unit.use_case.factories import ProviderFactory
@@ -18,14 +19,37 @@ class TestProviderKey:
         assert "secret-key" not in repr(provider)
 
 
+class TestQosLimit:
+    @pytest.mark.parametrize(
+        ("max_concurrent_requests", "is_unlimited", "is_closed"),
+        [(None, True, False), (0, False, True), (5, False, False)],
+    )
+    def test_should_tell_unlimited_closed_and_limited_apart(self, max_concurrent_requests, is_unlimited, is_closed):
+        # Arrange
+        qos_limit = QosLimit(max_concurrent_requests)
+
+        # Act & Assert
+        assert (qos_limit.is_unlimited, qos_limit.is_closed, qos_limit.max_concurrent_requests) == (is_unlimited, is_closed, max_concurrent_requests)
+
+    @pytest.mark.parametrize(("first", "second", "expected"), [(None, None, True), (5, 10, True), (5, None, False), (None, 5, False)])
+    def test_should_be_in_the_same_mode_only_when_both_are_limited_or_both_unlimited(self, first, second, expected):
+        # Act & Assert
+        assert QosLimit(first).has_same_mode_as(QosLimit(second)) is expected
+
+    def test_should_refuse_a_negative_limit(self):
+        # Act & Assert
+        with pytest.raises(ValidationError):
+            QosLimit(-1)
+
+
 class TestProviderQoSLimit:
     def test_should_replace_qos_limit(self):
         provider = ProviderFactory(qos_limit=None)
 
-        updated_provider = provider.with_qos_limit(4)
+        updated_provider = provider.with_qos_limit(QosLimit(4))
 
-        assert updated_provider.qos_limit == 4
-        assert provider.qos_limit is None
+        assert updated_provider.qos_limit == QosLimit(4)
+        assert provider.qos_limit.is_unlimited
 
 
 class TestProvidersOpenProviders:
@@ -58,7 +82,7 @@ class TestProvidersAreCompatibleWithQosLimit:
         providers = Providers([ProviderFactory(qos_limit=limit) for limit in existing])
 
         # Act & Assert
-        assert not providers.are_compatible_with_qos_limit(qos_limit)
+        assert not providers.are_compatible_with_qos_limit(QosLimit(qos_limit))
 
     @pytest.mark.parametrize(("existing", "qos_limit"), [([], 5), ([], None), ([5], 10), ([None], None), ([0], None), ([0], 5), ([5, 0], 10)])
     def test_should_accept_a_limit_when_it_matches_the_open_providers(self, existing, qos_limit):
@@ -66,14 +90,14 @@ class TestProvidersAreCompatibleWithQosLimit:
         providers = Providers([ProviderFactory(qos_limit=limit) for limit in existing])
 
         # Act & Assert
-        assert providers.are_compatible_with_qos_limit(qos_limit)
+        assert providers.are_compatible_with_qos_limit(QosLimit(qos_limit))
 
     def test_should_accept_a_closed_provider_when_the_others_already_mix_their_limits(self):
         # Arrange
         providers = Providers([ProviderFactory(qos_limit=5), ProviderFactory(qos_limit=None)])
 
         # Act & Assert
-        assert providers.are_compatible_with_qos_limit(0)
+        assert providers.are_compatible_with_qos_limit(QosLimit(0))
 
 
 class TestProviderLoads:

@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import uuid4
 
 import pycountry
-from pydantic import Field, RootModel, model_validator
+from pydantic import ConfigDict, Field, RootModel, model_validator
 
 from api.domain import BaseModel, EntitiesPage, ForwardablePayload, RouterType, UtcDatetime
 from api.domain.usage.entities import Usage
@@ -94,6 +94,28 @@ class ProviderSortField(StrEnum):
 ProviderPage = EntitiesPage["Provider"]
 
 
+class QosLimit(RootModel[Annotated[int | None, Field(ge=0)]]):
+    """How many concurrent requests a provider takes: unlimited (None), closed (0), or at most that number."""
+
+    model_config = ConfigDict(frozen=True)
+
+    @property
+    def max_concurrent_requests(self) -> int | None:
+        return self.root
+
+    @property
+    def is_unlimited(self) -> bool:
+        return self.root is None
+
+    @property
+    def is_closed(self) -> bool:
+        return self.root == 0
+
+    def has_same_mode_as(self, other: "QosLimit") -> bool:
+        """Both unlimited, or both limited: the providers of a router must all be in the same mode."""
+        return self.is_unlimited == other.is_unlimited
+
+
 class Provider(BaseModel):
     id: int
     router_id: int
@@ -110,7 +132,7 @@ class Provider(BaseModel):
     vector_size: int | None = None
     created: UtcDatetime
     updated: UtcDatetime
-    qos_limit: int | None = None
+    qos_limit: QosLimit = QosLimit(None)
 
     def with_router_id(self, router_id: int) -> "Provider":
         return self.model_copy(update={"router_id": router_id})
@@ -133,12 +155,12 @@ class Provider(BaseModel):
     def with_vector_size(self, vector_size: int | None) -> "Provider":
         return self.model_copy(update={"vector_size": vector_size})
 
-    def with_qos_limit(self, qos_limit: int | None) -> "Provider":
+    def with_qos_limit(self, qos_limit: QosLimit) -> "Provider":
         return self.model_copy(update={"qos_limit": qos_limit})
 
     @property
     def is_closed(self) -> bool:
-        return self.qos_limit == 0
+        return self.qos_limit.is_closed
 
     @property
     def capabilities(self) -> "ProviderCapabilities":
@@ -168,16 +190,16 @@ class Providers(RootModel[list[Provider]]):
     @property
     def are_ranked_by_load_rate(self) -> bool:
         open_providers = self.open_providers
-        return len(open_providers) > 0 and all(provider.qos_limit is not None for provider in open_providers)
+        return len(open_providers) > 0 and all(not provider.qos_limit.is_unlimited for provider in open_providers)
 
     @property
     def capabilities(self) -> "ProviderCapabilities | None":
         return self.root[0].capabilities if self.root else None
 
-    def are_compatible_with_qos_limit(self, qos_limit: int | None) -> bool:
-        if qos_limit == 0:
+    def are_compatible_with_qos_limit(self, qos_limit: QosLimit) -> bool:
+        if qos_limit.is_closed:
             return True
-        return all((provider.qos_limit is None) == (qos_limit is None) for provider in self.open_providers)
+        return all(provider.qos_limit.has_same_mode_as(qos_limit) for provider in self.open_providers)
 
 
 class ProviderLoads(BaseModel):
@@ -191,8 +213,9 @@ class ProviderLoads(BaseModel):
 
     def _load_rate_sort_key(self, provider: Provider, random_generator: random.Random) -> tuple[float, int, float]:
         load = self.load_by_provider_id[provider.id]
-        free_slots = provider.qos_limit - load
-        return load / provider.qos_limit, -free_slots, random_generator.random()
+        limit = provider.qos_limit.max_concurrent_requests
+        free_slots = limit - load
+        return load / limit, -free_slots, random_generator.random()
 
 
 class ProviderCapabilities(BaseModel):

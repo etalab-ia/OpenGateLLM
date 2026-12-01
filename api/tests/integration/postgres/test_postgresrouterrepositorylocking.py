@@ -4,6 +4,7 @@ from sqlalchemy import text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from api.domain.provider.entities import QosLimit
 from api.infrastructure.postgres import PostgresRouterRepository
 from api.infrastructure.postgres.models import Base
 from api.infrastructure.postgres.models import Provider as ProviderTable
@@ -64,5 +65,5 @@ class TestLockAndGetRouterById:
             result = await PostgresRouterRepository(session).lock_and_get_router_by_id(committed_provider.router_id)
 
         # Assert
-        assert [provider.qos_limit for provider in result.providers] == [20]
+        assert [provider.qos_limit for provider in result.providers] == [QosLimit(20)]
         assert held_provider.qos_limit == 20

@@ -19,6 +19,7 @@ from api.domain.model.errors import (
     InconsistentModelVectorSizeError,
     ModelNotFoundError,
 )
+from api.domain.provider.entities import QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderInvalidResponseError, ProviderNotReachableError
 from api.domain.router.errors import RouterNameAlreadyExistsError
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
@@ -225,7 +226,7 @@ def map_models_to_routers_to_create(models: list[ModelConfiguration]) -> list[Ro
                     url=provider.url,
                     key=provider.key,
                     timeout=provider.timeout,
-                    qos_limit=provider.qos_limit,
+                    qos_limit=QosLimit(provider.qos_limit),
                     model_name=provider.model_name,
                     model_hosting_zone=provider.model_hosting_zone,
                     model_total_params=provider.model_total_params,
