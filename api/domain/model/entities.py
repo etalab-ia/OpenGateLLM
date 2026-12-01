@@ -21,11 +21,12 @@ class HealthStatus(StrEnum):
     def of_provider(cls, provider: Provider, is_live: bool, load: int | None) -> "HealthStatus":
         if not is_live or provider.is_closed:
             return cls.RED
-        if load is None or provider.qos_limit is None:
+        if load is None or provider.qos_limit.is_unlimited:
             return cls.GREEN
-        if load >= provider.qos_limit:
+        limit = provider.qos_limit.max_concurrent_requests
+        if load >= limit:
             return cls.RED
-        if load >= YELLOW_LOAD_RATIO * provider.qos_limit:
+        if load >= YELLOW_LOAD_RATIO * limit:
             return cls.YELLOW
         return cls.GREEN
 

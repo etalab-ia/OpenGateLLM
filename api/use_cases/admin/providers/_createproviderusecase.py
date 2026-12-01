@@ -7,7 +7,7 @@ from api.domain.model.errors import (
     ModelNotFoundError,
 )
 from api.domain.provider import ProviderRepository
-from api.domain.provider.entities import HostingZone, Provider, ProviderType
+from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
 from api.domain.provider.errors import (
     InvalidProviderTypeError,
     ProviderAlreadyExistsError,
@@ -32,7 +32,7 @@ class CreateProviderCommand:
     model_hosting_zone: HostingZone
     model_total_params: int
     model_active_params: int
-    qos_limit: int | None = None
+    qos_limit: QosLimit = QosLimit(None)
 
 
 @dataclass

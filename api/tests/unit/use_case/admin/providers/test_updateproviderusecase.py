@@ -4,7 +4,7 @@ import pytest
 
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
 from api.domain.provider import ProviderRepository
-from api.domain.provider.entities import HostingZone, ProviderType
+from api.domain.provider.entities import HostingZone, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError
 from api.domain.router import RouterRepository
 from api.domain.router.entities import RouterType
@@ -207,7 +207,7 @@ class TestUpdateProviderUseCase:
             model_hosting_zone=None,
             model_total_params=None,
             model_active_params=None,
-            qos_limit=8,
+            qos_limit=QosLimit(8),
         )
         updated_provider = provider_after_command(sample_provider, command)
 
@@ -359,7 +359,7 @@ class TestUpdateProviderUseCase:
         )
 
         # Act
-        result = await use_case.execute(command=full_command(provider, qos_limit=None))
+        result = await use_case.execute(command=full_command(provider, qos_limit=QosLimit(None)))
 
         # Assert
         assert result == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
@@ -385,7 +385,7 @@ class TestUpdateProviderUseCase:
     async def test_should_accept_closing_a_provider_when_its_router_already_mixes_qos_limits(self, use_case, provider_repository, router_repository):
         # Arrange
         provider = ProviderFactory(id=10, router_id=1, qos_limit=5)
-        command = full_command(provider, qos_limit=0)
+        command = full_command(provider, qos_limit=QosLimit(0))
         closed_provider = provider_after_command(provider, command)
         provider_repository.get_one_provider.return_value = provider
         router = RouterFactory(

@@ -8,7 +8,7 @@ from api.domain.key.entities import Key
 from api.domain.model.entities import ModelCosts
 from api.domain.model.views import ModelView
 from api.domain.organization.entities import Organization
-from api.domain.provider.entities import HostingZone, Provider, ProviderType
+from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
 from api.domain.role.entities import Limit, LimitType, PermissionType, Role
 from api.domain.router.entities import Router, RouterType
 from api.domain.user.entities import User
@@ -175,7 +175,7 @@ class ProviderToCreateFactory(factory.Factory):
     url = factory.Faker("url")
     key = None
     timeout = 30
-    qos_limit = None
+    qos_limit = QosLimit(None)
     model_name = factory.Faker("bothify", text="model-????")
     model_hosting_zone = HostingZone.WOR
     model_total_params = 0
