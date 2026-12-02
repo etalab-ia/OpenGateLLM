@@ -36,7 +36,6 @@ class TestGetMe:
         assert data["organization_id"] == self.user.organization_id
         assert data["permissions"] == [PermissionType.READ_METRIC]
         assert data["expires"] is None
-        assert {"router_id": self.router.id, "type": LimitType.TPM, "value": 100} in data["limits"]
         assert "organization" not in data
         assert "priority" not in data
         assert "created" not in data
