@@ -6,6 +6,7 @@ from api.infrastructure.http.adapters.audio.mistral import MistralAudioTranscrip
 from api.infrastructure.http.adapters.audio.openai import OpenaiAudioTranscriptionsAdapter
 from api.infrastructure.http.adapters.audio.vllm import VllmAudioTranscriptionsAdapter
 from api.infrastructure.http.adapters.chat.albert import AlbertChatCompletionsAdapter
+from api.infrastructure.http.adapters.chat.edenai import EdenaiChatCompletionsAdapter
 from api.infrastructure.http.adapters.chat.mistral import MistralChatCompletionsAdapter
 from api.infrastructure.http.adapters.chat.openai import OpenaiChatCompletionsAdapter
 from api.infrastructure.http.adapters.chat.vllm import VllmChatCompletionsAdapter
@@ -15,6 +16,7 @@ from api.infrastructure.http.adapters.embeddings.openai import OpenaiEmbeddingsA
 from api.infrastructure.http.adapters.embeddings.tei import TeiEmbeddingsAdapter
 from api.infrastructure.http.adapters.embeddings.vllm import VllmEmbeddingsAdapter
 from api.infrastructure.http.adapters.models.albert import AlbertModelsAdapter
+from api.infrastructure.http.adapters.models.edenai import EdenaiModelsAdapter
 from api.infrastructure.http.adapters.models.mistral import MistralModelsAdapter
 from api.infrastructure.http.adapters.models.openai import OpenaiModelsAdapter
 from api.infrastructure.http.adapters.models.tei import TeiModelsAdapter
@@ -36,6 +38,7 @@ class HttpProviderAdapterBuilder:
         },
         ProviderEndpoint.CHAT_COMPLETIONS: {
             ProviderType.ALBERT: AlbertChatCompletionsAdapter,
+            ProviderType.EDENAI: EdenaiChatCompletionsAdapter,
             ProviderType.MISTRAL: MistralChatCompletionsAdapter,
             ProviderType.OPENAI: OpenaiChatCompletionsAdapter,
             ProviderType.VLLM: VllmChatCompletionsAdapter,
@@ -49,6 +52,7 @@ class HttpProviderAdapterBuilder:
         },
         ProviderEndpoint.MODELS: {
             ProviderType.ALBERT: AlbertModelsAdapter,
+            ProviderType.EDENAI: EdenaiModelsAdapter,
             ProviderType.MISTRAL: MistralModelsAdapter,
             ProviderType.OPENAI: OpenaiModelsAdapter,
             ProviderType.TEI: TeiModelsAdapter,

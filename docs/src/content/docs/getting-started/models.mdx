@@ -169,7 +169,15 @@ For example, Mistral's audio models are served by the `/v1/chat/completions` end
           url: https://api.openai.com
           key: ${OPENAI_API_KEY}
           model_name: gpt-4o-mini
+    - name: my-eden-ai-model
+      type: text-generation
+      providers:
+        - type: edenai
+          key: ${EDENAI_API_KEY}
+          model_name: gpt-oss-20b
   ```
+
+  An `edenai` provider has a default URL, so `url` can be omitted here. Give the service base without `/v3` if you set it. Its `model_name` is an ID from the Eden AI catalogue, which `GET https://api.edenai.run/v3/models?view=models` lists.
 
   <LinkButton href="/configuration/configuration_file/" icon="external">Configuration file documentation</LinkButton>
   </TabItem>

@@ -6,11 +6,13 @@ from api.domain.provider.entities import ProviderEndpoint, ProviderModels, Provi
 from api.domain.router.entities import RouterType
 from api.infrastructure.http import HttpProviderResponse
 from api.infrastructure.http.adapters.models.albert import AlbertModelsAdapter
+from api.infrastructure.http.adapters.models.edenai import EdenaiModelsAdapter
 from api.infrastructure.http.adapters.models.mistral import MistralModelsAdapter
 from api.infrastructure.http.adapters.models.openai import OpenaiModelsAdapter
 from api.infrastructure.http.adapters.models.tei import TeiModelsAdapter
 from api.infrastructure.http.adapters.models.vllm import VllmModelsAdapter
 from api.tests.integration.factories.albert import AlbertModelsResponseFactory
+from api.tests.integration.factories.edenai import EdenaiModelResponseFactory, EdenaiModelsResponseFactory
 from api.tests.integration.factories.mistral import MistralModelsResponseFactory
 from api.tests.integration.factories.openai import OpenaiModelsResponseFactory
 from api.tests.integration.factories.tei import TeiModelsResponseFactory
@@ -23,6 +25,13 @@ from api.tests.unit.use_case.factories import ProviderFactory
 def albert_provider():
     return ProviderFactory(
         type=ProviderType.ALBERT, url="https://albert.test", model_name="test-albert-model", model_total_params=10, model_active_params=5
+    )
+
+
+@pytest.fixture
+def edenai_provider():
+    return ProviderFactory(
+        type=ProviderType.EDENAI, url="https://edenai.test", model_name="test-edenai-model", model_total_params=10, model_active_params=5
     )
 
 
@@ -56,6 +65,11 @@ def albert_models_adapter(albert_provider) -> AlbertModelsAdapter:
 
 
 @pytest.fixture
+def edenai_models_adapter(edenai_provider) -> EdenaiModelsAdapter:
+    return EdenaiModelsAdapter(provider=edenai_provider)
+
+
+@pytest.fixture
 def mistral_models_adapter(mistral_provider) -> MistralModelsAdapter:
     return MistralModelsAdapter(provider=mistral_provider)
 
@@ -85,6 +99,7 @@ class TestModelsAdapter:
         argnames=("adapter", "target_endpoint_route"),
         argvalues=[
             ("albert_models_adapter", "/v1/models"),
+            ("edenai_models_adapter", "/v3/models?view=models"),
             ("mistral_models_adapter", "/v1/models"),
             ("openai_models_adapter", "/v1/models"),
             ("tei_models_adapter", "/info"),
@@ -98,7 +113,14 @@ class TestModelsAdapter:
 
     @pytest.mark.parametrize(
         argnames=("adapter"),
-        argvalues=["albert_models_adapter", "mistral_models_adapter", "openai_models_adapter", "tei_models_adapter", "vllm_models_adapter"],
+        argvalues=[
+            "albert_models_adapter",
+            "edenai_models_adapter",
+            "mistral_models_adapter",
+            "openai_models_adapter",
+            "tei_models_adapter",
+            "vllm_models_adapter",
+        ],
         indirect=["adapter"],
     )
     def test_build_target_url_with_none_endpoint_route(self, adapter):
@@ -114,7 +136,14 @@ class TestModelsAdapter:
 
     @pytest.mark.parametrize(
         argnames=("adapter"),
-        argvalues=["albert_models_adapter", "mistral_models_adapter", "openai_models_adapter", "tei_models_adapter", "vllm_models_adapter"],
+        argvalues=[
+            "albert_models_adapter",
+            "edenai_models_adapter",
+            "mistral_models_adapter",
+            "openai_models_adapter",
+            "tei_models_adapter",
+            "vllm_models_adapter",
+        ],
         indirect=["adapter"],
     )
     def test_build_target_url_with_subdomain(self, adapter):
@@ -130,7 +159,14 @@ class TestModelsAdapter:
 
     @pytest.mark.parametrize(
         argnames=("adapter"),
-        argvalues=["albert_models_adapter", "mistral_models_adapter", "openai_models_adapter", "tei_models_adapter", "vllm_models_adapter"],
+        argvalues=[
+            "albert_models_adapter",
+            "edenai_models_adapter",
+            "mistral_models_adapter",
+            "openai_models_adapter",
+            "tei_models_adapter",
+            "vllm_models_adapter",
+        ],
         indirect=["adapter"],
     )
     def test_build_target_url_with_trailing_slash(self, adapter):
@@ -146,7 +182,14 @@ class TestModelsAdapter:
 
     @pytest.mark.parametrize(
         argnames=("adapter"),
-        argvalues=["albert_models_adapter", "mistral_models_adapter", "openai_models_adapter", "tei_models_adapter", "vllm_models_adapter"],
+        argvalues=[
+            "albert_models_adapter",
+            "edenai_models_adapter",
+            "mistral_models_adapter",
+            "openai_models_adapter",
+            "tei_models_adapter",
+            "vllm_models_adapter",
+        ],
         indirect=["adapter"],
     )
     def test_build_target_url_without_trailing_slash(self, adapter):
@@ -164,6 +207,7 @@ class TestModelsAdapter:
         argnames=("adapter", "method"),
         argvalues=[
             ("albert_models_adapter", HTTPMethod.GET),
+            ("edenai_models_adapter", HTTPMethod.GET),
             ("mistral_models_adapter", HTTPMethod.GET),
             ("openai_models_adapter", HTTPMethod.GET),
             ("tei_models_adapter", HTTPMethod.GET),
@@ -185,6 +229,7 @@ class TestModelsAdapter:
         argnames=("adapter", "url"),
         argvalues=[
             ("albert_models_adapter", "https://albert.test/v1/models"),
+            ("edenai_models_adapter", "https://edenai.test/v3/models?view=models"),
             ("mistral_models_adapter", "https://mistral.test/v1/models"),
             ("openai_models_adapter", "https://openai.test/v1/models"),
             ("tei_models_adapter", "https://tei.test/info"),
@@ -206,6 +251,7 @@ class TestModelsAdapter:
         argnames=("adapter", "response_data"),
         argvalues=[
             ("albert_models_adapter", AlbertModelsResponseFactory()),
+            ("edenai_models_adapter", EdenaiModelsResponseFactory()),
             ("mistral_models_adapter", MistralModelsResponseFactory()),
             ("openai_models_adapter", OpenaiModelsResponseFactory()),
             ("tei_models_adapter", TeiModelsResponseFactory()),
@@ -282,6 +328,30 @@ class TestModelsAdapter:
         assert result.data.data[0].owned_by == response_data["data"][0]["owned_by"]
         assert result.data.data[0].aliases == []
 
+    def test_should_map_context_length_to_max_context_length_when_provider_is_edenai(self, edenai_models_adapter: EdenaiModelsAdapter):
+        # Arrange
+        with_context_length = EdenaiModelResponseFactory()
+        with_a_null_context_length = EdenaiModelResponseFactory(context_length=None)
+        without_the_key = EdenaiModelResponseFactory()
+        without_the_key.pop("context_length")
+        response_data = EdenaiModelsResponseFactory(data=[with_context_length, with_a_null_context_length, without_the_key])
+        original_request = ProviderRequestFactory(models=True)
+        original_response = HttpProviderResponse(data=response_data)
+
+        # Act
+        result = edenai_models_adapter.to_provider_response(http_response=original_response, request=original_request)
+
+        # Assert
+        assert isinstance(result, ProviderResponse)
+        assert isinstance(result.data, ProviderModels)
+        assert len(result.data.data) == 3
+        assert result.data.data[0].id == with_context_length["id"]
+        assert result.data.data[0].type is RouterType.TEXT_GENERATION
+        assert result.data.data[0].max_context_length == with_context_length["context_length"]
+        assert result.data.data[0].owned_by == with_context_length["owned_by"]
+        assert result.data.data[1].max_context_length is None
+        assert result.data.data[2].max_context_length is None
+
     def test_to_provider_response_correctly_when_provider_is_tei(self, tei_models_adapter: TeiModelsAdapter):
         # Arrange
         response_data = TeiModelsResponseFactory(count=1)
@@ -346,7 +416,14 @@ class TestModelsAdapter:
 
     @pytest.mark.parametrize(
         argnames=("adapter"),
-        argvalues=["albert_models_adapter", "mistral_models_adapter", "openai_models_adapter", "tei_models_adapter", "vllm_models_adapter"],
+        argvalues=[
+            "albert_models_adapter",
+            "edenai_models_adapter",
+            "mistral_models_adapter",
+            "openai_models_adapter",
+            "tei_models_adapter",
+            "vllm_models_adapter",
+        ],
         indirect=["adapter"],
     )
     def test_source_endpoint_is_models(self, adapter):

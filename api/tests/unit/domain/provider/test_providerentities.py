@@ -4,8 +4,9 @@ from unittest.mock import create_autospec
 from pydantic import ValidationError
 import pytest
 
-from api.domain.provider.entities import ProviderEndpoint, ProviderLoads, ProviderRequest, ProviderResponse, Providers, QosLimit
+from api.domain.provider.entities import ProviderEndpoint, ProviderLoads, ProviderRequest, ProviderResponse, Providers, ProviderType, QosLimit
 from api.domain.rerank.entities import Rerank
+from api.domain.router.entities import RouterType
 from api.domain.usage.entities import Usage
 from api.tests.unit.use_case.factories import ProviderFactory
 
@@ -17,6 +18,22 @@ class TestProviderKey:
 
         # Act & Assert
         assert "secret-key" not in repr(provider)
+
+
+class TestProviderTypeIsCompatibleWith:
+    @pytest.mark.parametrize(
+        ("router_type", "expected"),
+        [
+            (RouterType.TEXT_GENERATION, True),
+            (RouterType.TEXT_EMBEDDINGS_INFERENCE, False),
+            (RouterType.TEXT_CLASSIFICATION, False),
+            (RouterType.IMAGE_TO_TEXT, False),
+            (RouterType.AUTOMATIC_SPEECH_RECOGNITION, False),
+        ],
+    )
+    def test_should_accept_edenai_only_on_a_text_generation_router(self, router_type, expected):
+        # Act & Assert
+        assert ProviderType.EDENAI.is_compatible_with(router_type=router_type) is expected
 
 
 class TestQosLimit:

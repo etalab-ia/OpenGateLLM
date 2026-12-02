@@ -49,6 +49,7 @@ class ProviderType(StrEnum):
     MISTRAL = "mistral"
     TEI = "tei"
     VLLM = "vllm"
+    EDENAI = "edenai"
 
     def is_compatible_with(self, router_type: RouterType) -> bool:
         return self.value in COMPATIBLE_PROVIDER_TYPES[router_type]
@@ -70,6 +71,7 @@ COMPATIBLE_PROVIDER_TYPES: dict[RouterType, list[str]] = {
     ],
     RouterType.TEXT_GENERATION: [  # chat completions
         ProviderType.ALBERT.value,
+        ProviderType.EDENAI.value,
         ProviderType.MISTRAL.value,
         ProviderType.OPENAI.value,
         ProviderType.VLLM.value,

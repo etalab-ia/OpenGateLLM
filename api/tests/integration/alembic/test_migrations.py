@@ -62,6 +62,18 @@ def test_should_have_a_single_head(alembic_config):
     assert len(heads) == 1, f"Two migrations share a parent, `alembic upgrade head` would fail: {heads}"
 
 
+def test_should_accept_the_edenai_provider_type_once_the_migrations_ran(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "head")
+
+    # Act
+    with empty_database.connect() as connection:
+        label = connection.execute(text("SELECT 'EDENAI'::providertype")).scalar()
+
+    # Assert
+    assert label == "EDENAI"
+
+
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):
     command.upgrade(alembic_config, "head")
     command.check(alembic_config)

@@ -6,9 +6,11 @@ from api.infrastructure.http import HttpProviderAdapterBuilder
 from api.infrastructure.http.adapters.audio import AudioTranscriptionsAdapter
 from api.infrastructure.http.adapters.audio.mistral import MistralAudioTranscriptionsAdapter
 from api.infrastructure.http.adapters.chat import ChatCompletionsAdapter
+from api.infrastructure.http.adapters.chat.edenai import EdenaiChatCompletionsAdapter
 from api.infrastructure.http.adapters.chat.mistral import MistralChatCompletionsAdapter
 from api.infrastructure.http.adapters.embeddings import EmbeddingsAdapter
 from api.infrastructure.http.adapters.models import ModelsAdapter
+from api.infrastructure.http.adapters.models.edenai import EdenaiModelsAdapter
 from api.infrastructure.http.adapters.models.mistral import MistralModelsAdapter
 from api.infrastructure.http.adapters.models.tei import TeiModelsAdapter
 from api.infrastructure.http.adapters.models.vllm import VllmModelsAdapter
@@ -322,9 +324,39 @@ class TestHttpProviderAdapterBuilder:
         # Assert
         assert isinstance(result, EmbeddingsAdapter)
 
+    def test_should_return_edenai_chat_completions_adapter_for_edenai_provider(self, http_provider_adapter_builder: HttpProviderAdapterBuilder):
+        # Arrange
+        provider = ProviderFactory(type=ProviderType.EDENAI, url="https://edenai.test")
+
+        # Act
+        result = http_provider_adapter_builder.build(
+            endpoint=ProviderEndpoint.CHAT_COMPLETIONS,
+            provider=provider,
+        )
+
+        # Assert
+        assert isinstance(result, EdenaiChatCompletionsAdapter)
+
+    def test_should_return_edenai_models_adapter_for_edenai_provider(self, http_provider_adapter_builder: HttpProviderAdapterBuilder):
+        # Arrange
+        provider = ProviderFactory(type=ProviderType.EDENAI, url="https://edenai.test")
+
+        # Act
+        result = http_provider_adapter_builder.build(
+            endpoint=ProviderEndpoint.MODELS,
+            provider=provider,
+        )
+
+        # Assert
+        assert isinstance(result, EdenaiModelsAdapter)
+
     @pytest.mark.parametrize(
         "provider_type,endpoint",
         [
+            (ProviderType.EDENAI, ProviderEndpoint.AUDIO_TRANSCRIPTIONS),
+            (ProviderType.EDENAI, ProviderEndpoint.EMBEDDINGS),
+            (ProviderType.EDENAI, ProviderEndpoint.OCR),
+            (ProviderType.EDENAI, ProviderEndpoint.RERANK),
             (ProviderType.MISTRAL, ProviderEndpoint.RERANK),
             (ProviderType.OPENAI, ProviderEndpoint.OCR),
             (ProviderType.OPENAI, ProviderEndpoint.RERANK),

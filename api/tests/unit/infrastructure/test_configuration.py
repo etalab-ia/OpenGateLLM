@@ -5,6 +5,7 @@ import sys
 
 import pytest
 
+from api.domain.provider.entities import ProviderType
 from api.infrastructure.configuration import (
     ConfigurationValidationError,
     ConfigurationVariableError,
@@ -12,6 +13,7 @@ from api.infrastructure.configuration import (
     get_postgres_dependency,
     interpolate_variables,
 )
+from api.infrastructure.configuration.sections.models import ModelProvider
 
 REPOSITORY_ROOT = Path(__file__).parents[4]
 CONFIG_FILE_DEPENDENCIES = """
@@ -233,3 +235,12 @@ settings:
         # Act & Assert
         with pytest.raises(FileNotFoundError, match="missing.yml"):
             get_configuration(config_file=config_file)
+
+
+class TestModelProviderUrl:
+    def test_should_default_the_url_to_the_eden_ai_api_when_the_type_is_edenai(self):
+        # Act
+        provider = ModelProvider(type=ProviderType.EDENAI, model_name="a-model-from-the-catalogue")
+
+        # Assert
+        assert provider.url == "https://api.edenai.run/"
