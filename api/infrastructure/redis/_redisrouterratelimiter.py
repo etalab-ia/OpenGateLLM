@@ -120,6 +120,19 @@ class RedisRouterRateLimiter(RouterRateLimiter):
             case LimitType.TPD | LimitType.RPD:
                 return RateLimitItemPerDay(amount=value)
 
+    async def _delete_key_without_ttl(self, limit: RateLimitItemPerMinute | RateLimitItemPerDay, key: str) -> bool:
+        # limits only sets the TTL when it creates the counter: a key left without TTL would block the user forever
+        item_key = limit.key_for(key)
+        if isinstance(self.strategy, strategies.SlidingWindowCounterRateLimiter):
+            item_key = self.redis_storage._current_window_key(item_key)
+        full_key = self.redis_storage.bridge.prefixed_key(item_key)
+        if await self.redis_client.ttl(full_key) != -1:
+            return False
+
+        logger.warning(msg=f"Deleting rate limit key without TTL: {full_key}.")
+        await self.redis_client.delete(full_key)
+        return True
+
     async def _get_window_stats(self, user_id: int, router_id: int, type: LimitType, value: int | None = None) -> WindowStats | None:
         try:
             limit = await self._get_limit(type=type, value=value)
@@ -128,6 +141,8 @@ class RedisRouterRateLimiter(RouterRateLimiter):
 
             key = f"{PREFIX__REDIS_RATE_LIMIT}:{type.value}:{user_id}:{router_id}"
             window = await self.strategy.get_window_stats(limit, key)
+            if window.remaining == 0 and await self._delete_key_without_ttl(limit, key):
+                window = await self.strategy.get_window_stats(limit, key)
             if isinstance(self.strategy, strategies.FixedWindowRateLimiter) and window.reset_time <= time.time():
                 # the fixed window is not charged yet: report no reset so the header falls back to the window period
                 return WindowStats(reset_time=0, remaining=window.remaining)
@@ -160,15 +175,7 @@ class RedisRouterRateLimiter(RouterRateLimiter):
 
         try:
             key = f"{PREFIX__REDIS_RATE_LIMIT}:{type.value}:{user_id}:{router_id}"
-            result = await self.strategy.hit(limit, key, cost=cost)
-            if result:
-                full_key = f"LIMITS:LIMITER/{key}/{value}/1/{limit.GRANULARITY.name}"
-                res = await self.redis_client.ttl(full_key)
-                if res == -1:  # no TTL, cleanup
-                    await self.redis_client.delete(full_key)
-                    return True
-
-            return result
+            return await self.strategy.hit(limit, key, cost=cost)
 
         except Exception:
             logger.error(msg=f"Error during rate limit hit on key {key}.", exc_info=True)

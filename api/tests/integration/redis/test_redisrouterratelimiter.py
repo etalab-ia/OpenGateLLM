@@ -7,6 +7,7 @@ from redis.asyncio import Redis as AsyncRedis
 from api.domain.role.entities import Limit, LimitType
 from api.infrastructure.configuration import LimitingStrategy
 from api.infrastructure.redis import RedisRouterRateLimiter
+from api.infrastructure.redis._keys import PREFIX__REDIS_RATE_LIMIT
 
 
 def limits_factory(router_id: int, rpm: int | None = None, rpd: int | None = None, tpm: int | None = None, tpd: int | None = None) -> list[Limit]:
@@ -98,6 +99,54 @@ class TestRedisRouterRateLimiter:
         # Assert
         assert result.rpm.remaining == 10
         assert result.rpm.reset > 0
+
+    async def test_get_rate_limit_state_releases_a_fixed_window_key_without_ttl(
+        self, fixed_window_rate_limiter: RedisRouterRateLimiter, redis_client: AsyncRedis
+    ):
+        # Arrange
+        user_id, router_id = 1, 1
+        limits = limits_factory(router_id=router_id, tpm=100)
+        key = f"LIMITS:LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{LimitType.TPM.value}:{user_id}:{router_id}/100/1/minute"
+        await redis_client.set(key, 500)
+
+        # Act
+        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+
+        # Assert
+        assert result.tpm.remaining == 100
+        assert await redis_client.exists(key) == 0
+
+    async def test_get_rate_limit_state_keeps_an_exhausted_fixed_window_key_with_ttl(
+        self, fixed_window_rate_limiter: RedisRouterRateLimiter, redis_client: AsyncRedis
+    ):
+        # Arrange
+        user_id, router_id = 1, 1
+        limits = limits_factory(router_id=router_id, tpm=100)
+        key = f"LIMITS:LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{LimitType.TPM.value}:{user_id}:{router_id}/100/1/minute"
+        await redis_client.set(key, 500, ex=60)
+
+        # Act
+        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+
+        # Assert
+        assert result.tpm.remaining == 0
+        assert await redis_client.get(key) == b"500"
+
+    async def test_get_rate_limit_state_releases_a_sliding_window_key_without_ttl(
+        self, sliding_window_rate_limiter: RedisRouterRateLimiter, redis_client: AsyncRedis
+    ):
+        # Arrange
+        user_id, router_id = 1, 1
+        limits = limits_factory(router_id=router_id, tpm=100)
+        key = f"LIMITS:{{LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{LimitType.TPM.value}:{user_id}:{router_id}/100/1/minute}}"
+        await redis_client.set(key, 500)
+
+        # Act
+        result = await sliding_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+
+        # Assert
+        assert result.tpm.remaining == 100
+        assert await redis_client.exists(key) == 0
 
     async def test_get_rate_limit_state_skips_zero_value_limits(self, rate_limiter: RedisRouterRateLimiter):
         # Arrange
