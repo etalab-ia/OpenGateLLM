@@ -4,7 +4,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from api.domain import BaseModel
 from api.infrastructure.fastapi.schemas import MIN_PASSWORD_LENGTH, UnixTimestamp, reject_password_over_max_bytes
-from api.infrastructure.fastapi.schemas.admin.roles import Limit, PermissionType
+from api.infrastructure.fastapi.schemas.admin.roles import PermissionType
 
 
 class MeResponse(BaseModel):
@@ -14,7 +14,6 @@ class MeResponse(BaseModel):
     name: Annotated[str | None, Field(default=None, description="The user name.")]
     organization_id: Annotated[int, Field(description="The user organization ID.")]
     permissions: Annotated[list[PermissionType], Field(description="The user permissions.")]
-    limits: Annotated[list[Limit], Field(description="The user rate limits.")]
     expires: Annotated[UnixTimestamp | None, Field(default=None, description="The user expiration timestamp. If None, the user will never expire.")]
 
 
