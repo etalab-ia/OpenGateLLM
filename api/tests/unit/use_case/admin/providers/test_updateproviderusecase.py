@@ -3,9 +3,9 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
-from api.domain.provider import ProviderRepository
+from api.domain.provider import ProviderAuthorization, ProviderRepository
 from api.domain.provider.entities import HostingZone, ProviderType, QosLimit
-from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError
+from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError, UserCannotUpdateProviderError
 from api.domain.router import RouterRepository
 from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterNotFoundError
@@ -31,10 +31,19 @@ def provider_repository():
 
 
 @pytest.fixture
-def use_case(router_repository, provider_repository):
+def provider_authorization():
+    authorization = create_autospec(ProviderAuthorization, instance=True, spec_set=True)
+    authorization.can_read_provider.return_value = True
+    authorization.can_update_provider.return_value = True
+    return authorization
+
+
+@pytest.fixture
+def use_case(router_repository, provider_repository, provider_authorization):
     return UpdateProviderUseCase(
         router_repository=router_repository,
         provider_repository=provider_repository,
+        provider_authorization=provider_authorization,
     )
 
 
@@ -46,6 +55,7 @@ def sample_provider():
 def full_command(provider, **overrides) -> UpdateProviderCommand:
     """Command replacing every persisted field with the current provider values, unless overridden."""
     command = UpdateProviderCommand(
+        authenticated_user_id=3,
         provider_id=provider.id,
         router_id=provider.router_id,
         timeout=provider.timeout,
@@ -53,6 +63,7 @@ def full_command(provider, **overrides) -> UpdateProviderCommand:
         model_total_params=provider.model_total_params,
         model_active_params=provider.model_active_params,
         qos_limit=provider.qos_limit,
+        current_router_id=None,
     )
     for field, value in overrides.items():
         setattr(command, field, value)
@@ -106,7 +117,7 @@ class TestUpdateProviderUseCase:
         provider_repository.get_one_provider.return_value = sample_provider
 
         # Act
-        result = await use_case.execute(command=full_command(sample_provider, router_id=2, expected_router_id=2))
+        result = await use_case.execute(command=full_command(sample_provider, router_id=2, current_router_id=2))
 
         # Assert
         assert result == ProviderNotFoundError(id=sample_provider.id)
@@ -161,7 +172,9 @@ class TestUpdateProviderUseCase:
         # Arrange
 
         provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.TEI, vector_size=768)
-        new_router = RouterFactory(id=2, name="other-router", type=RouterType.TEXT_EMBEDDINGS_INFERENCE, providers=[ProviderFactory(vector_size=384)])
+        new_router = RouterFactory(
+            id=2, name="other-router", type=RouterType.TEXT_EMBEDDINGS_INFERENCE, providers=[ProviderFactory(id=20, router_id=2, vector_size=384)]
+        )
         provider_repository.get_one_provider.return_value = provider
         stub_locked_routers(router_repository, RouterFactory(id=1), new_router)
 
@@ -182,7 +195,9 @@ class TestUpdateProviderUseCase:
         # Arrange
 
         provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.VLLM, max_context_length=4096)
-        new_router = RouterFactory(id=2, name="other-router", type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(max_context_length=8192)])
+        new_router = RouterFactory(
+            id=2, name="other-router", type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(id=20, router_id=2, max_context_length=8192)]
+        )
         provider_repository.get_one_provider.return_value = provider
         stub_locked_routers(router_repository, RouterFactory(id=1), new_router)
 
@@ -243,7 +258,7 @@ class TestUpdateProviderUseCase:
         self, use_case, provider_repository, router_repository, sample_provider
     ):
         # Arrange
-        new_router = RouterFactory(id=2, type=RouterType.TEXT_GENERATION, providers=[ProviderFactory()])
+        new_router = RouterFactory(id=2, type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(id=20, router_id=2)])
         command = full_command(sample_provider, router_id=new_router.id)
         updated_provider = provider_after_command(sample_provider, command)
 
@@ -345,7 +360,7 @@ class TestUpdateProviderUseCase:
     @pytest.mark.asyncio
     async def test_should_return_updated_provider_when_router_is_changed(self, use_case, provider_repository, router_repository, sample_provider):
         # Arrange
-        new_router = RouterFactory(id=2, type=RouterType.TEXT_GENERATION, providers=[ProviderFactory()])
+        new_router = RouterFactory(id=2, type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(id=20, router_id=2)])
         command = full_command(sample_provider, router_id=new_router.id)
         updated_provider = provider_after_command(sample_provider, command)
 
@@ -422,7 +437,7 @@ class TestUpdateProviderUseCase:
     ):
         # Arrange
         provider = ProviderFactory(id=10, router_id=1, type=ProviderType.VLLM, qos_limit=5)
-        new_router = RouterFactory(id=2, type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(qos_limit=None)])
+        new_router = RouterFactory(id=2, type=RouterType.TEXT_GENERATION, providers=[ProviderFactory(id=20, router_id=2, qos_limit=None)])
         stub_locked_routers(router_repository, RouterFactory(id=1), new_router)
         provider_repository.get_one_provider.return_value = provider
 
@@ -431,4 +446,38 @@ class TestUpdateProviderUseCase:
 
         # Assert
         assert result == InconsistentModelQosLimitError(router_id=2, router_name=new_router.name)
+        provider_repository.update_provider.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_should_refuse_the_update_when_the_user_cannot_update_the_router_of_the_provider(
+        self, use_case, provider_repository, router_repository, provider_authorization, sample_provider
+    ):
+        # Arrange
+        provider_repository.get_one_provider.return_value = sample_provider
+        provider_authorization.can_update_provider.return_value = False
+
+        # Act
+        result = await use_case.execute(command=full_command(sample_provider, timeout=60, current_router_id=1))
+
+        # Assert
+        assert result == UserCannotUpdateProviderError(user_id=3)
+        provider_authorization.can_update_provider.assert_awaited_once_with(user_id=3, router_id=1)
+        router_repository.lock_and_get_router_by_id.assert_not_called()
+        provider_repository.update_provider.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_should_refuse_the_move_when_the_user_cannot_update_the_target_router(
+        self, use_case, provider_repository, router_repository, provider_authorization, sample_provider
+    ):
+        # Arrange
+        provider_repository.get_one_provider.return_value = sample_provider
+        provider_authorization.can_update_provider.side_effect = lambda user_id, router_id: router_id == 1
+
+        # Act
+        result = await use_case.execute(command=full_command(sample_provider, router_id=2))
+
+        # Assert
+        assert result == UserCannotUpdateProviderError(user_id=3)
+        provider_authorization.can_update_provider.assert_awaited_with(user_id=3, router_id=2)
+        router_repository.lock_and_get_router_by_id.assert_not_called()
         provider_repository.update_provider.assert_not_called()

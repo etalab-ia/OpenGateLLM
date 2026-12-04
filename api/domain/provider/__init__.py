@@ -1,3 +1,4 @@
+from api.domain.provider._providerauthorization import ProviderAuthorization
 from api.domain.provider._providerclient import (
     ProviderClient,
     ProviderClientError,
@@ -15,6 +16,7 @@ from api.domain.provider._providerconcurrencylimiter import (
 from api.domain.provider._providerrepository import ProviderRepository
 
 __all__ = [
+    "ProviderAuthorization",
     "ProviderClient",
     "ProviderClientError",
     "ProviderClientResponse",

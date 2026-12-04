@@ -21,6 +21,8 @@ from api.domain.provider.errors import (
     ProviderInvalidResponseError,
     ProviderNotFoundError,
     ProviderNotReachableError,
+    UserCannotReadProviderError,
+    UserCannotUpdateProviderError,
 )
 from api.domain.router.errors import RouterNotFoundError
 from api.domain.user.views import AuthenticatedUserView
@@ -34,12 +36,12 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     InconsistentModelVectorSizeHTTPException,
     InvalidProviderTypeHTTPException,
     ModelNotFoundHTTPException,
-    NotAdminUserHTTPException,
     ProviderAlreadyExistsHTTPException,
     ProviderInvalidResponseHTTPException,
     ProviderNotFoundHTTPException,
     ProviderNotReachableHTTPException,
     RouterNotFoundHTTPException,
+    UnauthorizedActionHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.fastapi.schemas.admin.providers import (
@@ -70,7 +72,7 @@ from api.use_cases.admin.providers import (
 
 @router.post(
     path=EndpointRoute.ADMIN_ROUTER_PROVIDERS,
-    dependencies=[Security(dependency=AccessController(only_admin=True))],
+    dependencies=[Security(dependency=AccessController())],
     status_code=201,
     responses=get_documentation_responses(
         exceptions=[
@@ -83,7 +85,7 @@ from api.use_cases.admin.providers import (
             ModelNotFoundHTTPException,
             ProviderAlreadyExistsHTTPException,
             RouterNotFoundHTTPException,
-            NotAdminUserHTTPException,
+            UnauthorizedActionHTTPException,
         ]
     ),
 )
@@ -94,7 +96,7 @@ async def create_router_provider(
     authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
 ) -> CreateProviderResponse:
     command = CreateProviderCommand(
-        user_id=authenticated_user.id,
+        authenticated_user_id=authenticated_user.id,
         router_id=router_id,
         provider_type=body.type,
         url=body.url,
@@ -111,6 +113,9 @@ async def create_router_provider(
     match result:
         case CreateProviderUseCaseSuccess(created_provider):
             return CreateProviderResponse.model_validate(created_provider, from_attributes=True)
+
+        case UserCannotUpdateProviderError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
 
         case InconsistentModelMaxContextLengthError(expected_max_context_length=expected_max_context_length, actual_max_context_length=actual_max_context_length, router_name=router_name):  # fmt: off
             raise InconsistentModelMaxContextLengthHTTPException(input_max_context_length=actual_max_context_length, model_max_context_length=expected_max_context_length, model_name=router_name)  # fmt: off
@@ -142,10 +147,10 @@ async def create_router_provider(
 
 @router.get(
     path=EndpointRoute.ADMIN_ROUTER_PROVIDERS,
-    dependencies=[Security(dependency=AccessController(only_admin=True))],
+    dependencies=[Security(dependency=AccessController())],
     status_code=200,
     response_model=ProvidersResponse,
-    responses=get_documentation_responses([NotAdminUserHTTPException]),
+    responses=get_documentation_responses([UnauthorizedActionHTTPException]),
 )
 async def get_router_providers(
     router_id: int = Path(description="The ID of the router whose providers to list."),
@@ -154,8 +159,11 @@ async def get_router_providers(
     sort_by: ProviderSortField = Query(default=ProviderSortField.ID, description="Field to sort by."),
     sort_order: SortOrder = Query(default=SortOrder.ASC, description="Sort order."),
     get_providers_use_case: GetProvidersUseCase = Depends(get_providers_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
 ) -> ProvidersResponse:
-    command = GetProvidersCommand(router_id=router_id, offset=offset, limit=limit, sort_by=sort_by, sort_order=sort_order)
+    command = GetProvidersCommand(
+        authenticated_user_id=authenticated_user.id, router_id=router_id, offset=offset, limit=limit, sort_by=sort_by, sort_order=sort_order
+    )
     result = await get_providers_use_case.execute(command)
     match result:
         case GetProvidersUseCaseSuccess(page=providers_page):
@@ -166,23 +174,30 @@ async def get_router_providers(
                 data=[ProviderResponse.model_validate(provider, from_attributes=True) for provider in providers_page.data],
             )
 
+        case UserCannotReadProviderError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
 
 @router.get(
     path=EndpointRoute.ADMIN_ROUTER_PROVIDERS + "/{provider_id}",
-    dependencies=[Security(dependency=AccessController(only_admin=True))],
+    dependencies=[Security(dependency=AccessController())],
     status_code=200,
-    responses=get_documentation_responses([NotAdminUserHTTPException, ProviderNotFoundHTTPException]),
+    responses=get_documentation_responses([UnauthorizedActionHTTPException, ProviderNotFoundHTTPException]),
 )
 async def get_router_provider(
     router_id: int = Path(description="The ID of the router the provider belongs to."),
     provider_id: int = Path(description="The ID of the provider to get."),
     get_one_provider_use_case: GetOneProviderUseCase = Depends(get_one_provider_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
 ) -> ProviderResponse:
-    command = GetOneProviderCommand(provider_id=provider_id, expected_router_id=router_id)
+    command = GetOneProviderCommand(authenticated_user_id=authenticated_user.id, provider_id=provider_id, router_id=router_id)
     result = await get_one_provider_use_case.execute(command)
     match result:
         case GetOneProviderUseCaseSuccess(provider):
             return ProviderResponse.model_validate(provider, from_attributes=True)
+
+        case UserCannotReadProviderError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
 
         case ProviderNotFoundError(id=not_found_id):
             raise ProviderNotFoundHTTPException(provider_id=not_found_id)
@@ -190,15 +205,15 @@ async def get_router_provider(
 
 @router.patch(
     path=EndpointRoute.ADMIN_ROUTER_PROVIDERS + "/{provider_id}",
-    dependencies=[Security(dependency=AccessController(only_admin=True))],
+    dependencies=[Security(dependency=AccessController())],
     status_code=200,
     responses=get_documentation_responses(
         [
             InconsistentModelQosLimitHTTPException,
             ProviderAlreadyExistsHTTPException,
             RouterNotFoundHTTPException,
+            UnauthorizedActionHTTPException,
             ProviderNotFoundHTTPException,
-            NotAdminUserHTTPException,
         ]
     ),
 )
@@ -207,8 +222,10 @@ async def update_router_provider(
     provider_id: int = Path(description="The ID of the provider to update."),
     body: UpdateRouterProviderBody = Body(description="The provider update request."),
     update_provider_use_case: UpdateProviderUseCase = Depends(update_provider_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
 ) -> ProviderResponse:
     command = UpdateProviderCommand(
+        authenticated_user_id=authenticated_user.id,
         provider_id=provider_id,
         router_id=router_id,
         timeout=body.timeout,
@@ -216,13 +233,16 @@ async def update_router_provider(
         model_total_params=body.model_total_params,
         model_active_params=body.model_active_params,
         qos_limit=QosLimit(body.qos_limit),
-        expected_router_id=router_id,
+        current_router_id=router_id,
     )
     result = await update_provider_use_case.execute(command)
 
     match result:
         case UpdateProviderUseCaseSuccess(updated_provider):
             return ProviderResponse.model_validate(updated_provider, from_attributes=True)
+
+        case UserCannotUpdateProviderError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
 
         case InconsistentModelQosLimitError(router_id=inconsistent_router_id):
             raise InconsistentModelQosLimitHTTPException(router_id=inconsistent_router_id)
@@ -239,21 +259,25 @@ async def update_router_provider(
 
 @router.delete(
     path=EndpointRoute.ADMIN_ROUTER_PROVIDERS + "/{provider_id}",
-    dependencies=[Security(dependency=AccessController(only_admin=True))],
+    dependencies=[Security(dependency=AccessController())],
     status_code=200,
-    responses=get_documentation_responses(exceptions=[ProviderNotFoundHTTPException, NotAdminUserHTTPException]),
+    responses=get_documentation_responses(exceptions=[ProviderNotFoundHTTPException, UnauthorizedActionHTTPException]),
 )
 async def delete_router_provider(
     router_id: int = Path(description="The ID of the router the provider belongs to."),
     provider_id: int = Path(description="The ID of the provider to delete."),
     delete_provider_use_case: DeleteProviderUseCase = Depends(delete_provider_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
 ) -> ProviderResponse:
-    command = DeleteProviderCommand(provider_id=provider_id, expected_router_id=router_id)
+    command = DeleteProviderCommand(authenticated_user_id=authenticated_user.id, provider_id=provider_id, router_id=router_id)
     result = await delete_provider_use_case.execute(command)
 
     match result:
         case DeleteProviderUseCaseSuccess(deleted_provider):
             return ProviderResponse.model_validate(deleted_provider, from_attributes=True)
+
+        case UserCannotUpdateProviderError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
 
         case ProviderNotFoundError(id=not_found_id):
             raise ProviderNotFoundHTTPException(provider_id=not_found_id)

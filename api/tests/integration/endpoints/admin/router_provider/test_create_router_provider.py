@@ -18,6 +18,7 @@ from api.domain.provider.errors import (
     ProviderAlreadyExistsError,
     ProviderInvalidResponseError,
     ProviderNotReachableError,
+    UserCannotUpdateProviderError,
 )
 from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterNotFoundError
@@ -48,7 +49,7 @@ class TestCreateRouterProvider:
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
     @respx.mock
-    async def test_should_create_the_provider_under_the_router_of_the_path(self, client: AsyncClient, db_session):
+    async def test_should_create_the_provider_under_the_router_of_the_path(self, client: AsyncClient, db_session, mock_provider_authorization):
         router = RouterSQLFactory(user=self.admin_user, type=RouterType.TEXT_GENERATION)
         await db_session.flush()
         mock_models_responses(
@@ -67,6 +68,7 @@ class TestCreateRouterProvider:
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
         [
+            (UserCannotUpdateProviderError(user_id=7), 403, "User 7 is not allowed to perform this action."),
             (RouterNotFoundError(id=1), 404, "Model router 1 not found."),
             (
                 InvalidProviderTypeError(provider_type="tei", router_type="text-generation"),
@@ -115,14 +117,6 @@ class TestCreateRouterProvider:
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
-
-    async def test_should_reject_a_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
-        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
-
-        response = await client.post(url=_url(1), headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
-
-        assert response.status_code == 403, response.text
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",

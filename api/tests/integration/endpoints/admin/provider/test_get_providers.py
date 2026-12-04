@@ -1,7 +1,11 @@
+from unittest.mock import AsyncMock
+
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
+from api.dependencies import get_providers_use_case_factory
+from api.domain.provider.errors import UserCannotReadProviderError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import ProviderSQLFactory, RouterSQLFactory, UserSQLFactory
@@ -16,7 +20,7 @@ class TestGetProviders:
         self.admin_user = UserSQLFactory(admin_user=True)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    async def test_happy_path_without_params(self, client: AsyncClient, db_session):
+    async def test_happy_path_without_params(self, client: AsyncClient, db_session, mock_provider_authorization):
         router = RouterSQLFactory(user=self.admin_user)
         for i in range(1, 8):
             ProviderSQLFactory(router=router, model_name=f"model_{i}", key="secret-key", basic_auth={"username": "u", "password": "p"})
@@ -37,7 +41,7 @@ class TestGetProviders:
         assert "key" not in data["data"][0]
         assert "basic_auth" not in data["data"][0]
 
-    async def test_happy_path_with_params(self, client: AsyncClient, db_session):
+    async def test_happy_path_with_params(self, client: AsyncClient, db_session, mock_provider_authorization):
         router = RouterSQLFactory(user=self.admin_user)
         for i in range(1, 8):
             ProviderSQLFactory(router=router, model_name=f"model_{i}")
@@ -67,17 +71,15 @@ class TestGetProviders:
         assert response.status_code == 422, response.text
         assert response.json().get("detail")[0]["msg"] == "Input should be less than or equal to 100"
 
-    async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
-        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+    async def test_should_map_user_cannot_read_provider_error_to_403(self, client: AsyncClient, app):
+        mock_use_case = AsyncMock()
+        mock_use_case.execute.return_value = UserCannotReadProviderError(user_id=7)
+        app.dependency_overrides[get_providers_use_case_factory] = lambda: mock_use_case
 
-        response = await client.get(
-            url=URL,
-            headers={"Authorization": f"Bearer {key.token}"},
-        )
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
 
-        assert response.status_code == 403, response.text
-        assert response.json().get("detail") == "User has no admin rights."
+        assert response.status_code == 403
+        assert response.json().get("detail") == "User 7 is not allowed to perform this action."
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
