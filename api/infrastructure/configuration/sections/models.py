@@ -9,6 +9,7 @@ from api.infrastructure.configuration._validationerrors import HiddenInputSchema
 DEFAULT_TIMEOUT: int = 300
 DEFAULT_PROVIDER_URLS = {
     ProviderType.ALBERT: "https://albert.api.etalab.gouv.fr/",
+    ProviderType.EDENAI: "https://api.edenai.run/",
     ProviderType.MISTRAL: "https://albert.api.etalab.gouv.fr/",
     ProviderType.OPENAI: "https://api.openai.com/",
 }
@@ -17,7 +18,7 @@ DEFAULT_PROVIDER_URLS = {
 @custom_validation_error
 class ModelProvider(HiddenInputSchema):
     type: Annotated[ProviderType, Field(description="Model provider type.")]
-    url: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1), Field(default=None, description="Model provider API url. The url must only contain the domain name (without `/v1` suffix for example). Depends of the model provider type, the url can be optional (Albert, OpenAI).")]  # fmt: off
+    url: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1), Field(default=None, description="Model provider API url. The url must only contain the domain name (without `/v1` suffix for example). May be omitted for provider types that have a default url.")]  # fmt: off
     key: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1), Field(default=None, description="Model provider API key.")]  # fmt: off
     timeout: Annotated[int, Field(default=DEFAULT_TIMEOUT, description="Timeout for the model provider requests, after user receive an 503 error (model is too busy).")]  # fmt: off
     qos_limit: Annotated[int | None, Field(default=None, ge=0, description="Maximum concurrent load for this provider. If omitted, admission is unlimited.")]  # fmt: off

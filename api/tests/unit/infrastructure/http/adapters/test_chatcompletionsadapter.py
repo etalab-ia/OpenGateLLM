@@ -1,6 +1,8 @@
 import pytest
 
+from api.domain.provider.entities import ProviderType
 from api.infrastructure.http.adapters.chat import ChatCompletionsAdapter
+from api.infrastructure.http.adapters.chat.edenai import EdenaiChatCompletionsAdapter
 from api.tests.unit.infrastructure.factories import ProviderRequestFactory
 from api.tests.unit.use_case.factories import ProviderFactory
 
@@ -8,6 +10,11 @@ from api.tests.unit.use_case.factories import ProviderFactory
 @pytest.fixture
 def chat_completions_adapter() -> ChatCompletionsAdapter:
     return ChatCompletionsAdapter(provider=ProviderFactory())
+
+
+@pytest.fixture
+def edenai_chat_completions_adapter() -> EdenaiChatCompletionsAdapter:
+    return EdenaiChatCompletionsAdapter(provider=ProviderFactory(type=ProviderType.EDENAI, url="https://edenai.test", model_name="test-edenai-model"))  # fmt: off
 
 
 class TestChatCompletionsAdapter:
@@ -43,3 +50,16 @@ class TestChatCompletionsAdapter:
 
         # Assert
         assert "stream_options" not in result.body
+
+
+class TestEdenaiChatCompletionsAdapter:
+    def test_should_send_the_configured_model_to_the_v3_route_when_provider_is_edenai(self, edenai_chat_completions_adapter):
+        # Arrange
+        original_request = ProviderRequestFactory(chat_completions=True)
+
+        # Act
+        result = edenai_chat_completions_adapter.to_http_request(original_request)
+
+        # Assert
+        assert result.url == "https://edenai.test/v3/chat/completions"
+        assert result.body["model"] == "test-edenai-model"
