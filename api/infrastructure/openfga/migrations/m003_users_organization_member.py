@@ -2,7 +2,7 @@ import asyncpg
 
 from ._openfgamigrationclient import OpenFgaMigrationClient
 
-DESCRIPTION = "write user:<id>#member@organization:<organization_id> for every user"
+DESCRIPTION = "write organization:<organization_id>#member@user:<id> for every user"
 
 # Frozen at the time of the migration, like an Alembic revision: not read from the authorization enums.
 MEMBER_RELATION = "member"
