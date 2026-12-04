@@ -1,7 +1,11 @@
+from unittest.mock import AsyncMock
+
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
+from api.dependencies import get_providers_use_case_factory
+from api.domain.provider.errors import UserCannotReadProviderError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import ProviderSQLFactory, RouterSQLFactory, UserSQLFactory
@@ -18,7 +22,7 @@ class TestGetRouterProviders:
         self.admin_user = UserSQLFactory(admin_user=True)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    async def test_should_list_only_the_providers_of_the_router_of_the_path(self, client: AsyncClient, db_session):
+    async def test_should_list_only_the_providers_of_the_router_of_the_path(self, client: AsyncClient, db_session, mock_provider_authorization):
         router = RouterSQLFactory(user=self.admin_user)
         other_router = RouterSQLFactory(user=self.admin_user)
         providers = [ProviderSQLFactory(router=router, user=self.admin_user) for _ in range(2)]
@@ -33,13 +37,15 @@ class TestGetRouterProviders:
         assert data["total"] == 2
         assert [provider["id"] for provider in data["data"]] == [provider.id for provider in providers]
 
-    async def test_should_reject_a_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
-        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+    async def test_should_map_user_cannot_read_provider_error_to_403(self, client: AsyncClient, app):
+        mock_use_case = AsyncMock()
+        mock_use_case.execute.return_value = UserCannotReadProviderError(user_id=7)
+        app.dependency_overrides[get_providers_use_case_factory] = lambda: mock_use_case
 
-        response = await client.get(url=_url(1), headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=_url(1), headers={"Authorization": f"Bearer {self.key.token}"})
 
-        assert response.status_code == 403, response.text
+        assert response.status_code == 403
+        assert response.json().get("detail") == "User 7 is not allowed to perform this action."
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",

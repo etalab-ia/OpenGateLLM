@@ -13,6 +13,7 @@ from api.domain.key import KeyEncoder, KeyRepository
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelQuery, ModelTokenizer
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.provider import (
+    ProviderAuthorization,
     ProviderClient,
     ProviderConcurrencyLimiter,
     ProviderRepository,
@@ -30,7 +31,7 @@ from api.infrastructure.fastapi.dependencies import request_context
 from api.infrastructure.http import HttpAuthSsoSessionValidator, HttpProviderAdapterBuilder, HttpProviderClient
 from api.infrastructure.jwt import JwtKeyEncoder
 from api.infrastructure.langfuse import LangfuseRequestTracer
-from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaRoleAuthorization, OpenFgaUserAuthorization
+from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaProviderAuthorization, OpenFgaRoleAuthorization, OpenFgaUserAuthorization
 from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFgaOrganizationAuthorization
 from api.infrastructure.openfga._openfgarouterauthorization import OpenFgaRouterAuthorization
 from api.infrastructure.postgres import (
@@ -186,6 +187,10 @@ def _get_user_authorization(openfga_client: OpenFgaAuthorizationClient = Depends
 
 def _get_router_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> RouterAuthorization:
     return OpenFgaRouterAuthorization(openfga_client=openfga_client)
+
+
+def _get_provider_authorization(router_authorization: RouterAuthorization = Depends(_get_router_authorization)) -> ProviderAuthorization:
+    return OpenFgaProviderAuthorization(router_authorization=router_authorization)
 
 
 def _get_role_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> RoleAuthorization:
@@ -681,34 +686,52 @@ def update_router_use_case_factory(
 def create_provider_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     provider_capabilities_probe: ProviderCapabilitiesProbe = Depends(_provider_capabilities_probe),
+    provider_authorization: ProviderAuthorization = Depends(_get_provider_authorization),
 ) -> CreateProviderUseCase:
     return CreateProviderUseCase(
         router_repository=_router_repository(postgres_session),
         provider_repository=_provider_repository(postgres_session),
         provider_capabilities_probe=provider_capabilities_probe,
+        provider_authorization=provider_authorization,
     )
 
 
-def update_provider_use_case_factory(postgres_session: AsyncSession = Depends(get_postgres_session)) -> UpdateProviderUseCase:
+def update_provider_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    provider_authorization: ProviderAuthorization = Depends(_get_provider_authorization),
+) -> UpdateProviderUseCase:
     return UpdateProviderUseCase(
         router_repository=_router_repository(postgres_session),
         provider_repository=_provider_repository(postgres_session),
+        provider_authorization=provider_authorization,
     )
 
 
-def delete_provider_use_case_factory(postgres_session: AsyncSession = Depends(get_postgres_session)) -> DeleteProviderUseCase:
+def delete_provider_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    provider_authorization: ProviderAuthorization = Depends(_get_provider_authorization),
+) -> DeleteProviderUseCase:
     return DeleteProviderUseCase(
         provider_repository=_provider_repository(postgres_session),
+        provider_authorization=provider_authorization,
     )
 
 
-def get_one_provider_use_case_factory(postgres_session: AsyncSession = Depends(get_postgres_session)) -> GetOneProviderUseCase:
+def get_one_provider_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    provider_authorization: ProviderAuthorization = Depends(_get_provider_authorization),
+) -> GetOneProviderUseCase:
     return GetOneProviderUseCase(
         provider_repository=_provider_repository(postgres_session),
+        provider_authorization=provider_authorization,
     )
 
 
-def get_providers_use_case_factory(postgres_session: AsyncSession = Depends(get_postgres_session)) -> GetProvidersUseCase:
+def get_providers_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    provider_authorization: ProviderAuthorization = Depends(_get_provider_authorization),
+) -> GetProvidersUseCase:
     return GetProvidersUseCase(
         provider_repository=_provider_repository(postgres_session),
+        provider_authorization=provider_authorization,
     )

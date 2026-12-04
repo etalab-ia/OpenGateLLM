@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
-from api.domain.provider import ProviderRepository
+from api.domain.provider import ProviderAuthorization, ProviderRepository
 from api.domain.provider.entities import HostingZone, Provider, QosLimit
-from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError
+from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError, UserCannotUpdateProviderError
 from api.domain.router import RouterRepository
 from api.domain.router.entities import Router
 from api.domain.router.errors import RouterNotFoundError
@@ -11,6 +11,7 @@ from api.domain.router.errors import RouterNotFoundError
 
 @dataclass
 class UpdateProviderCommand:
+    authenticated_user_id: int
     provider_id: int
     router_id: int
     timeout: int
@@ -18,8 +19,8 @@ class UpdateProviderCommand:
     model_total_params: int
     model_active_params: int
     qos_limit: QosLimit
-    # the router the provider must already belong to; None on the deprecated /v1/admin/providers route, which can move it
-    expected_router_id: int | None = None
+    # the router the provider belongs to before the update; None on the deprecated /v1/admin/providers route, which can move it
+    current_router_id: int | None
 
 
 @dataclass
@@ -36,6 +37,7 @@ type UpdateProviderUseCaseResult = (
     | RouterNotFoundError
     | ProviderAlreadyExistsError
     | ProviderNotFoundError
+    | UserCannotUpdateProviderError
 )
 
 
@@ -44,9 +46,11 @@ class UpdateProviderUseCase:
         self,
         router_repository: RouterRepository,
         provider_repository: ProviderRepository,
+        provider_authorization: ProviderAuthorization,
     ):
         self.router_repository = router_repository
         self.provider_repository = provider_repository
+        self.provider_authorization = provider_authorization
 
     async def execute(self, command: UpdateProviderCommand) -> UpdateProviderUseCaseResult:
         match await self.provider_repository.get_one_provider(provider_id=command.provider_id):
@@ -55,8 +59,18 @@ class UpdateProviderUseCase:
             case Provider() as existing_provider:
                 pass
 
-        if not existing_provider.belongs_to(command.expected_router_id):
+        if not existing_provider.belongs_to(command.current_router_id):
             return ProviderNotFoundError(id=command.provider_id)
+
+        if not await self.provider_authorization.can_update_provider(user_id=command.authenticated_user_id, router_id=existing_provider.router_id):
+            return UserCannotUpdateProviderError(user_id=command.authenticated_user_id)
+
+        # moving the provider (deprecated /v1/admin/providers route only) also writes to the target router
+        is_moving = command.router_id != existing_provider.router_id
+        if is_moving and not await self.provider_authorization.can_update_provider(
+            user_id=command.authenticated_user_id, router_id=command.router_id
+        ):
+            return UserCannotUpdateProviderError(user_id=command.authenticated_user_id)
 
         provider_to_persist = (
             existing_provider.with_router_id(command.router_id)

@@ -6,13 +6,14 @@ from api.domain.model.errors import (
     InconsistentModelVectorSizeError,
     ModelNotFoundError,
 )
-from api.domain.provider import ProviderRepository
+from api.domain.provider import ProviderAuthorization, ProviderRepository
 from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
 from api.domain.provider.errors import (
     InvalidProviderTypeError,
     ProviderAlreadyExistsError,
     ProviderInvalidResponseError,
     ProviderNotReachableError,
+    UserCannotUpdateProviderError,
 )
 from api.domain.router import RouterRepository
 from api.domain.router.entities import Router
@@ -22,7 +23,7 @@ from api.use_cases.services import ProviderCapabilitiesProbe
 
 @dataclass
 class CreateProviderCommand:
-    user_id: int
+    authenticated_user_id: int
     router_id: int
     provider_type: ProviderType
     url: str
@@ -51,6 +52,7 @@ type CreateProviderUseCaseResult = (
     | InconsistentModelQosLimitError
     | RouterNotFoundError
     | ProviderAlreadyExistsError
+    | UserCannotUpdateProviderError
 )
 
 
@@ -60,12 +62,17 @@ class CreateProviderUseCase:
         router_repository: RouterRepository,
         provider_repository: ProviderRepository,
         provider_capabilities_probe: ProviderCapabilitiesProbe,
+        provider_authorization: ProviderAuthorization,
     ):
         self.router_repository = router_repository
         self.provider_repository = provider_repository
         self.provider_capabilities_probe = provider_capabilities_probe
+        self.provider_authorization = provider_authorization
 
     async def execute(self, command: CreateProviderCommand) -> CreateProviderUseCaseResult:
+        if not await self.provider_authorization.can_update_provider(user_id=command.authenticated_user_id, router_id=command.router_id):
+            return UserCannotUpdateProviderError(user_id=command.authenticated_user_id)
+
         match await self.router_repository.lock_and_get_router_by_id(router_id=command.router_id):
             case RouterNotFoundError() as error:
                 return error
@@ -99,7 +106,7 @@ class CreateProviderUseCase:
 
         result = await self.provider_repository.create_provider(
             router_id=command.router_id,
-            user_id=command.user_id,
+            user_id=command.authenticated_user_id,
             provider_type=command.provider_type,
             url=command.url,
             key=command.key,

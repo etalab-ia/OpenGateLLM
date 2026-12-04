@@ -35,6 +35,16 @@ class ProviderNotFoundError:
 
 
 @dataclass
+class UserCannotReadProviderError:
+    user_id: int
+
+
+@dataclass
+class UserCannotUpdateProviderError:
+    user_id: int
+
+
+@dataclass
 class NoAvailableProviderError:
     router_id: int
     retry_after: int = 1

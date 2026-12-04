@@ -8,13 +8,14 @@ from api.domain.model.errors import (
     InconsistentModelVectorSizeError,
     ModelNotFoundError,
 )
-from api.domain.provider import ProviderRepository
+from api.domain.provider import ProviderAuthorization, ProviderRepository
 from api.domain.provider.entities import HostingZone, ProviderCapabilities, ProviderType, QosLimit
 from api.domain.provider.errors import (
     InvalidProviderTypeError,
     ProviderAlreadyExistsError,
     ProviderInvalidResponseError,
     ProviderNotReachableError,
+    UserCannotUpdateProviderError,
 )
 from api.domain.router import RouterRepository
 from api.domain.router.entities import RouterType
@@ -40,11 +41,20 @@ def provider_capabilities_probe():
 
 
 @pytest.fixture
-def use_case(router_repository, provider_repository, provider_capabilities_probe):
+def provider_authorization():
+    authorization = create_autospec(ProviderAuthorization, instance=True, spec_set=True)
+    authorization.can_read_provider.return_value = True
+    authorization.can_update_provider.return_value = True
+    return authorization
+
+
+@pytest.fixture
+def use_case(router_repository, provider_repository, provider_capabilities_probe, provider_authorization):
     return CreateProviderUseCase(
         router_repository=router_repository,
         provider_repository=provider_repository,
         provider_capabilities_probe=provider_capabilities_probe,
+        provider_authorization=provider_authorization,
     )
 
 
@@ -104,7 +114,7 @@ def sample_provider():
 def default_command():
     return CreateProviderCommand(
         router_id=1,
-        user_id=1,
+        authenticated_user_id=1,
         provider_type=ProviderType.VLLM,
         url="https://example.com/",
         key=None,
@@ -158,7 +168,7 @@ def capabilities_for(router_type: RouterType) -> ProviderCapabilities:
 def with_provider_type(command: CreateProviderCommand, provider_type: ProviderType) -> CreateProviderCommand:
     return CreateProviderCommand(
         router_id=command.router_id,
-        user_id=command.user_id,
+        authenticated_user_id=command.authenticated_user_id,
         provider_type=provider_type,
         url=command.url,
         key=command.key,
@@ -496,4 +506,21 @@ class TestCreateProviderUseCase:
 
         # Assert
         assert result == InconsistentModelQosLimitError(router_id=1, router_name=router.name)
+        provider_repository.create_provider.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_should_refuse_the_creation_when_the_user_cannot_update_the_router(
+        self, use_case, router_repository, provider_repository, provider_capabilities_probe, provider_authorization, default_command
+    ):
+        # Arrange
+        provider_authorization.can_update_provider.return_value = False
+
+        # Act
+        result = await use_case.execute(default_command)
+
+        # Assert
+        assert result == UserCannotUpdateProviderError(user_id=1)
+        provider_authorization.can_update_provider.assert_awaited_once_with(user_id=1, router_id=1)
+        router_repository.lock_and_get_router_by_id.assert_not_called()
+        provider_capabilities_probe.get_capabilities.assert_not_called()
         provider_repository.create_provider.assert_not_called()

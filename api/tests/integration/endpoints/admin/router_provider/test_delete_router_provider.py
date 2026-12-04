@@ -6,7 +6,7 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from api.dependencies import delete_provider_use_case_factory
-from api.domain.provider.errors import ProviderNotFoundError
+from api.domain.provider.errors import ProviderNotFoundError, UserCannotUpdateProviderError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import Provider as ProviderTable
 from api.tests.helpers import INVALID_API_KEY, create_key
@@ -24,7 +24,9 @@ class TestDeleteRouterProvider:
         self.admin_user = UserSQLFactory(admin_user=True)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    async def test_should_delete_the_provider_when_it_belongs_to_the_router_of_the_path(self, client: AsyncClient, db_session):
+    async def test_should_delete_the_provider_when_it_belongs_to_the_router_of_the_path(
+        self, client: AsyncClient, db_session, mock_provider_authorization
+    ):
         router = RouterSQLFactory(user=self.admin_user)
         provider = ProviderSQLFactory(router=router, user=self.admin_user)
         await db_session.flush()
@@ -38,7 +40,10 @@ class TestDeleteRouterProvider:
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
-        [(ProviderNotFoundError(id=1), 404, "Model provider 1 not found.")],
+        [
+            (UserCannotUpdateProviderError(user_id=7), 403, "User 7 is not allowed to perform this action."),
+            (ProviderNotFoundError(id=1), 404, "Model provider 1 not found."),
+        ],
     )
     async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
         mock_use_case = AsyncMock()
@@ -49,14 +54,6 @@ class TestDeleteRouterProvider:
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
-
-    async def test_should_reject_a_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
-        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
-
-        response = await client.delete(url=_url(1, 1), headers={"Authorization": f"Bearer {key.token}"})
-
-        assert response.status_code == 403, response.text
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
