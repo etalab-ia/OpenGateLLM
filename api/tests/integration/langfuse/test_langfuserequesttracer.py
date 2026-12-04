@@ -95,15 +95,19 @@ class TestLangfuseRequestTracer:
         assert span.attributes["langfuse.observation.model.name"] == "chat-router"
         assert span.attributes["user.id"] == "42"
         assert span.attributes["langfuse.trace.tags"] == ("key_id:7",)
-        assert span.attributes["langfuse.observation.metadata.router_id"] == 3
-        assert span.attributes["langfuse.observation.metadata.router_name"] == "chat-router"
-        assert span.attributes["langfuse.observation.metadata.user_email"] == "alice@example.com"
-        assert span.attributes["langfuse.observation.metadata.key_id"] == "7"
-        assert span.attributes["langfuse.observation.metadata.key_name"] == "my-key"
-        assert span.attributes["langfuse.observation.metadata.provider_id"] == 9
-        assert span.attributes["langfuse.observation.metadata.provider_model_name"] == "vllm-model"
-        assert span.attributes["langfuse.observation.metadata.status"] == 200
-        assert span.attributes["langfuse.observation.metadata.latency"] == 250
+        prefix = "langfuse.observation.metadata."
+        metadata = {name.removeprefix(prefix): json.loads(value) for name, value in span.attributes.items() if name.startswith(prefix)}
+        assert metadata == {
+            "router_id": 3,
+            "router_name": "chat-router",
+            "user_email": "alice@example.com",
+            "key_id": "7",
+            "key_name": "my-key",
+            "provider_id": 9,
+            "provider_model_name": "vllm-model",
+            "status": 200,
+            "latency": 250,
+        }
         assert json.loads(span.attributes["langfuse.observation.usage_details"]) == {"input": 3, "output": 5, "input_cached_tokens": 0}
         assert json.loads(span.attributes["langfuse.observation.cost_details"]) == {"total": 0.01}
 
