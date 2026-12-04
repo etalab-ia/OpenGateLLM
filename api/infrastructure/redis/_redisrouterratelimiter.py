@@ -122,7 +122,10 @@ class RedisRouterRateLimiter(RouterRateLimiter):
 
     async def _delete_key_without_ttl(self, limit: RateLimitItemPerMinute | RateLimitItemPerDay, key: str) -> None:
         # limits only sets the TTL when it creates the counter: a key left without TTL would block the user forever
-        full_key = self.redis_storage.bridge.prefixed_key(limit.key_for(key))
+        item_key = limit.key_for(key)
+        if isinstance(self.strategy, strategies.SlidingWindowCounterRateLimiter):
+            item_key = self.redis_storage._current_window_key(item_key)
+        full_key = self.redis_storage.bridge.prefixed_key(item_key)
         if await self.redis_client.ttl(full_key) == -1:
             logger.warning(msg=f"Deleting rate limit key without TTL: {full_key}.")
             await self.redis_client.delete(full_key)
