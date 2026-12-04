@@ -53,6 +53,7 @@
 | api/alembic/versions/2026\_09\_25\_1851-c8fef686d652\_add\_router\_qos\_fields.py                               |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_09\_28\_2030-bf92da1a3246\_remove\_user\_budget.py                                   |       11 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_11\_19\_0952-2b8e23234402\_default\_router\_load\_balancing\_strategy.py             |       11 |        0 |        0 |        0 |    100.00% |           |
+| api/alembic/versions/2026\_12\_02\_1216-a837d4b78bd9\_add\_edenai\_type.py                                      |       10 |        0 |        0 |        0 |    100.00% |           |
 | api/app.py                                                                                                      |       63 |        5 |       12 |        4 |     88.00% |28, 58-59, 88, 95 |
 | api/dependencies.py                                                                                             |      227 |       95 |        4 |        0 |     57.14% |92-101, 105-107, 111-113, 118, 122, 127, 131, 135, 139, 143, 147, 151, 155, 159, 163, 167, 177, 181, 185, 189, 193, 197, 205, 209, 213, 217, 221, 225, 229, 233, 237, 241, 245-256, 271, 296, 316, 331, 349, 367, 385, 395, 402, 406, 410, 414, 419, 423, 428, 433, 437, 445, 459, 477, 486, 495, 504, 510, 517, 527, 539, 546, 553, 560, 579, 597, 609, 621, 633, 640, 648, 658, 668, 675, 682, 691, 703, 714, 724, 734 |
 | api/domain/audio/entities.py                                                                                    |       31 |        1 |        0 |        0 |     96.77% |       186 |
@@ -82,7 +83,7 @@
 | api/domain/provider/\_providerclient.py                                                                         |       16 |        2 |        0 |        0 |     87.50% |    29, 33 |
 | api/domain/provider/\_providerconcurrencylimiter.py                                                             |       23 |        2 |        0 |        0 |     91.30% |    29, 42 |
 | api/domain/provider/\_providerrepository.py                                                                     |       23 |        6 |        0 |        0 |     73.91% |26, 30, 34, 45, 49, 53 |
-| api/domain/provider/entities.py                                                                                 |      143 |        4 |       12 |        2 |     96.13% |153, 156, 247, 250 |
+| api/domain/provider/entities.py                                                                                 |      144 |        4 |       12 |        2 |     96.15% |155, 158, 249, 252 |
 | api/domain/provider/errors.py                                                                                   |       26 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/rerank/entities.py                                                                                   |       12 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/role/\_limitrepository.py                                                                            |       12 |        3 |        0 |        0 |     75.00% | 9, 16, 23 |
@@ -113,7 +114,7 @@
 | api/infrastructure/configuration/\_interpolation.py                                                             |       26 |        0 |       12 |        0 |    100.00% |           |
 | api/infrastructure/configuration/\_validationerrors.py                                                          |       43 |        1 |        8 |        2 |     94.12% |25-\>34, 27 |
 | api/infrastructure/configuration/sections/dependencies.py                                                       |       22 |        2 |        2 |        1 |     87.50% |     21-22 |
-| api/infrastructure/configuration/sections/models.py                                                             |       29 |        8 |       10 |        2 |     58.97% |32, 38-40, 61-65 |
+| api/infrastructure/configuration/sections/models.py                                                             |       29 |        6 |       10 |        2 |     69.23% |33, 40, 62-66 |
 | api/infrastructure/configuration/sections/settings.py                                                           |       28 |        1 |        2 |        1 |     93.33% |        79 |
 | api/infrastructure/context.py                                                                                   |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/ecologit/\_ecologitmodelenvironmentalimpactscomputer.py                                      |       12 |        0 |        2 |        0 |    100.00% |           |
@@ -168,7 +169,7 @@
 | api/infrastructure/fastapi/schemas/rerank.py                                                                    |        7 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/fastapi/schemas/usage.py                                                                     |       16 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/\_httpauthssosessionvalidator.py                                                        |       21 |        0 |        6 |        0 |    100.00% |           |
-| api/infrastructure/http/\_httpprovideradapterbuilder.py                                                         |       33 |        0 |        2 |        0 |    100.00% |           |
+| api/infrastructure/http/\_httpprovideradapterbuilder.py                                                         |       35 |        0 |        2 |        0 |    100.00% |           |
 | api/infrastructure/http/\_httpproviderclient.py                                                                 |       90 |        6 |       28 |        7 |     88.98% |29-\>32, 35-\>38, 79-\>86, 91, 99-\>102, 105-\>108, 122, 124-\>exit, 135, 139, 141-142 |
 | api/infrastructure/http/\_httpproviderrequest.py                                                                |        5 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/\_httpproviderresponse.py                                                               |        4 |        0 |        0 |        0 |    100.00% |           |
@@ -180,6 +181,7 @@
 | api/infrastructure/http/adapters/audio/vllm/\_vllmaudiotranscriptionsadapter.py                                 |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/chat/\_chatcompletionsadapter.py                                               |       20 |        2 |        4 |        1 |     87.50% |     20-21 |
 | api/infrastructure/http/adapters/chat/albert/\_albertchatcompletionsadapter.py                                  |        3 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/http/adapters/chat/edenai/\_edenaichatcompletionsadapter.py                                  |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/chat/mistral/\_mistralchatcompletionsadapter.py                                |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/chat/openai/\_openaichatcompletionsadapter.py                                  |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/chat/vllm/\_vllmchatcompletionsadapter.py                                      |        3 |        0 |        0 |        0 |    100.00% |           |
@@ -191,6 +193,7 @@
 | api/infrastructure/http/adapters/embeddings/vllm/\_vllmembeddingsadapter.py                                     |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/models/\_modelsadapter.py                                                      |       15 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/models/albert/\_albertmodelsadapter.py                                         |        3 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/http/adapters/models/edenai/\_edenaimodelsadapter.py                                         |        8 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/models/mistral/\_mistralmodelsadapter.py                                       |        7 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/models/openai/\_openaimodelsadapter.py                                         |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/models/tei/\_teimodelsadapter.py                                               |        8 |        0 |        0 |        0 |    100.00% |           |
@@ -284,7 +287,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8659** |  **631** | **1600** |  **187** | **91.17%** |           |
+| **TOTAL**                                                                                                       | **8683** |  **629** | **1600** |  **187** | **91.23%** |           |
 
 
 ## Setup coverage badge
