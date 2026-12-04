@@ -28,7 +28,7 @@ api = [
     "gunicorn==27.0.1",
     "humanize==4.17.0",
     "itsdangerous==2.2.0",
-    "langfuse==4.15.1",
+    "langfuse==5.2.0",
     "limits==5.8.0",
     "mistralai==3.7.0",
     "openai==3.52.0",
