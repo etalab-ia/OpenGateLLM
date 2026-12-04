@@ -115,7 +115,7 @@ flowchart LR
 2. The public reverse proxy will redirect the user to the Playground container. In this container, the request is collected by a Nginx server.
 
 <Aside type="caution" title="WebSocket on the public reverse proxy">
-The Playground frontend talks to the Reflex backend over `wss://<host>/_event`. If the public reverse proxy does not forward the `Upgrade` and `Connection` headers, the UI stays on "Login processing…" with a websocket error.
+The Playground frontend talks to the Reflex backend over `wss://<host>/_event`. If the public reverse proxy does not forward the `Upgrade` and `Connection` headers, the UI stays on "Login processing…" with a websocket error. If the proxy cannot forward them at all, build the Playground with `--build-arg REFLEX_TRANSPORT=polling` to use HTTP long-polling instead. Several Playground replicas then need sticky sessions on the proxy.
 
 ```nginx
 map $http_upgrade $connection_upgrade {

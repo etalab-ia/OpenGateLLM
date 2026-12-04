@@ -21,6 +21,7 @@ ARG CONFIG_FILE=config.example.yml \
     REFLEX_BACKEND_URL=http://localhost:8501 \
     REFLEX_FRONTEND_URL=http://localhost:8501 \
     REFLEX_FRONTEND_PATH='' \
+    REFLEX_TRANSPORT=websocket \
     PLAYGROUND_DISABLED_PAGES='' \
     BUILD_PLACEHOLDER_VARIABLES=''
 
@@ -32,7 +33,8 @@ COPY $LOGO ./assets/logo.svg
 ENV CONFIG_FILE=config.yml \
     REFLEX_BACKEND_URL=$REFLEX_BACKEND_URL \
     REFLEX_FRONTEND_URL=$REFLEX_FRONTEND_URL \
-    REFLEX_FRONTEND_PATH=$REFLEX_FRONTEND_PATH
+    REFLEX_FRONTEND_PATH=$REFLEX_FRONTEND_PATH \
+    REFLEX_TRANSPORT=$REFLEX_TRANSPORT
 
 # The export loads the configuration file: a variable only available at run time gets a placeholder here, never its real value, which would stay in the image history.
 RUN env $BUILD_PLACEHOLDER_VARIABLES .venv/bin/reflex export --frontend-only --no-zip  --loglevel debug
@@ -43,6 +45,7 @@ WORKDIR /playground
 
 # Changes once a day in CI, so that the next layer is rebuilt and brings the Debian fixes instead of being reused from the cache
 ARG APT_REFRESH
+ARG REFLEX_TRANSPORT=websocket
 
 RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && \
@@ -74,7 +77,8 @@ COPY --from=builder --chown=opengatellm:opengatellm /playground/.web/build/clien
 
 ENV CONFIG_FILE=config.yml \
     PATH="/playground/.venv/bin:${PATH}" \
-    PYTHONPATH="/playground:"
+    PYTHONPATH="/playground:" \
+    REFLEX_TRANSPORT=$REFLEX_TRANSPORT
 
 RUN chown -R opengatellm:opengatellm /playground /var/lib/nginx /var/log/nginx /run /etc/supervisor /etc/nginx/conf.d /usr/share/nginx/html
 
