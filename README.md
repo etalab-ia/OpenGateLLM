@@ -233,7 +233,7 @@
 | api/infrastructure/postgres/models.py                                                                           |      119 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_keys.py                                                                              |        2 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_redisproviderconcurrencylimiter.py                                                   |      118 |        2 |       14 |        1 |     97.73% |   78, 176 |
-| api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      117 |       15 |       42 |        9 |     84.91% |33-\>exit, 52, 65-\>39, 68, 110-111, 115, 120-\>exit, 127, 137-140, 159, 168-169, 173-176 |
+| api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      122 |       13 |       44 |        8 |     87.35% |33-\>exit, 52, 65-\>39, 68, 110-111, 115, 120-\>exit, 140, 152-155, 174, 180-183 |
 | api/infrastructure/tiktoken/\_tiktokenmodeltokenizer.py                                                         |       13 |        0 |        2 |        0 |    100.00% |           |
 | api/lifespan.py                                                                                                 |      178 |       81 |       68 |        5 |     48.78% |66-94, 98-104, 114-\>exit, 119, 123, 157-160, 161-\>exit, 199, 208-209, 243-255, 259-267, 271-293, 297-307 |
 | api/main.py                                                                                                     |        2 |        2 |        0 |        0 |      0.00% |       1-3 |
@@ -287,7 +287,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8683** |  **629** | **1600** |  **187** | **91.23%** |           |
+| **TOTAL**                                                                                                       | **8688** |  **627** | **1602** |  **186** | **91.26%** |           |
 
 
 ## Setup coverage badge
