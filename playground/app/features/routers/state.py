@@ -55,7 +55,7 @@ class RoutersState(EntityState):
     @rx.event
     async def load_entities(self):
         """Load entities."""
-        if not self.is_authenticated or not self.api_key:
+        if not self.is_authenticated or not self._api_key:
             return
 
         self.entities_loading = True
@@ -76,7 +76,7 @@ class RoutersState(EntityState):
                 response = await client.get(
                     f"{self.opengatellm_url}/v1/admin/routers",
                     params=params,
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
 
@@ -89,7 +89,7 @@ class RoutersState(EntityState):
                         async with httpx.AsyncClient() as client:
                             response = await client.get(
                                 url=f"{self.opengatellm_url}/v1/admin/users/{router['user_id']}",
-                                headers={"Authorization": f"Bearer {self.api_key}"},
+                                headers={"Authorization": f"Bearer {self._api_key}"},
                                 timeout=self.opengatellm_timeout,
                             )
                             if response.status_code == 404:
@@ -139,7 +139,7 @@ class RoutersState(EntityState):
             async with httpx.AsyncClient() as client:
                 response = await client.delete(
                     url=f"{self.opengatellm_url}/v1/admin/routers/{self.entity_to_delete.id}",
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
@@ -203,7 +203,7 @@ class RoutersState(EntityState):
                 response = await client.post(
                     url=f"{self.opengatellm_url}/v1/admin/routers",
                     json=payload,
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
@@ -270,7 +270,7 @@ class RoutersState(EntityState):
                 response = await client.patch(
                     url=f"{self.opengatellm_url}/v1/admin/routers/{self.entity.id}",
                     json=payload,
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
             response.raise_for_status()

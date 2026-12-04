@@ -47,7 +47,7 @@ class ChatState(AuthState):
     @rx.event
     async def load_models(self):
         """Load available models from the API."""
-        if not self.is_authenticated or not self.api_key:
+        if not self.is_authenticated or not self._api_key:
             return
 
         if self.available_models:
@@ -60,7 +60,7 @@ class ChatState(AuthState):
             async with httpx.AsyncClient() as client:
                 response = await client.get(
                     f"{self.opengatellm_url}/v1/models",
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
@@ -146,7 +146,7 @@ class ChatState(AuthState):
         """
 
         # Check if authenticated
-        if not self.is_authenticated or not self.api_key:
+        if not self.is_authenticated or not self._api_key:
             return
 
         # Add the question to the list of questions.
@@ -200,7 +200,7 @@ class ChatState(AuthState):
                         "POST",
                         f"{self.opengatellm_url}/v1/chat/completions",
                         headers={
-                            "Authorization": f"Bearer {self.api_key}",
+                            "Authorization": f"Bearer {self._api_key}",
                             "Content-Type": "application/json",
                         },
                         json=payload,
@@ -238,7 +238,7 @@ class ChatState(AuthState):
                     response = await client.post(
                         f"{self.opengatellm_url}/v1/chat/completions",
                         headers={
-                            "Authorization": f"Bearer {self.api_key}",
+                            "Authorization": f"Bearer {self._api_key}",
                             "Content-Type": "application/json",
                         },
                         json=payload,

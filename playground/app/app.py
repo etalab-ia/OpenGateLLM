@@ -2,6 +2,7 @@ import reflex as rx
 
 from app.core.configuration import PlaygroundPages, configuration
 from app.features.account.page import account_page
+from app.features.auth.middleware import SsoSessionMiddleware
 from app.features.auth.page import admin_deny_page, sso_deny_page, sso_error_page
 from app.features.auth.state import AuthState
 from app.features.chat.page import chat_page_content
@@ -122,6 +123,8 @@ app = rx.App(
     ),
     head_components=[rx.el.link(rel="icon", type="image/svg+xml", href="/favicon.svg")],
 )
+if configuration.settings.auth_login_type == "oidc":
+    app.add_middleware(SsoSessionMiddleware())
 
 
 def _on_load(*handlers):
