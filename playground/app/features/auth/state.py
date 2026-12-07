@@ -24,8 +24,6 @@ class AuthState(rx.State):
     # Backend vars (leading underscore): Reflex never sends them to the browser.
     _api_key: str | None = None
     _api_key_id: int | None = None
-    # (iss, sub) of the oauth2-proxy session that logged this state in, see SsoSessionMiddleware.
-    _sso_identity: tuple[str, str] | None = None
 
     user_organization_id: int | None = None
     user_expires: int | None = None
@@ -109,20 +107,6 @@ class AuthState(rx.State):
         if not isinstance(payload, dict):
             raise ValueError("Invalid JWT payload.")
         return payload
-
-    @staticmethod
-    def _sso_identity_from_headers(headers: dict[str, str]) -> tuple[str, str] | None:
-        id_token = AuthState._oauth2_extract_token_from_headers(headers=headers, key="x-forwarded-id-token")
-        if not id_token:
-            return None
-        try:
-            claims = AuthState._decode_jwt_payload(id_token)
-        except ValueError:
-            return None
-        iss, sub = claims.get("iss"), claims.get("sub")
-        if not isinstance(iss, str) or not isinstance(sub, str):
-            return None
-        return iss, sub
 
     @staticmethod
     def _token_is_expired(exp: int) -> bool:
@@ -291,7 +275,6 @@ class AuthState(rx.State):
                 response.raise_for_status()
                 user_data = response.json()
                 self._apply_session(user_data=user_data, api_key=login_data["value"], api_key_id=login_data["id"], expires=exp)
-                self._sso_identity = (iss, sub)
 
         except Exception as e:
             yield self._redirect_to_status_page(route="/error", message=self._exception_message(exception=e, response=response))
