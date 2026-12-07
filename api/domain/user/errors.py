@@ -48,6 +48,11 @@ class IncorrectCurrentPasswordError:
 
 
 @dataclass
+class UserHasNoPasswordError:
+    user_id: int
+
+
+@dataclass
 class UserCannotCreateUserError:
     user_id: int
 

@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, Mock
 from pydantic import SecretStr
 import pytest
 
-from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
+from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserHasNoPasswordError, UserNotFoundError
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.me import UpdateMeCommand, UpdateMeUseCase, UpdateMeUseCaseSuccess
 
@@ -150,9 +150,7 @@ class TestUpdateMeInfoUseCase:
         user_repository.update_user.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_should_encode_new_password_without_verification_when_user_has_no_password(
-        self, use_case, user_repository, user_password_encoder, sample_user
-    ):
+    async def test_should_not_encode_new_password_without_verification_when_user_has_no_password(self, use_case, user_repository, sample_user):
         # Arrange
         user_repository.get_user_by_id.return_value = sample_user.model_copy(update={"password": None})
         user_repository.update_user.side_effect = lambda user: user
@@ -161,10 +159,9 @@ class TestUpdateMeInfoUseCase:
         result = await use_case.execute(_command(sample_user, current_password="old", new_password="secret"))
 
         # Assert
-        assert isinstance(result, UpdateMeUseCaseSuccess)
-        assert result.user.password == SecretStr("encoded-secret")
-        user_password_encoder.encode_password.assert_called_once_with(password="secret")
-        user_password_encoder.validate_password.assert_not_called()
+        assert isinstance(result, UserHasNoPasswordError)
+        assert result.user_id == sample_user.id
+        user_repository.update_user.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_should_return_user_already_exists_error_when_email_is_taken(self, use_case, user_repository, sample_user):
