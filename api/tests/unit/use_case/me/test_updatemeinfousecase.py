@@ -150,9 +150,7 @@ class TestUpdateMeInfoUseCase:
         user_repository.update_user.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_should_not_encode_new_password_without_verification_when_user_has_no_password(
-        self, use_case, user_repository, sample_user
-    ):
+    async def test_should_not_encode_new_password_without_verification_when_user_has_no_password(self, use_case, user_repository, sample_user):
         # Arrange
         user_repository.get_user_by_id.return_value = sample_user.model_copy(update={"password": None})
         user_repository.update_user.side_effect = lambda user: user
