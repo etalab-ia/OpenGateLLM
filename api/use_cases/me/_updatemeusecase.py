@@ -36,11 +36,11 @@ class UpdateMeUseCase:
         if isinstance(existing_user, UserNotFoundError):
             return existing_user
 
-        if command.current_password is None or command.new_password is None:
-            password = existing_user.password
-
-        elif existing_user.password is None:
+        if existing_user.password is None and command.new_password is not None:
             return UserHasNoPasswordError(user_id=existing_user.id)
+
+        elif command.current_password is None or command.new_password is None:
+            password = existing_user.password
 
         elif self.user_password_encoder.validate_password(
             password=command.current_password,
