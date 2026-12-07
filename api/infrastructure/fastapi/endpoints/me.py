@@ -96,7 +96,7 @@ async def update_me(
             raise UserAlreadyExistsHTTPException(email=email)
         case IncorrectCurrentPasswordError():
             raise InvalidCurrentPasswordHTTPException()
-        case UserHasNoPasswordError(user_id=authenticated_user.id):
-            raise UserHasNoPasswordHTTPException(id=authenticated_user.id)
+        case UserHasNoPasswordError(user_id=user_id):
+            raise UserHasNoPasswordHTTPException(user_id=user_id)
         case _ as unreachable:
             assert_never(unreachable)
