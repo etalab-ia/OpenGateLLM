@@ -3,7 +3,13 @@ from typing import assert_never
 from fastapi import APIRouter, Body, Depends, Response, Security
 
 from api.dependencies import get_me_use_case_factory, update_me_info_use_case_factory
-from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
+from api.domain.user.errors import (
+    IncorrectCurrentPasswordError,
+    UserAlreadyExistsError,
+    UserNotFoundError,
+    UserHasNoPasswordError
+)
+
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
@@ -12,6 +18,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     InvalidCurrentPasswordHTTPException,
     UserAlreadyExistsHTTPException,
     UserNotFoundHTTPException,
+    UserHasNoPasswordHTTPException
 )
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.me import MeResponse, UpdateMeBody
@@ -53,7 +60,14 @@ async def get_me(
     dependencies=[Security(dependency=AccessController())],
     status_code=204,
     response_class=Response,
-    responses=get_documentation_responses([UserNotFoundHTTPException, UserAlreadyExistsHTTPException, InvalidCurrentPasswordHTTPException]),
+    responses=get_documentation_responses(
+        [
+            UserNotFoundHTTPException,
+            UserAlreadyExistsHTTPException,
+            InvalidCurrentPasswordHTTPException,
+            UserHasNoPasswordHTTPException,
+        ]
+    ),
 )
 async def update_me(
     body: UpdateMeBody = Body(description="The user update request."),
@@ -82,5 +96,7 @@ async def update_me(
             raise UserAlreadyExistsHTTPException(email=email)
         case IncorrectCurrentPasswordError():
             raise InvalidCurrentPasswordHTTPException()
+        case UserHasNoPasswordError(user_id=authenticated_user.id):
+            raise UserHasNoPasswordHTTPException(id=authenticated_user.id)
         case _ as unreachable:
             assert_never(unreachable)

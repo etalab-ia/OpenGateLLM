@@ -226,6 +226,12 @@ class UserAlreadyExistsHTTPException(HTTPException):
     def __init__(self, email: str):
         super().__init__(status_code=self.status_code, detail=f"User {email} already exists.")
 
+class UserHasNoPasswordHTTPException(HTTPException):
+    status_code = 409
+    detail = "User {user_id} has no current password set."
+
+    def __init__(self) -> None:
+        super().__init__(status_code=self.status_code, detail="User {user_id} has no current password set.")
 
 class RoleAlreadyExistsHTTPException(HTTPException):
     status_code = 409
