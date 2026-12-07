@@ -37,6 +37,7 @@ class TestGetMe:
         assert "priority" not in data
         assert "created" not in data
         assert "updated" not in data
+        assert "limit" not in data
 
     async def test_allows_not_expired_user(self, client: AsyncClient, db_session):
         expires = datetime.now(tz=UTC) + timedelta(days=1)
