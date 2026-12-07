@@ -3,13 +3,7 @@ from typing import assert_never
 from fastapi import APIRouter, Body, Depends, Response, Security
 
 from api.dependencies import get_me_use_case_factory, update_me_info_use_case_factory
-from api.domain.user.errors import (
-    IncorrectCurrentPasswordError,
-    UserAlreadyExistsError,
-    UserNotFoundError,
-    UserHasNoPasswordError
-)
-
+from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserHasNoPasswordError, UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
@@ -17,8 +11,8 @@ from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.exceptions import (
     InvalidCurrentPasswordHTTPException,
     UserAlreadyExistsHTTPException,
+    UserHasNoPasswordHTTPException,
     UserNotFoundHTTPException,
-    UserHasNoPasswordHTTPException
 )
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.me import MeResponse, UpdateMeBody

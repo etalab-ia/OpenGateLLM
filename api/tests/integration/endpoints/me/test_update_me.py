@@ -6,7 +6,7 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import update_me_info_use_case_factory
-from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError, UserHasNoPasswordError
+from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserHasNoPasswordError, UserNotFoundError
 from api.infrastructure.fastapi.endpoints.exceptions import AccountExpiredHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key

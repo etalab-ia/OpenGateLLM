@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, Mock
 from pydantic import SecretStr
 import pytest
 
-from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError, UserHasNoPasswordError
+from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserHasNoPasswordError, UserNotFoundError
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.me import UpdateMeCommand, UpdateMeUseCase, UpdateMeUseCaseSuccess
 
