@@ -67,7 +67,7 @@ class OpenFgaOrganizationAuthorization(OrganizationAuthorization):
         user_subject = AuthorizationObject.user(user_id)
         organization_object = AuthorizationObject.organization(organization_id)
 
-        relation_tuple = RelationTuple(subject=user_subject, relation=OrganizationRelation.MEMBER, object=organization_object)
+        relation_tuple = RelationTuple(subject=user_subject, relation=OrganizationRelation.USER, object=organization_object)
 
         await self.openfga_client.write_relation(relation_tuple)
 
@@ -75,6 +75,6 @@ class OpenFgaOrganizationAuthorization(OrganizationAuthorization):
         user_subject = AuthorizationObject.user(user_id)
         organization_object = AuthorizationObject.organization(organization_id)
 
-        relation_tuple = RelationTuple(subject=user_subject, relation=OrganizationRelation.MEMBER, object=organization_object)
+        relation_tuple = RelationTuple(subject=user_subject, relation=OrganizationRelation.USER, object=organization_object)
 
         await self.openfga_client.delete_relation_if_exists(relation_tuple)

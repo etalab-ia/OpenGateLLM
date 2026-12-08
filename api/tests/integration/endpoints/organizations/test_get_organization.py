@@ -55,7 +55,7 @@ class TestGetMyOrganization:
         assert admin_data["id"] == admin_user.organization_id
         assert admin_data["users"] == 1
 
-    async def test_should_return_403_when_the_user_has_no_member_relation_on_their_organization(self, client: AsyncClient):
+    async def test_should_return_403_when_the_user_has_no_user_relation_on_their_organization(self, client: AsyncClient):
         self.mock_organization_authorization.can_read_my_organization.return_value = False
 
         response = await client.get(

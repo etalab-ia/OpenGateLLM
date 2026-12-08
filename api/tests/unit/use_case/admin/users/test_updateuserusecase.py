@@ -146,7 +146,7 @@ class TestUpdateUserUseCase:
         assert result.user.priority == 5
 
     @pytest.mark.asyncio
-    async def test_should_move_the_member_tuple_to_the_new_organization_when_the_organization_changes(
+    async def test_should_move_the_organization_user_tuple_to_the_new_organization_when_the_organization_changes(
         self, use_case, mock_user_repository, mock_organization_authorization, sample_user
     ):
         # Arrange
@@ -162,7 +162,7 @@ class TestUpdateUserUseCase:
         mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=8, user_id=sample_user.id)
 
     @pytest.mark.asyncio
-    async def test_should_keep_the_member_tuple_when_the_organization_does_not_change(
+    async def test_should_keep_the_organization_user_tuple_when_the_organization_does_not_change(
         self, use_case, mock_user_repository, mock_organization_authorization, sample_user
     ):
         # Arrange
