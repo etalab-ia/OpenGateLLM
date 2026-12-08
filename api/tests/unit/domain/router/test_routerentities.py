@@ -96,6 +96,40 @@ class TestRouterCheckProviderToCreate:
         assert result == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
 
 
+class TestRouterCheckCapabilities:
+    def test_should_return_nothing_when_the_capabilities_are_those_of_the_router(self):
+        # Arrange
+        provider = ProviderFactory(max_context_length=512, vector_size=768)
+        router = RouterFactory(providers=[provider])
+
+        # Act & Assert
+        assert router.check_capabilities(ProviderCapabilities(max_context_length=512, vector_size=768)) is None
+
+    def test_should_return_inconsistent_vector_size_error_when_the_vector_size_differs_from_the_router(self):
+        # Arrange
+        provider = ProviderFactory(max_context_length=512, vector_size=768)
+        router = RouterFactory(name="my-router", providers=[provider])
+
+        # Act
+        result = router.check_capabilities(ProviderCapabilities(max_context_length=512, vector_size=1024))
+
+        # Assert
+        assert result == InconsistentModelVectorSizeError(actual_vector_size=1024, expected_vector_size=768, router_name="my-router")
+
+    def test_should_return_inconsistent_max_context_length_error_when_the_max_context_length_differs_from_the_router(self):
+        # Arrange
+        provider = ProviderFactory(max_context_length=512, vector_size=768)
+        router = RouterFactory(name="my-router", providers=[provider])
+
+        # Act
+        result = router.check_capabilities(ProviderCapabilities(max_context_length=1024, vector_size=768))
+
+        # Assert
+        assert result == InconsistentModelMaxContextLengthError(
+            actual_max_context_length=1024, expected_max_context_length=512, router_name="my-router"
+        )
+
+
 class TestRouterCheckProvider:
     def test_should_accept_removing_the_limit_of_the_only_provider_of_a_router(self):
         # Arrange

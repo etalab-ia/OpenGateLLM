@@ -4,13 +4,24 @@ import pytest
 
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
 from api.domain.provider import ProviderAuthorization, ProviderRepository
-from api.domain.provider.entities import HostingZone, ProviderType, QosLimit
-from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError, UserCannotUpdateProviderError
+from api.domain.provider.entities import HostingZone, KeyChange, ProviderCapabilities, ProviderType, QosLimit
+from api.domain.provider.errors import (
+    InvalidProviderTypeError,
+    ProviderAlreadyExistsError,
+    ProviderNotFoundError,
+    ProviderNotReachableError,
+    UserCannotUpdateProviderError,
+)
 from api.domain.router import RouterRepository
 from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterNotFoundError
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
-from api.use_cases.admin.providers._updateproviderusecase import UpdateProviderCommand, UpdateProviderUseCase, UpdateProviderUseCaseSuccess
+from api.use_cases.admin.providers._updateproviderusecase import (
+    UpdateProviderCommand,
+    UpdateProviderUseCase,
+    UpdateProviderUseCaseSuccess,
+)
+from api.use_cases.services import ProviderCapabilitiesProbe
 
 
 def stub_locked_routers(router_repository, *routers) -> None:
@@ -39,11 +50,17 @@ def provider_authorization():
 
 
 @pytest.fixture
-def use_case(router_repository, provider_repository, provider_authorization):
+def provider_capabilities_probe():
+    return create_autospec(ProviderCapabilitiesProbe, instance=True, spec_set=True)
+
+
+@pytest.fixture
+def use_case(router_repository, provider_repository, provider_authorization, provider_capabilities_probe):
     return UpdateProviderUseCase(
         router_repository=router_repository,
         provider_repository=provider_repository,
         provider_authorization=provider_authorization,
+        provider_capabilities_probe=provider_capabilities_probe,
     )
 
 
@@ -63,6 +80,7 @@ def full_command(provider, **overrides) -> UpdateProviderCommand:
         model_total_params=provider.model_total_params,
         model_active_params=provider.model_active_params,
         qos_limit=provider.qos_limit,
+        key_change=KeyChange.unchanged(),
         current_router_id=None,
     )
     for field, value in overrides.items():
@@ -79,6 +97,7 @@ def provider_after_command(provider, command: UpdateProviderCommand):
         .with_model_total_params(command.model_total_params)
         .with_model_active_params(command.model_active_params)
         .with_qos_limit(command.qos_limit)
+        .with_key(command.key_change.resulting_key(provider.key))
     )
 
 
@@ -480,4 +499,104 @@ class TestUpdateProviderUseCase:
         assert result == UserCannotUpdateProviderError(user_id=3)
         provider_authorization.can_update_provider.assert_awaited_with(user_id=3, router_id=2)
         router_repository.lock_and_get_router_by_id.assert_not_called()
+        provider_repository.update_provider.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_should_keep_the_stored_key_without_probing_when_the_command_keeps_it(
+        self, use_case, provider_repository, provider_capabilities_probe
+    ):
+        # Arrange
+        provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.VLLM, key="stored-key", timeout=30)
+        provider_repository.get_one_provider.return_value = provider
+        provider_repository.update_provider.side_effect = lambda updated_provider: updated_provider
+
+        # Act
+        result = await use_case.execute(command=full_command(provider, timeout=60, key_change=KeyChange.unchanged()))
+
+        # Assert
+        assert isinstance(result, UpdateProviderUseCaseSuccess)
+        assert provider_repository.update_provider.call_args.args[0].key == "stored-key"
+        provider_capabilities_probe.get_capabilities.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_should_not_probe_nor_write_when_the_command_sets_the_stored_key_again(
+        self, use_case, provider_repository, provider_capabilities_probe
+    ):
+        # Arrange
+        provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.VLLM, key="stored-key")
+        provider_repository.get_one_provider.return_value = provider
+
+        # Act
+        result = await use_case.execute(command=full_command(provider, key_change=KeyChange.replaced_by("stored-key")))
+
+        # Assert
+        assert result == UpdateProviderUseCaseSuccess(provider)
+        provider_capabilities_probe.get_capabilities.assert_not_called()
+        provider_repository.update_provider.assert_not_called()
+
+    @pytest.mark.parametrize(("key_change", "new_key"), [(KeyChange.replaced_by("new-key"), "new-key"), (KeyChange.removed(), None)])
+    @pytest.mark.asyncio
+    async def test_should_probe_the_provider_with_the_new_key_then_write_it_when_the_key_changes(
+        self, use_case, provider_repository, router_repository, provider_capabilities_probe, key_change, new_key
+    ):
+        # Arrange
+        provider = ProviderFactory(
+            id=10, router_id=1, user_id=1, type=ProviderType.VLLM, key="stored-key", timeout=30, max_context_length=4096, vector_size=None
+        )
+        provider_repository.get_one_provider.return_value = provider
+        provider_repository.update_provider.side_effect = lambda updated_provider: updated_provider
+        stub_locked_routers(router_repository, RouterFactory(id=1, type=RouterType.TEXT_GENERATION, providers=[provider]))
+        provider_capabilities_probe.get_capabilities.return_value = ProviderCapabilities(max_context_length=4096, vector_size=None)
+
+        # Act
+        result = await use_case.execute(command=full_command(provider, key_change=key_change))
+
+        # Assert
+        assert isinstance(result, UpdateProviderUseCaseSuccess)
+        provider_capabilities_probe.get_capabilities.assert_awaited_once_with(
+            router_type=RouterType.TEXT_GENERATION,
+            provider_type=ProviderType.VLLM,
+            url=provider.url,
+            key=new_key,
+            timeout=30,
+            model_name=provider.model_name,
+        )
+        assert provider_repository.update_provider.call_args.args[0].key == new_key
+
+    @pytest.mark.asyncio
+    async def test_should_return_the_probe_error_without_writing_when_the_provider_refuses_the_new_key(
+        self, use_case, provider_repository, router_repository, provider_capabilities_probe
+    ):
+        # Arrange
+        provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.VLLM, key="stored-key")
+        provider_repository.get_one_provider.return_value = provider
+        stub_locked_routers(router_repository, RouterFactory(id=1, type=RouterType.TEXT_GENERATION, providers=[provider]))
+        probe_error = ProviderNotReachableError(model_name=provider.model_name, status_code=401, detail="invalid key")
+        provider_capabilities_probe.get_capabilities.return_value = probe_error
+
+        # Act
+        result = await use_case.execute(command=full_command(provider, key_change=KeyChange.replaced_by("refused-key")))
+
+        # Assert
+        assert result == probe_error
+        provider_repository.update_provider.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_should_refuse_the_new_key_without_writing_when_the_probed_capabilities_differ_from_the_stored_ones(
+        self, use_case, provider_repository, router_repository, provider_capabilities_probe
+    ):
+        # Arrange
+        provider = ProviderFactory(id=10, router_id=1, user_id=1, type=ProviderType.VLLM, key="stored-key", max_context_length=4096)
+        router = RouterFactory(id=1, type=RouterType.TEXT_GENERATION, providers=[provider])
+        provider_repository.get_one_provider.return_value = provider
+        stub_locked_routers(router_repository, router)
+        provider_capabilities_probe.get_capabilities.return_value = ProviderCapabilities(max_context_length=8192, vector_size=None)
+
+        # Act
+        result = await use_case.execute(command=full_command(provider, key_change=KeyChange.replaced_by("new-key")))
+
+        # Assert
+        assert result == InconsistentModelMaxContextLengthError(
+            expected_max_context_length=4096, actual_max_context_length=8192, router_name=router.name
+        )
         provider_repository.update_provider.assert_not_called()

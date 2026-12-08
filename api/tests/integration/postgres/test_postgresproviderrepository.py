@@ -236,6 +236,7 @@ class TestUpdateProvider:
         router_2 = RouterSQLFactory()
         provider = ProviderSQLFactory(
             router=router_1,
+            key="stored-key",
             timeout=30,
             qos_limit=4,
             model_hosting_zone=HostingZone.FRA,
@@ -248,6 +249,7 @@ class TestUpdateProvider:
         # Act
         result = await repository.update_provider(
             domain_provider.with_router_id(router_2.id)
+            .with_key("new-key")
             .with_timeout(120)
             .with_qos_limit(QosLimit(8))
             .with_model_hosting_zone(HostingZone.USA)
@@ -258,6 +260,7 @@ class TestUpdateProvider:
         # Assert
         assert isinstance(result, Provider)
         assert result.router_id == router_2.id
+        assert result.key == "new-key"
         assert result.timeout == 120
         assert result.qos_limit == QosLimit(8)
         assert result.model_hosting_zone == HostingZone.USA
@@ -265,6 +268,7 @@ class TestUpdateProvider:
         assert result.model_active_params == 1_000_000
         persisted = (await db_session.execute(select(ProviderTable).where(ProviderTable.id == provider.id))).scalar_one()
         assert persisted.router_id == router_2.id
+        assert persisted.key == "new-key"
         assert persisted.timeout == 120
         assert persisted.qos_limit == 8
         assert persisted.model_hosting_zone == HostingZone.USA

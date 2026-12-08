@@ -61,6 +61,16 @@ class Router(BaseModel):
     def check_provider_to_create(
         self, capabilities: ProviderCapabilities, qos_limit: QosLimit
     ) -> InconsistentModelVectorSizeError | InconsistentModelMaxContextLengthError | InconsistentModelQosLimitError | None:
+        capabilities_error = self.check_capabilities(capabilities)
+        if capabilities_error is not None:
+            return capabilities_error
+        if not self.providers.are_compatible_with_qos_limit(qos_limit):
+            return InconsistentModelQosLimitError(router_id=self.id, router_name=self.name)
+        return None
+
+    def check_capabilities(
+        self, capabilities: ProviderCapabilities
+    ) -> InconsistentModelVectorSizeError | InconsistentModelMaxContextLengthError | None:
         if self.has_providers and capabilities.vector_size != self.vector_size:
             return InconsistentModelVectorSizeError(
                 actual_vector_size=capabilities.vector_size,
@@ -73,8 +83,6 @@ class Router(BaseModel):
                 expected_max_context_length=self.max_context_length,
                 router_name=self.name,
             )
-        if not self.providers.are_compatible_with_qos_limit(qos_limit):
-            return InconsistentModelQosLimitError(router_id=self.id, router_name=self.name)
         return None
 
     def _check_new_qos_limit(self, provider: Provider) -> InconsistentModelQosLimitError | None:

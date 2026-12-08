@@ -207,6 +207,7 @@ Mirror an existing test for the same verb (`test_get_roles.py`, `test_create_key
 
 - Every test directory has an empty `__init__.py` (same-named files collide otherwise).
 - Names: `test_should_<behavior>_when_<condition>`. Mocks and mock fixtures are prefixed `mock_`. Bodies use `# Arrange` / `# Act` / `# Assert`.
+- An endpoint test file has one class per kind of test: `Test<Action><Resource>` runs the whole stack (happy path, auth), `Test<Action><Resource>ErrorMapping` and `Test<Action><Resource><Translation>` double the use case to test how the endpoint maps its result and builds its command (`test_update_router_provider.py`).
 - Async integration tests: `@pytest.mark.asyncio(loop_scope="session")`.
 - **Unit port doubles are `create_autospec(Port, instance=True, spec_set=True)` on the domain port**, never bare `MagicMock()` / `AsyncMock()`, never an infrastructure adapter. If the spec rejects a call, fix the call. Never `patch` or `monkeypatch` a use case test. Reference: `api/tests/unit/use_case/test_providerrequestforwadingusecase.py`.
 - Mock tokenizers with `side_effect = lambda texts: len(texts)`, never a constant `return_value` (empty `texts` must give `0`).

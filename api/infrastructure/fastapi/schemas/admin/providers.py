@@ -43,10 +43,16 @@ class UpdateRouterProviderBody(BaseModel):
     model_total_params: Annotated[int, Field(..., ge=0, description="Total params of the model in billions of parameters for carbon footprint computation. If 0, the active params will be used if provided, else carbon footprint will not be computed. For more information, see https://ecologits.ai")]  # fmt: off
     model_active_params: Annotated[int, Field(..., ge=0, description="Active params of the model in billions of parameters for carbon footprint computation. If 0, the total params will be used if provided, else carbon footprint will not be computed. For more information, see https://ecologits.ai")]  # fmt: off
     qos_limit: Annotated[int | None, Field(..., ge=0, description="Maximum concurrent load for this provider. Null disables the limit.")]  # fmt: off
+    key: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1), Field(default=None, description="Provider API key, never returned. Omit it to keep the stored key, send null to remove it, or a value to replace it: the provider is then probed again with the new key.")]  # fmt: off
 
 
-class UpdateProviderBody(UpdateRouterProviderBody):
+class UpdateProviderBody(BaseModel):
     router_id: Annotated[int, Field(..., description="The ID of the router to assign to the provider.")]  # fmt: off
+    timeout: Annotated[int, Field(..., ge=1, le=3600, description="Timeout for the model provider requests, after user receive an 500 error (model is too busy).")]  # fmt: off
+    model_hosting_zone: Annotated[HostingZone, Field(..., description="Model hosting zone using ISO 3166-1 alpha-3 code format (e.g., `WOR` for World, `FRA` for France, `USA` for United States). This determines the electricity mix used for carbon intensity calculations. For more information, see https://ecologits.ai")]  # fmt: off
+    model_total_params: Annotated[int, Field(..., ge=0, description="Total params of the model in billions of parameters for carbon footprint computation. If 0, the active params will be used if provided, else carbon footprint will not be computed. For more information, see https://ecologits.ai")]  # fmt: off
+    model_active_params: Annotated[int, Field(..., ge=0, description="Active params of the model in billions of parameters for carbon footprint computation. If 0, the total params will be used if provided, else carbon footprint will not be computed. For more information, see https://ecologits.ai")]  # fmt: off
+    qos_limit: Annotated[int | None, Field(..., ge=0, description="Maximum concurrent load for this provider. Null disables the limit.")]  # fmt: off
 
 
 class ProviderResponse(BaseModel):
