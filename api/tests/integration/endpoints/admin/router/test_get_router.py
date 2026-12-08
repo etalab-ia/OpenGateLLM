@@ -3,12 +3,14 @@ from unittest.mock import AsyncMock, create_autospec
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 
 from api.dependencies import _get_router_authorization, get_one_router_use_case_factory
 from api.domain.router import RouterAuthorization
 from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.postgres.models import Provider as ProviderTable
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import ProviderSQLFactory, RouterSQLFactory, UserSQLFactory
 
@@ -25,7 +27,7 @@ class TestGetRouter:
         self.mock_router_authorization.can_read_router.return_value = True
         app.dependency_overrides[_get_router_authorization] = lambda: self.mock_router_authorization
 
-    async def test_should_return_the_router_with_its_number_of_providers_when_it_exists(self, client: AsyncClient, db_session):
+    async def test_should_return_the_router_with_its_providers_when_it_exists(self, client: AsyncClient, db_session):
         # Arrange
         router = RouterSQLFactory(user=self.admin_user, type=RouterType.TEXT_GENERATION, providers=2)
         await db_session.flush()
@@ -41,7 +43,11 @@ class TestGetRouter:
         data = response.json()
         assert data["id"] == router.id
         assert data["object"] == "router"
-        assert data["providers"] == 2
+        provider_ids = (
+            await db_session.scalars(select(ProviderTable.id).where(ProviderTable.router_id == router.id).order_by(ProviderTable.id))
+        ).all()
+        assert [provider["id"] for provider in data["providers"]] == provider_ids
+        assert all("key" not in provider for provider in data["providers"])
         assert data["created"] == int(router.created.timestamp())
         assert data["updated"] == int(router.updated.timestamp())
 
