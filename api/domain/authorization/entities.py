@@ -37,12 +37,10 @@ class PlatformRelation(StrEnum):
 
 class OrganizationRelation(StrEnum):
     PLATFORM = "platform"
-    MEMBER = "member"
+    USER = "user"
     CAN_READ = "can_read"
     CAN_UPDATE = "can_update"
     CAN_DELETE = "can_delete"
-    CAN_ADD_MEMBER = "can_add_member"
-    CAN_REMOVE_MEMBER = "can_remove_member"
 
 
 type AuthorizationRelation = PlatformRelation | OrganizationRelation
