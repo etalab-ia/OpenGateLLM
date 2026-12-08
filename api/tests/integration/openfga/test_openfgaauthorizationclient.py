@@ -21,6 +21,13 @@ async def read_stored_relations(openfga_client: OpenFgaClient) -> list[tuple[str
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_should_raise_when_openfga_fails_during_a_check(authorization_client):
+    # Act / Assert
+    with pytest.raises(ValidationException):
+        await authorization_client.check(USER, PlatformRelation.ADMIN, AuthorizationObject.organization(1))
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_should_store_the_relation_when_writing(openfga_client, authorization_client):
     # Act
     await authorization_client.write_relation(USER_IS_PLATFORM_ADMIN)
