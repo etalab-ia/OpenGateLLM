@@ -24,6 +24,7 @@ class PostgresProviderRepository(ProviderRepository):
                 .where(ProviderTable.id == provider.id)
                 .values(
                     router_id=provider.router_id,
+                    key=provider.key,
                     timeout=provider.timeout,
                     qos_limit=provider.qos_limit.max_concurrent_requests,
                     model_hosting_zone=provider.model_hosting_zone,

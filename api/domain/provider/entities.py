@@ -118,6 +118,34 @@ class QosLimit(RootModel[Annotated[int | None, Field(ge=0)]]):
         return self.is_unlimited == other.is_unlimited
 
 
+class KeyChange(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    is_unchanged: bool
+    new_key: Annotated[str | None, Field(default=None, repr=False)]
+
+    @model_validator(mode="after")
+    def _no_new_key_when_unchanged(self) -> "KeyChange":
+        if self.is_unchanged and self.new_key is not None:
+            raise ValueError("An unchanged key cannot carry a new key.")
+        return self
+
+    @classmethod
+    def unchanged(cls) -> "KeyChange":
+        return cls(is_unchanged=True)
+
+    @classmethod
+    def replaced_by(cls, new_key: str) -> "KeyChange":
+        return cls(is_unchanged=False, new_key=new_key)
+
+    @classmethod
+    def removed(cls) -> "KeyChange":
+        return cls(is_unchanged=False, new_key=None)
+
+    def resulting_key(self, stored_key: str | None) -> str | None:
+        return stored_key if self.is_unchanged else self.new_key
+
+
 class Provider(BaseModel):
     id: int
     router_id: int
@@ -138,6 +166,9 @@ class Provider(BaseModel):
 
     def with_router_id(self, router_id: int) -> "Provider":
         return self.model_copy(update={"router_id": router_id})
+
+    def with_key(self, key: str | None) -> "Provider":
+        return self.model_copy(update={"key": key})
 
     def with_timeout(self, timeout: int) -> "Provider":
         return self.model_copy(update={"timeout": timeout})

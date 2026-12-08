@@ -4,7 +4,16 @@ from unittest.mock import create_autospec
 from pydantic import ValidationError
 import pytest
 
-from api.domain.provider.entities import ProviderEndpoint, ProviderLoads, ProviderRequest, ProviderResponse, Providers, ProviderType, QosLimit
+from api.domain.provider.entities import (
+    KeyChange,
+    ProviderEndpoint,
+    ProviderLoads,
+    ProviderRequest,
+    ProviderResponse,
+    Providers,
+    ProviderType,
+    QosLimit,
+)
 from api.domain.rerank.entities import Rerank
 from api.domain.router.entities import RouterType
 from api.domain.usage.entities import Usage
@@ -34,6 +43,25 @@ class TestProviderTypeIsCompatibleWith:
     def test_should_accept_edenai_only_on_a_text_generation_router(self, router_type, expected):
         # Act & Assert
         assert ProviderType.EDENAI.is_compatible_with(router_type=router_type) is expected
+
+
+class TestKeyChange:
+    @pytest.mark.parametrize(
+        ("key_change", "expected_key"),
+        [(KeyChange.unchanged(), "stored-key"), (KeyChange.replaced_by("new-key"), "new-key"), (KeyChange.removed(), None)],
+    )
+    def test_should_leave_change_or_remove_the_stored_key(self, key_change, expected_key):
+        # Act & Assert
+        assert key_change.resulting_key("stored-key") == expected_key
+
+    def test_should_refuse_a_new_key_when_the_key_is_unchanged(self):
+        # Act & Assert
+        with pytest.raises(ValidationError):
+            KeyChange(is_unchanged=True, new_key="new-key")
+
+    def test_should_not_show_the_new_key_in_the_representation(self):
+        # Act & Assert
+        assert "new-key" not in repr(KeyChange.replaced_by("new-key"))
 
 
 class TestQosLimit:
