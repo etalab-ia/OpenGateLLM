@@ -28,7 +28,6 @@ class AuthState(rx.State):
     user_organization_id: int | None = None
     user_expires: int | None = None
     user_permissions: list[str] = []
-    user_limits: list[dict] = []
     session_expiration: int | None = None
 
     # Loading state
@@ -81,7 +80,6 @@ class AuthState(rx.State):
         self.user_organization_id = user_data.get("organization_id")
         self.user_expires = user_data.get("expires")
         self.user_permissions = user_data.get("permissions", [])
-        self.user_limits = user_data.get("limits", [])
         self.email_input = ""
         self.password_input = ""
         self.session_expiration = expires
