@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 import asyncpg
 
 from ._openfgamigrationclient import OpenFgaMigrationClient
@@ -17,17 +19,17 @@ _USER_ORGANIZATIONS = """
 async def run(connection: asyncpg.Connection, openfga: OpenFgaMigrationClient, dry_run: bool) -> dict[str, int]:
     rows = await connection.fetch(_USER_ORGANIZATIONS)
 
-    granted, already_granted = 0, 0
+    subjects_by_organization: dict[str, list[str]] = defaultdict(list)
     for row in rows:
-        subject = f"user:{row['id']}"
-        organization_object = f"organization:{row['organization_id']}"
+        subjects_by_organization[f"organization:{row['organization_id']}"].append(f"user:{row['id']}")
 
-        if await openfga.check(subject=subject, relation=MEMBER_RELATION, object_=organization_object):
-            already_granted += 1
-            continue
+    granted = 0
+    for organization_object, subjects in subjects_by_organization.items():
+        existing_subjects = await openfga.read_subjects(relation=MEMBER_RELATION, object_=organization_object)
+        missing_subjects = [subject for subject in subjects if subject not in existing_subjects]
 
         if not dry_run:
-            await openfga.write(subject=subject, relation=MEMBER_RELATION, object_=organization_object)
-        granted += 1
+            await openfga.write_subjects(subjects=missing_subjects, relation=MEMBER_RELATION, object_=organization_object)
+        granted += len(missing_subjects)
 
-    return {"users_found": len(rows), "granted": granted, "already_granted": already_granted}
+    return {"users_found": len(rows), "granted": granted, "already_granted": len(rows) - granted}

@@ -2,7 +2,7 @@
 Backfill the OpenFGA relations that rows already in Postgres must hold.
 
 Runs every mNNN_*.py module of this package, in order. Each one reads Postgres and writes the tuples OpenFGA lacks,
-checking each one first, so a second run writes nothing. Reads only the postgres and openfga dependencies of the
+looking each one up first, so a second run writes nothing. Reads only the postgres and openfga dependencies of the
 configuration file given by CONFIG_FILE, like Alembic, so it needs none of the other variables that file interpolates.
 
     python -m api.infrastructure.openfga.migrations [--dry-run] [--only m001_platform_admins]
