@@ -42,7 +42,7 @@ class RoutersState(EntityState):
             qos_retries_before_reject=router["qos_retries_before_reject"],
             cost_prompt_tokens=router["cost_prompt_tokens"],
             cost_completion_tokens=router["cost_completion_tokens"],
-            providers=router["providers"],
+            providers=len(router["providers"]),
             created=format_datetime(router["created"]),
             updated=format_datetime(router["updated"]),
         )
