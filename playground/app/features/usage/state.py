@@ -60,7 +60,7 @@ class UsageState(EntityState):
 
     @rx.event
     async def load_entities(self):
-        if not self.is_authenticated or not self.api_key:
+        if not self.is_authenticated or not self._api_key:
             return
 
         self.entities_loading = True
@@ -68,7 +68,7 @@ class UsageState(EntityState):
 
         start_time = date_to_timestamp(self.get_filter_date_from_value)
         end_time = date_to_timestamp(self.get_filter_date_to_value)
-        headers = {"Authorization": f"Bearer {self.api_key}"}
+        headers = {"Authorization": f"Bearer {self._api_key}"}
 
         response = None
         try:
