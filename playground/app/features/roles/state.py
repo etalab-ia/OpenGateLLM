@@ -82,7 +82,7 @@ class RolesState(EntityState):
     @rx.event
     async def load_entities(self):
         """Load entities."""
-        if not self.is_authenticated or not self.api_key:
+        if not self.is_authenticated or not self._api_key:
             return
 
         self.entities_loading = True
@@ -98,7 +98,7 @@ class RolesState(EntityState):
                     response = await client.get(
                         f"{self.opengatellm_url}/v1/admin/routers",
                         params={"offset": offset, "limit": 100},
-                        headers={"Authorization": f"Bearer {self.api_key}"},
+                        headers={"Authorization": f"Bearer {self._api_key}"},
                         timeout=self.opengatellm_timeout,
                     )
 
@@ -119,7 +119,7 @@ class RolesState(EntityState):
                         "sort_by": self.order_by_value,
                         "sort_order": self.order_direction_value,
                     },
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
 
@@ -168,7 +168,7 @@ class RolesState(EntityState):
             async with httpx.AsyncClient() as client:
                 response = await client.delete(
                     url=f"{self.opengatellm_url}/v1/admin/roles/{self.entity_to_delete.id}",
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
@@ -209,7 +209,7 @@ class RolesState(EntityState):
                 response = await client.patch(
                     url=f"{self.opengatellm_url}/v1/admin/roles/{role.id}",
                     json=payload,
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
@@ -277,7 +277,7 @@ class RolesState(EntityState):
                 response = await client.post(
                     url=f"{self.opengatellm_url}/v1/admin/roles",
                     json=payload,
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
@@ -317,7 +317,7 @@ class RolesState(EntityState):
                 response = await client.patch(
                     f"{self.opengatellm_url}/v1/admin/roles/{role.id}",
                     json=payload,
-                    headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                    headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
@@ -395,7 +395,7 @@ class RolesState(EntityState):
                 response = await client.patch(
                     url=f"{self.opengatellm_url}/v1/admin/roles/{self.entity.id}",
                     json=payload,
-                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
             response.raise_for_status()

@@ -15,7 +15,8 @@ config = rx.Config(
     app_name="app",
     plugins=[rx.plugins.SitemapPlugin()],
     backend_port=8500,
-    backend_host="0.0.0.0",
+    # Only nginx, in the same container, may reach the backend: it sets the oauth2-proxy identity headers.
+    backend_host="127.0.0.1",
     api_url=os.environ.get("REFLEX_BACKEND_URL", "http://localhost:8500"),
     deploy_url=os.environ.get("REFLEX_FRONTEND_URL", "http://localhost:8501"),
     frontend_path=os.environ.get("REFLEX_FRONTEND_PATH", ""),

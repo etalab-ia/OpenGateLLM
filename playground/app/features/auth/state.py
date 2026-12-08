@@ -21,8 +21,9 @@ class AuthState(rx.State):
     user_id: int | None = None
     user_email: str | None = None
     user_name: str | None = None
-    api_key: str | None = None
-    api_key_id: int | None = None
+    # Backend vars (leading underscore): Reflex never sends them to the browser.
+    _api_key: str | None = None
+    _api_key_id: int | None = None
 
     user_organization_id: int | None = None
     user_expires: int | None = None
@@ -75,8 +76,8 @@ class AuthState(rx.State):
         self.user_id = user_data.get("id")
         self.user_email = user_data.get("email")
         self.user_name = user_data.get("name")
-        self.api_key = api_key
-        self.api_key_id = api_key_id
+        self._api_key = api_key
+        self._api_key_id = api_key_id
         self.user_organization_id = user_data.get("organization_id")
         self.user_expires = user_data.get("expires")
         self.user_permissions = user_data.get("permissions", [])
