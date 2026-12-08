@@ -6,6 +6,7 @@ from api.domain import BaseModel
 from api.domain.provider.entities import Providers
 from api.domain.router.entities import RouterType
 from api.infrastructure.fastapi.schemas import UnixTimestamp
+from api.infrastructure.fastapi.schemas.admin.providers import ProviderResponse
 
 
 class CreateRouterBody(BaseModel):
@@ -26,8 +27,8 @@ class UpdateRouterBody(BaseModel):
     qos_retries_before_reject: Annotated[int | None, Field(..., ge=0, description="Number of admission retries before rejecting a saturated request. Null disables the admission limit.")]  # fmt: off
 
 
-def _count_providers(value: object) -> object:
-    return len(value) if isinstance(value, Providers) else value
+def _list_providers(value: object) -> object:
+    return list(value) if isinstance(value, Providers) else value
 
 
 class RouterResponse(BaseModel):
@@ -42,7 +43,7 @@ class RouterResponse(BaseModel):
     qos_retries_before_reject: Annotated[int | None, Field(default=None, ge=0, description="Number of admission retries before rejecting a saturated request. Null disables the admission limit.")]  # fmt: off
     vector_size: Annotated[int | None, Field(default=None, description="Dimension of the vectors of the model, for embeddings models only: the one of the first provider of the router, which every other provider must match. Null when the router has no provider.")]  # fmt: off
     max_context_length: Annotated[int | None, Field(default=None, description="Maximum amount of tokens a context can contain: the one of the first provider of the router, which every other provider must match. Null when the router has no provider, or when its providers do not report it.")]  # fmt: off
-    providers: Annotated[int, BeforeValidator(_count_providers), Field(default=0, description="Number of providers in the router.")]
+    providers: Annotated[list[ProviderResponse], BeforeValidator(_list_providers), Field(default_factory=list, description="Providers of the router.")]  # fmt: off
     created: Annotated[UnixTimestamp, Field(description="Time of creation, as Unix timestamp.")]
     updated: Annotated[UnixTimestamp, Field(description="Time of last update, as Unix timestamp.")]
 
