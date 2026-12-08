@@ -1,12 +1,25 @@
 from dataclasses import dataclass
 
-from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
+from api.domain.model.errors import (
+    InconsistentModelMaxContextLengthError,
+    InconsistentModelQosLimitError,
+    InconsistentModelVectorSizeError,
+    ModelNotFoundError,
+)
 from api.domain.provider import ProviderAuthorization, ProviderRepository
-from api.domain.provider.entities import HostingZone, Provider, QosLimit
-from api.domain.provider.errors import InvalidProviderTypeError, ProviderAlreadyExistsError, ProviderNotFoundError, UserCannotUpdateProviderError
+from api.domain.provider.entities import HostingZone, KeyChange, Provider, ProviderCapabilities, QosLimit
+from api.domain.provider.errors import (
+    InvalidProviderTypeError,
+    ProviderAlreadyExistsError,
+    ProviderInvalidResponseError,
+    ProviderNotFoundError,
+    ProviderNotReachableError,
+    UserCannotUpdateProviderError,
+)
 from api.domain.router import RouterRepository
 from api.domain.router.entities import Router
 from api.domain.router.errors import RouterNotFoundError
+from api.use_cases.services import ProviderCapabilitiesProbe
 
 
 @dataclass
@@ -19,6 +32,7 @@ class UpdateProviderCommand:
     model_total_params: int
     model_active_params: int
     qos_limit: QosLimit
+    key_change: KeyChange
     # the router the provider belongs to before the update; None on the deprecated /v1/admin/providers route, which can move it
     current_router_id: int | None
 
@@ -38,6 +52,9 @@ type UpdateProviderUseCaseResult = (
     | ProviderAlreadyExistsError
     | ProviderNotFoundError
     | UserCannotUpdateProviderError
+    | ProviderNotReachableError
+    | ModelNotFoundError
+    | ProviderInvalidResponseError
 )
 
 
@@ -47,10 +64,12 @@ class UpdateProviderUseCase:
         router_repository: RouterRepository,
         provider_repository: ProviderRepository,
         provider_authorization: ProviderAuthorization,
+        provider_capabilities_probe: ProviderCapabilitiesProbe,
     ):
         self.router_repository = router_repository
         self.provider_repository = provider_repository
         self.provider_authorization = provider_authorization
+        self.provider_capabilities_probe = provider_capabilities_probe
 
     async def execute(self, command: UpdateProviderCommand) -> UpdateProviderUseCaseResult:
         match await self.provider_repository.get_one_provider(provider_id=command.provider_id):
@@ -79,6 +98,7 @@ class UpdateProviderUseCase:
             .with_model_total_params(command.model_total_params)
             .with_model_active_params(command.model_active_params)
             .with_qos_limit(command.qos_limit)
+            .with_key(command.key_change.resulting_key(existing_provider.key))
         )
 
         if existing_provider == provider_to_persist:
@@ -93,6 +113,24 @@ class UpdateProviderUseCase:
         inconsistency = target_router.check_provider(provider_to_persist)
         if inconsistency is not None:
             return inconsistency
+
+        if provider_to_persist.key != existing_provider.key:
+            match await self.provider_capabilities_probe.get_capabilities(
+                router_type=target_router.type,
+                provider_type=provider_to_persist.type,
+                url=provider_to_persist.url,
+                key=provider_to_persist.key,
+                timeout=provider_to_persist.timeout,
+                model_name=provider_to_persist.model_name,
+            ):
+                case ProviderNotReachableError() | ModelNotFoundError() | ProviderInvalidResponseError() as error:
+                    return error
+                case ProviderCapabilities() as probed_capabilities:
+                    pass
+
+            inconsistency = target_router.check_capabilities(probed_capabilities)
+            if inconsistency is not None:
+                return inconsistency
 
         result = await self.provider_repository.update_provider(provider_to_persist)
 

@@ -14,7 +14,7 @@ from api.domain.model.errors import (
     InconsistentModelVectorSizeError,
     ModelNotFoundError,
 )
-from api.domain.provider.entities import ProviderSortField, QosLimit
+from api.domain.provider.entities import KeyChange, ProviderSortField, QosLimit
 from api.domain.provider.errors import (
     InvalidProviderTypeError,
     ProviderAlreadyExistsError,
@@ -213,6 +213,7 @@ async def update_provider(
         model_total_params=body.model_total_params,
         model_active_params=body.model_active_params,
         qos_limit=QosLimit(body.qos_limit),
+        key_change=KeyChange.unchanged(),
         current_router_id=None,
     )
     result = await update_provider_use_case.execute(command)

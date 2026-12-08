@@ -14,7 +14,7 @@ from api.domain.model.errors import (
     InconsistentModelVectorSizeError,
     ModelNotFoundError,
 )
-from api.domain.provider.entities import ProviderSortField, QosLimit
+from api.domain.provider.entities import KeyChange, ProviderSortField, QosLimit
 from api.domain.provider.errors import (
     InvalidProviderTypeError,
     ProviderAlreadyExistsError,
@@ -209,7 +209,12 @@ async def get_router_provider(
     status_code=200,
     responses=get_documentation_responses(
         [
+            InconsistentModelMaxContextLengthHTTPException,
             InconsistentModelQosLimitHTTPException,
+            InconsistentModelVectorSizeHTTPException,
+            ProviderNotReachableHTTPException,
+            ProviderInvalidResponseHTTPException,
+            ModelNotFoundHTTPException,
             ProviderAlreadyExistsHTTPException,
             RouterNotFoundHTTPException,
             UnauthorizedActionHTTPException,
@@ -233,6 +238,7 @@ async def update_router_provider(
         model_total_params=body.model_total_params,
         model_active_params=body.model_active_params,
         qos_limit=QosLimit(body.qos_limit),
+        key_change=_key_change(body),
         current_router_id=router_id,
     )
     result = await update_provider_use_case.execute(command)
@@ -244,8 +250,23 @@ async def update_router_provider(
         case UserCannotUpdateProviderError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 
+        case InconsistentModelMaxContextLengthError(expected_max_context_length=expected_max_context_length, actual_max_context_length=actual_max_context_length, router_name=router_name):  # fmt: off
+            raise InconsistentModelMaxContextLengthHTTPException(input_max_context_length=actual_max_context_length, model_max_context_length=expected_max_context_length, model_name=router_name)  # fmt: off
+
+        case InconsistentModelVectorSizeError(expected_vector_size=expected_vector_size, actual_vector_size=actual_vector_size, router_name=router_name):  # fmt: off
+            raise InconsistentModelVectorSizeHTTPException(input_vector_size=actual_vector_size, model_vector_size=expected_vector_size, model_name=router_name)  # fmt: off
+
         case InconsistentModelQosLimitError(router_id=inconsistent_router_id):
             raise InconsistentModelQosLimitHTTPException(router_id=inconsistent_router_id)
+
+        case ProviderNotReachableError() as error:
+            raise ProviderNotReachableHTTPException(name=error.model_name, status_code=error.status_code, detail=error.detail)
+
+        case ModelNotFoundError(name=model_name):
+            raise ModelNotFoundHTTPException(name=model_name)
+
+        case ProviderInvalidResponseError(model_name=model_name, detail=detail):
+            raise ProviderInvalidResponseHTTPException(name=model_name, detail=detail)
 
         case ProviderAlreadyExistsError(model_name=model_name, url=url, router_id=existing_router_id):
             raise ProviderAlreadyExistsHTTPException(model_name=model_name, url=url, router_id=existing_router_id)
@@ -255,6 +276,14 @@ async def update_router_provider(
 
         case ProviderNotFoundError(id=not_found_id):
             raise ProviderNotFoundHTTPException(provider_id=not_found_id)
+
+
+def _key_change(body: UpdateRouterProviderBody) -> KeyChange:
+    if "key" not in body.model_fields_set:
+        return KeyChange.unchanged()
+    if body.key is None:
+        return KeyChange.removed()
+    return KeyChange.replaced_by(body.key)
 
 
 @router.delete(
