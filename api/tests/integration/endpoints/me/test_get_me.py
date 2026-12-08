@@ -4,11 +4,11 @@ from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.infrastructure.fastapi.endpoints.exceptions import AccountExpiredHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, PermissionSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PermissionSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ME}"
 
@@ -19,9 +19,6 @@ class TestGetMe:
     async def setup(self, db_session):
         self.user = UserSQLFactory(regular_user=True, name="Alice", email="alice@example.com", priority=3)
         PermissionSQLFactory(role=self.user.role, permission=PermissionType.READ_METRIC)
-        self.router = RouterSQLFactory()
-        LimitSQLFactory(role=self.user.role, router=self.router, type=LimitType.TPM, value=100)
-        LimitSQLFactory(role=self.user.role, router=self.router, type=LimitType.RPM, value=0)
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
 
     async def test_happy_path(self, client: AsyncClient):
@@ -36,11 +33,11 @@ class TestGetMe:
         assert data["organization_id"] == self.user.organization_id
         assert data["permissions"] == [PermissionType.READ_METRIC]
         assert data["expires"] is None
-        assert {"router_id": self.router.id, "type": LimitType.TPM, "value": 100} in data["limits"]
         assert "organization" not in data
         assert "priority" not in data
         assert "created" not in data
         assert "updated" not in data
+        assert "limit" not in data
 
     async def test_allows_not_expired_user(self, client: AsyncClient, db_session):
         expires = datetime.now(tz=UTC) + timedelta(days=1)
