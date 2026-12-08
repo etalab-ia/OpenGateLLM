@@ -175,7 +175,16 @@ class RedisRouterRateLimiter(RouterRateLimiter):
 
         try:
             key = f"{PREFIX__REDIS_RATE_LIMIT}:{type.value}:{user_id}:{router_id}"
-            return await self.strategy.hit(limit, key, cost=cost)
+            if await self.strategy.hit(limit, key, cost=cost):
+                return True
+
+            # The moving and sliding windows refuse a cost larger than what is left and then record nothing, so a
+            # request that consumed more tokens than the window had left would be free: charge what is left instead.
+            window = await self.strategy.get_window_stats(limit, key)
+            if window.remaining > 0:
+                await self.strategy.hit(limit, key, cost=min(cost, window.remaining))
+
+            return False
 
         except Exception:
             logger.error(msg=f"Error during rate limit hit on key {key}.", exc_info=True)
