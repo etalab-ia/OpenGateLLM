@@ -42,6 +42,41 @@ def entity_settings_dialog(state: rx.State, title: str, fields: rx.grid, descrip
     )
 
 
+def entity_create_dialog(state: rx.State, title: str, fields: rx.grid) -> rx.Component:
+    """Dialog for creating an entity."""
+    return rx.dialog.root(
+        rx.dialog.content(
+            rx.dialog.title(title),
+            fields,
+            rx.hstack(
+                rx.dialog.close(
+                    rx.button(
+                        "Cancel",
+                        variant="soft",
+                        color_scheme="gray",
+                        on_click=lambda: state.handle_create_entity_dialog_change(is_open=False),
+                    ),
+                ),
+                rx.button(
+                    rx.cond(
+                        state.create_entity_loading,
+                        rx.spinner(size=SIZE_MEDIUM),
+                        "Create",
+                    ),
+                    on_click=state.create_entity,
+                    disabled=state.create_entity_loading,
+                ),
+                spacing=SPACING_MEDIUM,
+                justify="end",
+                margin_top=MARGIN_MEDIUM,
+            ),
+            max_width=MAX_DIALOG_WIDTH,
+        ),
+        open=state.is_create_entity_dialog_open,
+        on_open_change=state.handle_create_entity_dialog_change,
+    )
+
+
 def entity_delete_dialog(state: rx.State, title: str, description: str, confirm_label: str = "Delete") -> rx.Component:
     """Dialog for deleting an entity."""
     return rx.alert_dialog.root(

@@ -3,7 +3,7 @@ import math
 import httpx
 import reflex as rx
 
-from app.features.routers.models import Router
+from app.features.routers.models import Provider, Router
 from app.shared.components.toasts import httpx_error_toast
 from app.shared.states.entity_state import EntityState
 from app.shared.utils.timestamps import format_datetime
@@ -30,6 +30,15 @@ class RoutersState(EntityState):
     ############################################################
     entities: list[Router] = []
     router_owners: dict[int, str] = {}
+    expanded_router_ids: list[int] = []
+
+    @rx.event
+    def toggle_router(self, router_id: int):
+        """Show or hide the providers of a router."""
+        if router_id in self.expanded_router_ids:
+            self.expanded_router_ids = [expanded_id for expanded_id in self.expanded_router_ids if expanded_id != router_id]
+        else:
+            self.expanded_router_ids = [*self.expanded_router_ids, router_id]
 
     def _format_router(self, router: dict) -> Router:
         """Format router."""
@@ -42,7 +51,9 @@ class RoutersState(EntityState):
             qos_retries_before_reject=router["qos_retries_before_reject"],
             cost_prompt_tokens=router["cost_prompt_tokens"],
             cost_completion_tokens=router["cost_completion_tokens"],
-            providers=len(router["providers"]),
+            max_context_length=router["max_context_length"],
+            vector_size=router["vector_size"],
+            providers=[Provider.from_api(provider) for provider in router["providers"]],
             created=format_datetime(router["created"]),
             updated=format_datetime(router["updated"]),
         )
