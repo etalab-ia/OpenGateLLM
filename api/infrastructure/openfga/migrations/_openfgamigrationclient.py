@@ -1,9 +1,12 @@
 from openfga_sdk import ClientConfiguration
 from openfga_sdk.client import OpenFgaClient
-from openfga_sdk.client.models import ClientCheckRequest, ClientTuple
+from openfga_sdk.client.models import ClientCheckRequest, ClientTuple, ClientWriteRequest, ClientWriteRequestOnDuplicateWrites, ConflictOptions
 from openfga_sdk.credentials import CredentialConfiguration, Credentials
+from openfga_sdk.models import ReadRequestTupleKey
 
 _TIMEOUT_MILLISEC = 30_000
+_READ_PAGE_SIZE = 100
+_MAX_TUPLES_PER_WRITE = 100
 
 
 class OpenFgaMigrationError(RuntimeError):
@@ -69,3 +72,23 @@ class OpenFgaMigrationClient:
     async def write(self, subject: str, relation: str, object_: str) -> None:
         relation_tuple = ClientTuple(user=subject, relation=relation, object=object_)
         await self._client.write_tuples(body=[relation_tuple])
+
+    async def read_subjects(self, relation: str, object_: str) -> set[str]:
+        subjects: set[str] = set()
+        continuation_token = ""
+        while True:
+            options: dict[str, int | str] = {"page_size": _READ_PAGE_SIZE}
+            if continuation_token:
+                options["continuation_token"] = continuation_token
+            page = await self._client.read(body=ReadRequestTupleKey(relation=relation, object=object_), options=options)
+            subjects.update(relation_tuple.key.user for relation_tuple in page.tuples)
+            continuation_token = page.continuation_token or ""
+            if not continuation_token:
+                return subjects
+
+    async def write_subjects(self, subjects: list[str], relation: str, object_: str) -> None:
+        # A tuple written by the API between the read and this write must not fail the whole batch.
+        options = {"conflict": ConflictOptions(on_duplicate_writes=ClientWriteRequestOnDuplicateWrites.IGNORE)}
+        for start in range(0, len(subjects), _MAX_TUPLES_PER_WRITE):
+            batch = [ClientTuple(user=subject, relation=relation, object=object_) for subject in subjects[start : start + _MAX_TUPLES_PER_WRITE]]
+            await self._client.write(body=ClientWriteRequest(writes=batch), options=options)

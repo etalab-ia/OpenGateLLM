@@ -182,6 +182,7 @@ Thin: build the command, call the use case, `match` the result, map errors to `*
 - Never fail open: an OpenFGA error raises, it never becomes `False`.
 - `model.fga` changes in the same commit as the code reading it; validate with `fga model validate --file api/infrastructure/openfga/model.fga`.
 - A new relation that existing rows must hold ships with a data migration in `api/infrastructure/openfga/migrations/` (idempotent, additive, frozen string constants, checked with `--dry-run`). See `adr/2026-11-20-openfga-data-migrations.md`.
+- A data migration over a table that grows reads the existing tuples by object (`read_subjects`) and writes the missing ones by 100 (`write_subjects`), never one `check` and one `write` per row: m003 took ~30 s for 16,000 users, ~2 s batched.
 
 ## Error handling
 
