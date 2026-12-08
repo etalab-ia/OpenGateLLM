@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+from uuid import uuid4
 
 from openfga_sdk import ClientConfiguration, CreateStoreRequest, WriteAuthorizationModelRequest
 from openfga_sdk.client import OpenFgaClient
@@ -31,7 +32,7 @@ async def test_openfga_client():
 @pytest_asyncio.fixture(scope="function")
 async def openfga_client(test_openfga_client, openfga_model):
     """A fresh store per test: OpenFGA has no rollback, so the test starts and ends with no relation."""
-    store = await test_openfga_client.create_store(CreateStoreRequest(name="test"))
+    store = await test_openfga_client.create_store(CreateStoreRequest(name=f"test-{uuid4().hex}"))
     test_openfga_client.set_store_id(store.id)
     model = await test_openfga_client.write_authorization_model(WriteAuthorizationModelRequest(**openfga_model))
     test_openfga_client.set_authorization_model_id(model.authorization_model_id)

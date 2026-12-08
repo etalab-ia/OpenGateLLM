@@ -1,0 +1,136 @@
+import asyncpg
+from openfga_sdk.client import OpenFgaClient
+from openfga_sdk.client.models import ClientTuple
+from openfga_sdk.models import ReadRequestTupleKey
+import pytest
+import pytest_asyncio
+
+from api.infrastructure.openfga.migrations import OpenFgaMigrationClient, m001_platform_admins, m002_organizations_platform
+from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
+from api.tests.integration.openfgafixtures import TEST_OPENFGA_API_TOKEN, TEST_OPENFGA_URL
+
+
+@pytest_asyncio.fixture
+async def migration_client(openfga_client) -> OpenFgaMigrationClient:
+    store = await openfga_client.get_store()
+    migration_client = OpenFgaMigrationClient(url=TEST_OPENFGA_URL, api_token=TEST_OPENFGA_API_TOKEN, store_name=store.name)
+    await migration_client.connect()
+
+    yield migration_client
+
+    await migration_client.aclose()
+
+
+@pytest_asyncio.fixture
+async def postgres_connection(db_session) -> asyncpg.Connection:
+    """The asyncpg connection under the test session: the migration sees the factory rows, and they are still rolled back."""
+    connection = await db_session.connection()
+    raw_connection = await connection.get_raw_connection()
+    return raw_connection.driver_connection
+
+
+async def read_stored_relations(openfga_client: OpenFgaClient) -> list[tuple[str, str, str]]:
+    response = await openfga_client.read(ReadRequestTupleKey())
+    return [(stored.key.user, stored.key.relation, stored.key.object) for stored in response.tuples]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_grant_admin_when_the_user_role_holds_the_admin_permission(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    user = UserSQLFactory(admin_user=True)
+    await db_session.flush()
+
+    # Act
+    report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"admins_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == [(f"user:{user.id}", "admin", "platform:api")]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_skip_the_user_when_already_admin(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    user = UserSQLFactory(admin_user=True)
+    await db_session.flush()
+    await openfga_client.write_tuples([ClientTuple(user=f"user:{user.id}", relation="admin", object="platform:api")])
+
+    # Act
+    report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"admins_found": 1, "granted": 0, "already_granted": 1}
+    assert await read_stored_relations(openfga_client) == [(f"user:{user.id}", "admin", "platform:api")]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_not_grant_admin_when_the_user_role_lacks_the_admin_permission(
+    db_session, postgres_connection, openfga_client, migration_client
+):
+    # Arrange
+    UserSQLFactory(regular_user=True)
+    await db_session.flush()
+
+    # Act
+    report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"admins_found": 0, "granted": 0, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_write_no_admin_when_dry_run(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    UserSQLFactory(admin_user=True)
+    await db_session.flush()
+
+    # Act
+    report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=True)
+
+    # Assert
+    assert report == {"admins_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_attach_the_organization_to_the_platform(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    organization = OrganizationSQLFactory()
+    await db_session.flush()
+
+    # Act
+    report = await m002_organizations_platform.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"organizations_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == [("platform:api", "platform", f"organization:{organization.id}")]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_skip_the_organization_when_already_attached(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    organization = OrganizationSQLFactory()
+    await db_session.flush()
+    await openfga_client.write_tuples([ClientTuple(user="platform:api", relation="platform", object=f"organization:{organization.id}")])
+
+    # Act
+    report = await m002_organizations_platform.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"organizations_found": 1, "granted": 0, "already_granted": 1}
+    assert await read_stored_relations(openfga_client) == [("platform:api", "platform", f"organization:{organization.id}")]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_attach_no_organization_when_dry_run(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    OrganizationSQLFactory()
+    await db_session.flush()
+
+    # Act
+    report = await m002_organizations_platform.run(connection=postgres_connection, openfga=migration_client, dry_run=True)
+
+    # Assert
+    assert report == {"organizations_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == []
