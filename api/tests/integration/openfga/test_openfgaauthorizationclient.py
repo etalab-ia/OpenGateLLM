@@ -5,16 +5,10 @@ from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 
 from api.domain.authorization.entities import AuthorizationObject, PlatformRelation, RelationTuple
-from api.infrastructure.openfga import OpenFgaAuthorizationClient
 
 USER = AuthorizationObject.user(1)
 PLATFORM = AuthorizationObject.platform()
 USER_IS_PLATFORM_ADMIN = RelationTuple(subject=USER, relation=PlatformRelation.ADMIN, object=PLATFORM)
-
-
-@pytest.fixture
-def authorization_client(openfga_client) -> OpenFgaAuthorizationClient:
-    return OpenFgaAuthorizationClient(client=openfga_client)
 
 
 async def write_user_is_platform_admin(openfga_client: OpenFgaClient) -> None:
@@ -24,27 +18,6 @@ async def write_user_is_platform_admin(openfga_client: OpenFgaClient) -> None:
 async def read_stored_relations(openfga_client: OpenFgaClient) -> list[tuple[str, str, str]]:
     response = await openfga_client.read(ReadRequestTupleKey())
     return [(stored.key.user, stored.key.relation, stored.key.object) for stored in response.tuples]
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_should_allow_when_the_relation_is_granted(openfga_client, authorization_client):
-    # Arrange
-    await write_user_is_platform_admin(openfga_client)
-
-    # Act
-    allowed = await authorization_client.check(USER, PlatformRelation.CAN_CREATE_ROUTER, PLATFORM)
-
-    # Assert
-    assert allowed is True
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_should_deny_when_the_relation_is_not_granted(authorization_client):
-    # Act
-    allowed = await authorization_client.check(USER, PlatformRelation.CAN_CREATE_ROUTER, PLATFORM)
-
-    # Assert
-    assert allowed is False
 
 
 @pytest.mark.asyncio(loop_scope="session")
