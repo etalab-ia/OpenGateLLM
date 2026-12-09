@@ -210,10 +210,10 @@
 | api/infrastructure/logging.py                                                                                   |       49 |        1 |       12 |        1 |     96.72% |        29 |
 | api/infrastructure/openfga/\_openfgaauthorizationclient.py                                                      |       22 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgabootstrapauthorization.py                                                   |       22 |        0 |        4 |        0 |    100.00% |           |
-| api/infrastructure/openfga/\_openfgaorganizationauthorization.py                                                |       51 |       12 |        0 |        0 |     76.47% |19-24, 67-72, 75-80 |
-| api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        3 |        0 |        0 |     66.67% | 8, 11, 14 |
-| api/infrastructure/openfga/\_openfgaroleauthorization.py                                                        |       26 |       16 |        0 |        0 |     38.46% |8, 11-14, 17-20, 23-26, 29-32, 35-38 |
-| api/infrastructure/openfga/\_openfgarouterauthorization.py                                                      |       26 |       17 |        0 |        0 |     34.62% |8, 11-16, 19-24, 27-32, 35-40 |
+| api/infrastructure/openfga/\_openfgaorganizationauthorization.py                                                |       51 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        1 |        0 |        0 |     88.89% |         8 |
+| api/infrastructure/openfga/\_openfgaroleauthorization.py                                                        |       26 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/openfga/\_openfgarouterauthorization.py                                                      |       26 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgauserauthorization.py                                                        |       41 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_autocommitsession.py                                                              |       30 |        6 |        0 |        0 |     80.00% |19-22, 25-28 |
 | api/infrastructure/postgres/\_pagination.py                                                                     |        6 |        0 |        0 |        0 |    100.00% |           |
@@ -287,7 +287,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8795** |  **543** | **1640** |  **190** | **92.27%** |           |
+| **TOTAL**                                                                                                       | **8795** |  **496** | **1640** |  **190** | **92.72%** |           |
 
 
 ## Setup coverage badge
