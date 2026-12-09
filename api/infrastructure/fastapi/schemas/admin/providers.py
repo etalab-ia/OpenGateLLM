@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, StringConstraints
+from pydantic import BeforeValidator, Field, StringConstraints, field_validator
 
 from api.domain import BaseModel
 from api.domain.provider.entities import HostingZone, ProviderType, QosLimit
@@ -44,6 +44,22 @@ class UpdateRouterProviderBody(BaseModel):
     model_active_params: Annotated[int, Field(..., ge=0, description="Active params of the model in billions of parameters for carbon footprint computation. If 0, the total params will be used if provided, else carbon footprint will not be computed. For more information, see https://ecologits.ai")]  # fmt: off
     qos_limit: Annotated[int | None, Field(..., ge=0, description="Maximum concurrent load for this provider. Null disables the limit.")]  # fmt: off
     key: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1), Field(default=None, description="Provider API key, never returned. Omit it to keep the stored key, send null to remove it, or a value to replace it: the provider is then probed again with the new key.")]  # fmt: off
+
+
+class UpdateRouterProvidersItem(UpdateRouterProviderBody):
+    id: Annotated[int, Field(..., description="The ID of the provider to update, a provider of the router.")]  # fmt: off
+
+
+class UpdateRouterProvidersBody(BaseModel):
+    providers: Annotated[list[UpdateRouterProvidersItem], Field(..., min_length=1, description="The providers to update, each one given once. The providers of the router left out are not changed.")]  # fmt: off
+
+    @field_validator("providers", mode="after")
+    @classmethod
+    def each_provider_once(cls, providers: list[UpdateRouterProvidersItem]) -> list[UpdateRouterProvidersItem]:
+        provider_ids = [provider.id for provider in providers]
+        if len(provider_ids) != len(set(provider_ids)):
+            raise ValueError("Each provider must be given once.")
+        return providers
 
 
 class UpdateProviderBody(BaseModel):

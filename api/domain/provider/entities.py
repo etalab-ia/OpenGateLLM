@@ -93,6 +93,12 @@ class ProviderSortField(StrEnum):
     CREATED = "created"
 
 
+class ProviderUpdateRejectionField(StrEnum):
+    ID = "id"
+    QOS_LIMIT = "qos_limit"
+    KEY = "key"
+
+
 ProviderPage = EntitiesPage["Provider"]
 
 
@@ -215,6 +221,21 @@ class Providers(RootModel[list[Provider]]):
 
     def has_provider(self, provider_id: int) -> bool:
         return any(provider.id == provider_id for provider in self.root)
+
+    def get_provider(self, provider_id: int) -> Provider | None:
+        return next((provider for provider in self.root if provider.id == provider_id), None)
+
+    def whose_key_changes_in(self, updated_providers: list[Provider]) -> list[Provider]:
+        stored_keys = {provider.id: provider.key for provider in self.root}
+        return [provider for provider in updated_providers if provider.key != stored_keys.get(provider.id)]
+
+    def whose_qos_limit_changes_in(self, updated_providers: list[Provider]) -> list[Provider]:
+        stored_qos_limits = {provider.id: provider.qos_limit for provider in self.root}
+        return [provider for provider in updated_providers if provider.qos_limit != stored_qos_limits.get(provider.id)]
+
+    def with_updated_providers(self, updated_providers: list[Provider]) -> "Providers":
+        updated_by_id = {provider.id: provider for provider in updated_providers}
+        return Providers([updated_by_id.get(provider.id, provider) for provider in self.root])
 
     def without_provider(self, provider_id: int) -> "Providers":
         return Providers([provider for provider in self.root if provider.id != provider_id])

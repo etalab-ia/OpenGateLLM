@@ -107,6 +107,68 @@ class TestProvidersOpenProviders:
         assert providers.open_providers == [open_provider]
 
 
+class TestProvidersGetProvider:
+    def test_should_return_the_provider_when_its_id_is_in_the_collection(self):
+        # Arrange
+        provider = ProviderFactory(id=2)
+        providers = Providers([ProviderFactory(id=1), provider])
+
+        # Act & Assert
+        assert providers.get_provider(2) == provider
+
+    def test_should_return_none_when_its_id_is_not_in_the_collection(self):
+        # Arrange
+        providers = Providers([ProviderFactory(id=1)])
+
+        # Act & Assert
+        assert providers.get_provider(2) is None
+
+
+class TestProvidersWhoseKeyChangesIn:
+    def test_should_keep_only_the_providers_whose_key_differs_from_the_stored_one(self):
+        # Arrange
+        same_key, new_key, removed_key = ProviderFactory(id=1, key="a"), ProviderFactory(id=2, key="b"), ProviderFactory(id=3, key="c")
+        providers = Providers([same_key, new_key, removed_key])
+
+        # Act
+        providers_with_new_key = providers.whose_key_changes_in([same_key.with_timeout(120), new_key.with_key("new"), removed_key.with_key(None)])
+
+        # Assert
+        assert [provider.id for provider in providers_with_new_key] == [2, 3]
+
+
+class TestProvidersWhoseQosLimitChangesIn:
+    def test_should_keep_only_the_providers_whose_qos_limit_differs_from_the_stored_one(self):
+        # Arrange
+        same_limit, new_limit, removed_limit = (
+            ProviderFactory(id=1, qos_limit=5),
+            ProviderFactory(id=2, qos_limit=5),
+            ProviderFactory(id=3, qos_limit=5),
+        )
+        providers = Providers([same_limit, new_limit, removed_limit])
+
+        # Act
+        providers_with_new_qos_limit = providers.whose_qos_limit_changes_in(
+            [same_limit.with_timeout(120), new_limit.with_qos_limit(QosLimit(8)), removed_limit.with_qos_limit(QosLimit(None))]
+        )
+
+        # Assert
+        assert [provider.id for provider in providers_with_new_qos_limit] == [2, 3]
+
+
+class TestProvidersWithUpdatedProviders:
+    def test_should_replace_the_providers_with_the_same_id_and_keep_the_order_and_the_others(self):
+        # Arrange
+        first, second, third = ProviderFactory(id=1), ProviderFactory(id=2), ProviderFactory(id=3)
+        updated_third, updated_first = third.with_timeout(120), first.with_timeout(60)
+
+        # Act
+        providers = Providers([first, second, third]).with_updated_providers([updated_third, updated_first])
+
+        # Assert
+        assert list(providers) == [updated_first, second, updated_third]
+
+
 class TestProvidersAreRankedByLoadRate:
     @pytest.mark.parametrize(
         ("qos_limits", "expected"),

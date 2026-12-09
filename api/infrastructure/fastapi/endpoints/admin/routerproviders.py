@@ -1,4 +1,4 @@
-from fastapi import Body, Depends, Path, Query, Security
+from fastapi import Body, Depends, HTTPException, Path, Query, Security
 
 from api.dependencies import (
     create_provider_use_case_factory,
@@ -6,6 +6,7 @@ from api.dependencies import (
     get_one_provider_use_case_factory,
     get_providers_use_case_factory,
     update_provider_use_case_factory,
+    update_router_providers_use_case_factory,
 )
 from api.domain import SortOrder
 from api.domain.model.errors import (
@@ -21,6 +22,8 @@ from api.domain.provider.errors import (
     ProviderInvalidResponseError,
     ProviderNotFoundError,
     ProviderNotReachableError,
+    ProvidersUpdateRejectedError,
+    ProviderUpdateRejectionCause,
     UserCannotReadProviderError,
     UserCannotUpdateProviderError,
 )
@@ -40,6 +43,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     ProviderInvalidResponseHTTPException,
     ProviderNotFoundHTTPException,
     ProviderNotReachableHTTPException,
+    ProvidersUpdateRejectedHTTPException,
     RouterNotFoundHTTPException,
     UnauthorizedActionHTTPException,
 )
@@ -50,7 +54,9 @@ from api.infrastructure.fastapi.schemas.admin.providers import (
     ProviderResponse,
     ProvidersResponse,
     UpdateRouterProviderBody,
+    UpdateRouterProvidersBody,
 )
+from api.infrastructure.fastapi.schemas.admin.routers import RouterResponse
 from api.use_cases.admin.providers import (
     CreateProviderCommand,
     CreateProviderUseCase,
@@ -64,9 +70,13 @@ from api.use_cases.admin.providers import (
     GetProvidersCommand,
     GetProvidersUseCase,
     GetProvidersUseCaseSuccess,
+    ProviderUpdate,
     UpdateProviderCommand,
     UpdateProviderUseCase,
     UpdateProviderUseCaseSuccess,
+    UpdateRouterProvidersCommand,
+    UpdateRouterProvidersUseCase,
+    UpdateRouterProvidersUseCaseSuccess,
 )
 
 
@@ -250,32 +260,50 @@ async def update_router_provider(
         case UserCannotUpdateProviderError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 
-        case InconsistentModelMaxContextLengthError(expected_max_context_length=expected_max_context_length, actual_max_context_length=actual_max_context_length, router_name=router_name):  # fmt: off
-            raise InconsistentModelMaxContextLengthHTTPException(input_max_context_length=actual_max_context_length, model_max_context_length=expected_max_context_length, model_name=router_name)  # fmt: off
-
-        case InconsistentModelVectorSizeError(expected_vector_size=expected_vector_size, actual_vector_size=actual_vector_size, router_name=router_name):  # fmt: off
-            raise InconsistentModelVectorSizeHTTPException(input_vector_size=actual_vector_size, model_vector_size=expected_vector_size, model_name=router_name)  # fmt: off
-
-        case InconsistentModelQosLimitError(router_id=inconsistent_router_id):
-            raise InconsistentModelQosLimitHTTPException(router_id=inconsistent_router_id)
-
-        case ProviderNotReachableError() as error:
-            raise ProviderNotReachableHTTPException(name=error.model_name, status_code=error.status_code, detail=error.detail)
-
-        case ModelNotFoundError(name=model_name):
-            raise ModelNotFoundHTTPException(name=model_name)
-
-        case ProviderInvalidResponseError(model_name=model_name, detail=detail):
-            raise ProviderInvalidResponseHTTPException(name=model_name, detail=detail)
-
-        case ProviderAlreadyExistsError(model_name=model_name, url=url, router_id=existing_router_id):
-            raise ProviderAlreadyExistsHTTPException(model_name=model_name, url=url, router_id=existing_router_id)
-
         case RouterNotFoundError(id=not_found_router_id):
             raise RouterNotFoundHTTPException(router_id=not_found_router_id)
 
+        case InvalidProviderTypeError(provider_type=provider_type, router_type=router_type):
+            raise InvalidProviderTypeHTTPException(incorrect_provider_type=provider_type, router_type=router_type)
+
+        case (
+            ProviderNotFoundError()
+            | InconsistentModelMaxContextLengthError()
+            | InconsistentModelVectorSizeError()
+            | InconsistentModelQosLimitError()
+            | ProviderNotReachableError()
+            | ModelNotFoundError()
+            | ProviderInvalidResponseError()
+            | ProviderAlreadyExistsError()
+        ) as error:
+            raise _provider_update_http_exception(error)
+
+
+def _provider_update_http_exception(cause: ProviderUpdateRejectionCause) -> HTTPException:
+    match cause:
         case ProviderNotFoundError(id=not_found_id):
-            raise ProviderNotFoundHTTPException(provider_id=not_found_id)
+            return ProviderNotFoundHTTPException(provider_id=not_found_id)
+
+        case InconsistentModelMaxContextLengthError(expected_max_context_length=expected_max_context_length, actual_max_context_length=actual_max_context_length, router_name=router_name):  # fmt: off
+            return InconsistentModelMaxContextLengthHTTPException(input_max_context_length=actual_max_context_length, model_max_context_length=expected_max_context_length, model_name=router_name)  # fmt: off
+
+        case InconsistentModelVectorSizeError(expected_vector_size=expected_vector_size, actual_vector_size=actual_vector_size, router_name=router_name):  # fmt: off
+            return InconsistentModelVectorSizeHTTPException(input_vector_size=actual_vector_size, model_vector_size=expected_vector_size, model_name=router_name)  # fmt: off
+
+        case InconsistentModelQosLimitError(router_id=inconsistent_router_id):
+            return InconsistentModelQosLimitHTTPException(router_id=inconsistent_router_id)
+
+        case ProviderNotReachableError() as error:
+            return ProviderNotReachableHTTPException(name=error.model_name, status_code=error.status_code, detail=error.detail)
+
+        case ModelNotFoundError(name=model_name):
+            return ModelNotFoundHTTPException(name=model_name)
+
+        case ProviderInvalidResponseError(model_name=model_name, detail=detail):
+            return ProviderInvalidResponseHTTPException(name=model_name, detail=detail)
+
+        case ProviderAlreadyExistsError(model_name=model_name, url=url, router_id=existing_router_id):
+            return ProviderAlreadyExistsHTTPException(model_name=model_name, url=url, router_id=existing_router_id)
 
 
 def _key_change(body: UpdateRouterProviderBody) -> KeyChange:
@@ -284,6 +312,57 @@ def _key_change(body: UpdateRouterProviderBody) -> KeyChange:
     if body.key is None:
         return KeyChange.removed()
     return KeyChange.replaced_by(body.key)
+
+
+@router.patch(
+    path=EndpointRoute.ADMIN_ROUTER_PROVIDERS,
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    description=(
+        "Update several providers of the router, all or nothing. Each item replaces the fields of one provider, like the update of a single "
+        "provider, and the providers left out are not changed. Every provider is checked: when some are refused, none is updated, and the "
+        "400 error lists each refusal in `detail`."
+    ),
+    responses=get_documentation_responses([ProvidersUpdateRejectedHTTPException, RouterNotFoundHTTPException, UnauthorizedActionHTTPException]),
+)
+async def update_router_providers(
+    router_id: int = Path(description="The ID of the router whose providers are updated."),
+    body: UpdateRouterProvidersBody = Body(description="The providers update request."),
+    update_router_providers_use_case: UpdateRouterProvidersUseCase = Depends(update_router_providers_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> RouterResponse:
+    command = UpdateRouterProvidersCommand(
+        authenticated_user_id=authenticated_user.id,
+        router_id=router_id,
+        provider_updates=[
+            ProviderUpdate(
+                provider_id=item.id,
+                timeout=item.timeout,
+                model_hosting_zone=item.model_hosting_zone,
+                model_total_params=item.model_total_params,
+                model_active_params=item.model_active_params,
+                qos_limit=QosLimit(item.qos_limit),
+                key_change=_key_change(item),
+            )
+            for item in body.providers
+        ],
+    )
+    result = await update_router_providers_use_case.execute(command)
+
+    match result:
+        case UpdateRouterProvidersUseCaseSuccess(updated_router):
+            return RouterResponse.model_validate(updated_router, from_attributes=True)
+
+        case UserCannotUpdateProviderError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
+        case RouterNotFoundError(id=not_found_router_id):
+            raise RouterNotFoundHTTPException(router_id=not_found_router_id)
+
+        case ProvidersUpdateRejectedError(rejections=rejections):
+            raise ProvidersUpdateRejectedHTTPException(
+                rejections=[(rejection.provider_id, rejection.field, _provider_update_http_exception(rejection.cause)) for rejection in rejections]
+            )
 
 
 @router.delete(
