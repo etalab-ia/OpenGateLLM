@@ -14,6 +14,9 @@ tuples:
   - user: user:carol
     relation: user
     object: organization:1
+  - user: organization:1
+    relation: organization
+    object: project:1
 
 tests:
   - name: a platform admin has every platform permission
@@ -93,3 +96,15 @@ tests:
           can_read: false
           can_update: false
           can_delete: false
+
+  - name: a project belongs to its organization
+    list_objects:
+      - user: organization:1
+        type: project
+        assertions:
+          organization:
+            - project:1
+      - user: organization:2
+        type: project
+        assertions:
+          organization: []

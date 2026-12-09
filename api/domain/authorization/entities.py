@@ -10,6 +10,7 @@ PLATFORM_ID = "api"
 class AuthorizationObjectType(StrEnum):
     PLATFORM = "platform"
     ORGANIZATION = "organization"
+    PROJECT = "project"
     USER = "user"
 
 
@@ -43,7 +44,11 @@ class OrganizationRelation(StrEnum):
     CAN_DELETE = "can_delete"
 
 
-type AuthorizationRelation = PlatformRelation | OrganizationRelation
+class ProjectRelation(StrEnum):
+    ORGANIZATION = "organization"
+
+
+type AuthorizationRelation = PlatformRelation | OrganizationRelation | ProjectRelation
 
 
 class AuthorizationObject(BaseModel):
@@ -59,6 +64,10 @@ class AuthorizationObject(BaseModel):
     @classmethod
     def organization(cls, organization_id: int) -> "AuthorizationObject":
         return cls(type=AuthorizationObjectType.ORGANIZATION, id=str(organization_id))
+
+    @classmethod
+    def project(cls, project_id: int) -> "AuthorizationObject":
+        return cls(type=AuthorizationObjectType.PROJECT, id=str(project_id))
 
     @classmethod
     def user(cls, user_id: int) -> "AuthorizationObject":
