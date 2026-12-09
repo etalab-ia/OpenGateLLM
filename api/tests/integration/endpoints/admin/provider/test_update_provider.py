@@ -133,7 +133,7 @@ class TestUpdateProvider:
 
         # Act
         response = await client.patch(
-            url=f"{URL}/{provider.id}", headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body(router_id=provider.router.id)
+            url=f"{URL}/{provider.id}", headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body(router_id=provider.router.id)
         )
 
         # Assert
