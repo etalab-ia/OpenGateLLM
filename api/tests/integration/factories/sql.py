@@ -9,7 +9,7 @@ from faker import Faker
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.role.entities import LimitType, PermissionType
 from api.domain.router.entities import RouterType
-from api.infrastructure.postgres.models import Limit, Organization, Permission, Provider, Role, Router, RouterAlias, Token, Usage, User
+from api.infrastructure.postgres.models import Limit, Organization, Permission, Project, Provider, Role, Router, RouterAlias, Token, Usage, User
 
 fake = Faker("fr_FR")
 
@@ -31,6 +31,16 @@ class OrganizationSQLFactory(BaseSQLFactory):
     class Params:
         administration = factory.Trait(name=factory.Sequence(lambda n: f"Administration {n}"))
         ministere = factory.Trait(name=factory.Sequence(lambda n: f"Ministere {n}"))
+
+
+class ProjectSQLFactory(BaseSQLFactory):
+    class Meta:
+        model = Project
+
+    name = factory.Sequence(lambda n: f"Project {n}")
+    organization = factory.SubFactory(OrganizationSQLFactory)
+    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
 
 class RoleSQLFactory(BaseSQLFactory):
