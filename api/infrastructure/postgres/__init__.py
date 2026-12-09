@@ -5,6 +5,7 @@ from ._postgreslimitrepository import PostgresLimitRepository
 from ._postgresmodelquery import PostgresModelQuery
 from ._postgresorganizationrepository import PostgresOrganizationRepository
 from ._postgrespermissionrepository import PostgresPermissionRepository
+from ._postgresplanrepository import PostgresPlanRepository
 from ._postgresprojectrepository import PostgresProjectRepository
 from ._postgresproviderrepository import PostgresProviderRepository
 from ._postgresrolesrepository import PostgresRolesRepository
@@ -20,6 +21,7 @@ __all__ = [
     "PostgresLimitRepository",
     "PostgresModelQuery",
     "PostgresOrganizationRepository",
+    "PostgresPlanRepository",
     "PostgresPermissionRepository",
     "PostgresProjectRepository",
     "PostgresProviderRepository",
