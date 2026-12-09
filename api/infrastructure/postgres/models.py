@@ -163,6 +163,18 @@ class Organization(Base):
     user: Mapped["User"] = relationship(back_populates="organization", passive_deletes=True)
 
 
+class Project(Base):
+    __tablename__ = "project"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    organization_id: Mapped[int] = mapped_column(ForeignKey(column="organization.id", ondelete="CASCADE"), index=True)
+    created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
+    updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
+
+    organization: Mapped["Organization"] = relationship(passive_deletes=True)
+
+
 class Router(Base):
     __tablename__ = "router"
 
