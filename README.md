@@ -61,7 +61,7 @@
 | api/domain/auth/\_authssosessionvalidator.py                                                                    |        6 |        1 |        0 |        0 |     83.33% |        12 |
 | api/domain/auth/errors.py                                                                                       |       10 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/authorization/\_authorizationclient.py                                                               |       15 |        4 |        0 |        0 |     73.33% |9, 13, 17, 21 |
-| api/domain/authorization/entities.py                                                                            |       46 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/authorization/entities.py                                                                            |       52 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/chat/entities.py                                                                                     |       91 |        3 |       28 |        3 |     94.96% |22, 26, 76 |
 | api/domain/embeddings/entities.py                                                                               |       38 |        0 |       12 |        0 |    100.00% |           |
 | api/domain/key/\_keyencoder.py                                                                                  |       11 |        2 |        0 |        0 |     81.82% |    12, 16 |
@@ -79,6 +79,7 @@
 | api/domain/organization/\_organizationrepository.py                                                             |       23 |        6 |        0 |        0 |     73.91% |11, 15, 19, 30, 34, 38 |
 | api/domain/organization/entities.py                                                                             |       12 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/organization/errors.py                                                                               |       19 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/project/\_projectauthorization.py                                                                    |        5 |        1 |        0 |        0 |     80.00% |         7 |
 | api/domain/provider/\_providerauthorization.py                                                                  |        8 |        2 |        0 |        0 |     75.00% |     7, 11 |
 | api/domain/provider/\_providerclient.py                                                                         |       16 |        2 |        0 |        0 |     87.50% |    29, 33 |
 | api/domain/provider/\_providerconcurrencylimiter.py                                                             |       23 |        2 |        0 |        0 |     91.30% |    29, 42 |
@@ -211,6 +212,7 @@
 | api/infrastructure/openfga/\_openfgaauthorizationclient.py                                                      |       22 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgabootstrapauthorization.py                                                   |       22 |        0 |        4 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaorganizationauthorization.py                                                |       51 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/openfga/\_openfgaprojectauthorization.py                                                     |       11 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaroleauthorization.py                                                        |       26 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgarouterauthorization.py                                                      |       26 |        0 |        0 |        0 |    100.00% |           |
@@ -288,7 +290,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8934** |  **497** | **1686** |  **196** | **92.78%** |           |
+| **TOTAL**                                                                                                       | **8956** |  **498** | **1686** |  **196** | **92.78%** |           |
 
 
 ## Setup coverage badge
