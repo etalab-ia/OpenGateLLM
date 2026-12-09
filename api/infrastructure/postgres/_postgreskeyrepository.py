@@ -101,7 +101,7 @@ class PostgresKeyRepository(KeyRepository):
         value = self.key_encoder.encode_token(user_id=user_id, key_id=existing.id, expires=expire)
         registered_value = f"{value[:8]}...{value[-8:]}"
         result = await self.postgres_session.execute(
-            update(KeyTable).values(expires=expire, token=registered_value).where(KeyTable.id == existing.id).returning(KeyTable)
+            update(KeyTable).values(expires=expire, value=registered_value).where(KeyTable.id == existing.id).returning(KeyTable)
         )
         return self._row_to_key(result.scalar_one(), value=value)
 
