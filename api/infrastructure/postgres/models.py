@@ -107,6 +107,37 @@ class Limit(Base):
     __table_args__ = (UniqueConstraint("role_id", "router_id", "type", name="unique_rate_limit_per_role"),)
 
 
+class Plan(Base):
+    __tablename__ = "plan"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(unique=True, index=True)
+    created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
+    updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
+
+    policies: Mapped[list["PlanPolicy"]] = relationship(
+        back_populates="plan", cascade="all, delete-orphan", passive_deletes=True, order_by="PlanPolicy.id"
+    )
+
+
+class PlanPolicy(Base):
+    __tablename__ = "plan_policy"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey(column="plan.id", ondelete="CASCADE"))
+    router_id: Mapped[int] = mapped_column(ForeignKey(column="router.id", ondelete="CASCADE"))
+    tpm: Mapped[int | None]
+    tpd: Mapped[int | None]
+    rpm: Mapped[int | None]
+    rpd: Mapped[int | None]
+    created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
+
+    plan: Mapped["Plan"] = relationship(back_populates="policies")
+    router: Mapped["Router"] = relationship(back_populates="plan_policy")
+
+    __table_args__ = (UniqueConstraint("plan_id", "router_id", name="unique_policy_per_plan_and_router"),)
+
+
 class User(Base):
     __tablename__ = "user"
 
@@ -199,6 +230,7 @@ class Router(Base):
         back_populates="router", cascade="all, delete-orphan", passive_deletes=True, order_by="Provider.id"
     )
     limit: Mapped[list["Limit"]] = relationship(back_populates="router", cascade="all, delete-orphan", passive_deletes=True)
+    plan_policy: Mapped[list["PlanPolicy"]] = relationship(back_populates="router", cascade="all, delete-orphan", passive_deletes=True)
     usage: Mapped[list["Usage"]] = relationship(back_populates="router", passive_deletes=True)
 
 
