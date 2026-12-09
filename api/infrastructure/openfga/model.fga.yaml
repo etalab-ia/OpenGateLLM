@@ -11,6 +11,9 @@ tuples:
   - user: platform:other
     relation: platform
     object: organization:2
+  - user: user:carol
+    relation: user
+    object: organization:1
 
 tests:
   - name: a platform admin has every platform permission
@@ -70,6 +73,15 @@ tests:
         object: organization:1
         assertions:
           can_read: false
+          can_update: false
+          can_delete: false
+
+  - name: an organization's user can read it but not update or delete it
+    check:
+      - user: user:carol
+        object: organization:1
+        assertions:
+          can_read: true
           can_update: false
           can_delete: false
 
