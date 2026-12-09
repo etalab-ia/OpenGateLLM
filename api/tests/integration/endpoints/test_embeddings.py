@@ -78,7 +78,7 @@ class TestCreateEmbeddings:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             json=_valid_body(),
         )
 
@@ -112,7 +112,7 @@ class TestCreateEmbeddings:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             json=_valid_body(),
         )
 
@@ -184,7 +184,7 @@ class TestCreateEmbeddings:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -207,7 +207,7 @@ class TestCreateEmbeddings:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 

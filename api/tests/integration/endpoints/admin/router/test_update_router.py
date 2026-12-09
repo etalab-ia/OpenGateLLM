@@ -56,7 +56,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/{router.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(aliases=["alias-1"], cost_prompt_tokens=0.5, cost_completion_tokens=1.5),
         )
 
@@ -78,7 +78,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/{router.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(aliases=[]),
         )
 
@@ -91,7 +91,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/{router.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "updated-name"},
         )
 
@@ -129,7 +129,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 

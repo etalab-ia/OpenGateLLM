@@ -29,7 +29,7 @@ class TestGetOneRouterProvider:
         provider = ProviderSQLFactory(router=router, user=self.admin_user, key="secret-key")
         await db_session.flush()
 
-        response = await client.get(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 200, response.text
         assert response.json()["id"] == provider.id
@@ -47,7 +47,7 @@ class TestGetOneRouterProvider:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[get_one_provider_use_case_factory] = lambda: mock_use_case
 
-        response = await client.get(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail

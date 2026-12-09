@@ -35,7 +35,7 @@ class TestGetRouters:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -59,7 +59,7 @@ class TestGetRouters:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"offset": 3, "limit": 3},
         )
         assert response.status_code == 200, response.text
@@ -75,7 +75,7 @@ class TestGetRouters:
     async def test_pagination_limit_should_be_less_than_100(self, client: AsyncClient, db_session):
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"offset": 0, "limit": 101},
         )
         assert response.status_code == 422, response.text
@@ -88,7 +88,7 @@ class TestGetRouters:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
         )
 
         assert response.status_code == 403, response.text

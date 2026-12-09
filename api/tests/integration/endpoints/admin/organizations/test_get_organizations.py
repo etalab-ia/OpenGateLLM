@@ -29,7 +29,7 @@ class TestGetOrganizations:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -48,7 +48,7 @@ class TestGetOrganizations:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"offset": 0, "limit": 2, "sort_by": "id", "sort_order": "desc"},
         )
 
@@ -69,7 +69,7 @@ class TestGetOrganizations:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"name": "SEARCH TARGET", "limit": 1, "sort_by": "id", "sort_order": "asc"},
         )
 
@@ -85,7 +85,7 @@ class TestGetOrganizations:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
         )
 
         assert response.status_code == 403, response.text

@@ -81,7 +81,7 @@ class TestCreateAudioTranscriptions:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             files=_valid_files(),
             data=_valid_data(),
         )
@@ -117,7 +117,7 @@ class TestCreateAudioTranscriptions:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             files=_valid_files(),
             data=_valid_data(),
         )
@@ -194,7 +194,7 @@ class TestCreateAudioTranscriptions:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             files=_valid_files(),
             data=_valid_data(),
         )
@@ -218,7 +218,7 @@ class TestCreateAudioTranscriptions:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             files=_valid_files(),
             data=_valid_data(),
         )
@@ -237,7 +237,7 @@ class TestCreateAudioTranscriptions:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             files=_valid_files(),
             data=_valid_data(response_format="text"),
         )

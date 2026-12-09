@@ -29,7 +29,7 @@ class TestGetRouterProviders:
         ProviderSQLFactory(router=other_router, user=self.admin_user)
         await db_session.flush()
 
-        response = await client.get(url=_url(router.id), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=_url(router.id), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 200, response.text
         data = response.json()
@@ -42,7 +42,7 @@ class TestGetRouterProviders:
         mock_use_case.execute.return_value = UserCannotReadProviderError(user_id=7)
         app.dependency_overrides[get_providers_use_case_factory] = lambda: mock_use_case
 
-        response = await client.get(url=_url(1), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=_url(1), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 403
         assert response.json().get("detail") == "User 7 is not allowed to perform this action."

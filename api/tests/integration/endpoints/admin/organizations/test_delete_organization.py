@@ -31,7 +31,7 @@ class TestDeleteOrganization:
 
         response = await client.delete(
             url=f"{URL}/{organization.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -68,7 +68,7 @@ class TestDeleteOrganization:
 
         response = await client.delete(
             url=f"{URL}/999",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status

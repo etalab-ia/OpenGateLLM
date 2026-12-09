@@ -40,7 +40,7 @@ class TestUpdateRouterProvider:
         provider = ProviderSQLFactory(router=router, user=self.admin_user, timeout=30, qos_limit=3)
         await db_session.flush()
 
-        response = await client.patch(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.patch(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == 200, response.text
         data = response.json()
@@ -69,7 +69,7 @@ class TestUpdateRouterProvider:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[update_provider_use_case_factory] = lambda: mock_use_case
 
-        response = await client.patch(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.patch(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail

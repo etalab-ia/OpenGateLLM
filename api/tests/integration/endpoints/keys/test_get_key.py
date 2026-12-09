@@ -23,7 +23,7 @@ class TestGetMeKey:
     async def test_happy_path(self, client: AsyncClient):
         response = await client.get(
             url=f"{URL}/{self.key.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -32,7 +32,7 @@ class TestGetMeKey:
         assert data["id"] == self.key.id
         assert data["name"] == "user_key"
         assert data["user_id"] == self.user.id
-        assert data["value"] == self.key.token
+        assert data["value"] == self.key.value
         assert data["expires"] is None
         assert data["revoked"] is False
         assert isinstance(data["created"], int)
@@ -44,7 +44,7 @@ class TestGetMeKey:
 
         response = await client.get(
             url=f"{URL}/{other_key.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 404, response.text
@@ -67,7 +67,7 @@ class TestGetMeKey:
 
         response = await client.get(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status

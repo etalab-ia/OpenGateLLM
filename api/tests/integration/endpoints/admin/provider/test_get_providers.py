@@ -28,7 +28,7 @@ class TestGetProviders:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -49,7 +49,7 @@ class TestGetProviders:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"offset": 3, "limit": 3},
         )
 
@@ -64,7 +64,7 @@ class TestGetProviders:
     async def test_pagination_limit_should_be_less_than_100(self, client: AsyncClient):
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"offset": 0, "limit": 101},
         )
 
@@ -76,7 +76,7 @@ class TestGetProviders:
         mock_use_case.execute.return_value = UserCannotReadProviderError(user_id=7)
         app.dependency_overrides[get_providers_use_case_factory] = lambda: mock_use_case
 
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 403
         assert response.json().get("detail") == "User 7 is not allowed to perform this action."

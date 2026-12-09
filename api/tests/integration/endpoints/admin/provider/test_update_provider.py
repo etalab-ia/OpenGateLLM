@@ -46,7 +46,7 @@ class TestUpdateProvider:
 
         response = await client.patch(
             url=f"{URL}/{provider.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(router_id=router.id),
         )
 
@@ -68,7 +68,7 @@ class TestUpdateProvider:
 
         response = await client.patch(
             url=f"{URL}/{provider.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"timeout": 120},
         )
 
@@ -117,7 +117,7 @@ class TestUpdateProvider:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 

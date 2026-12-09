@@ -47,7 +47,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, organization_id=organization.id, priority=2),
         )
 
@@ -66,7 +66,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, organization_id=user.organization_id, name=None, expires=None),
         )
 
@@ -84,7 +84,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, organization_id=user.organization_id, expires=expires),
         )
 
@@ -98,7 +98,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, organization_id=user.organization_id),
         )
 
@@ -119,7 +119,7 @@ class TestUpdateUser:
         )
 
         # Act
-        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -141,7 +141,7 @@ class TestUpdateUser:
         )
 
         # Act
-        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -165,7 +165,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=body,
         )
 
@@ -213,7 +213,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -227,7 +227,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
             json=_valid_body(),
         )
 

@@ -62,7 +62,7 @@ class TestGetHealthModels:
         # Act
         response = await client.get(
             url=HEALTH_MODELS_URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         # Assert

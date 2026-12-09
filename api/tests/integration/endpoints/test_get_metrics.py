@@ -31,7 +31,7 @@ class TestGetMetrics:
 
     async def test_should_return_the_metrics_when_the_key_belongs_to_an_admin(self, metrics_client: AsyncClient):
         # Act
-        response = await metrics_client.get(url=METRICS_URL, headers={"Authorization": f"Bearer {self.admin_key.token}"})
+        response = await metrics_client.get(url=METRICS_URL, headers={"Authorization": f"Bearer {self.admin_key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -54,7 +54,7 @@ class TestGetMetrics:
 
     async def test_should_return_403_when_the_key_belongs_to_a_user_who_is_not_an_admin(self, metrics_client: AsyncClient):
         # Act
-        response = await metrics_client.get(url=METRICS_URL, headers={"Authorization": f"Bearer {self.regular_key.token}"})
+        response = await metrics_client.get(url=METRICS_URL, headers={"Authorization": f"Bearer {self.regular_key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

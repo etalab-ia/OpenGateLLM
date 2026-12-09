@@ -174,7 +174,7 @@ async def seed_forward_auth(probe_engine, scenario):
                 providers__url=DEFAULT_PROVIDER_URL,
                 **{f"providers__{key_}": value for key_, value in scenario.provider_kwargs.items()},
             )
-            token = key.token
+            token = key.value
             await seed_session.commit()
     return token
 

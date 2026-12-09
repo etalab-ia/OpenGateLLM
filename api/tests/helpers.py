@@ -13,7 +13,7 @@ async def create_key(db_session, secret_key: str = TEST_AUTH_SECRET_KEY, **kwarg
 
     key_encoder = JwtKeyEncoder(secret_key=secret_key)
 
-    key.token = key_encoder.encode_token(user_id=key.user_id, key_id=key.id, expires=key.expires)
+    key.value = key_encoder.encode_token(user_id=key.user_id, key_id=key.id, expires=key.expires)
 
     await db_session.flush()
 

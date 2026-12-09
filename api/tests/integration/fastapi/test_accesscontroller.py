@@ -381,7 +381,7 @@ class TestAccessController:
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
         key.revoked = True
         await db_session.flush()
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         with pytest.raises(InvalidAPIKeyHTTPException):
             await access_controller(
@@ -405,7 +405,7 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory(expires=datetime.now() - timedelta(days=1))
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act / Assert
         with pytest.raises(AccountExpiredHTTPException):
@@ -432,7 +432,7 @@ class TestAccessController:
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         user = UserSQLFactory(role=role)
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act / Assert
         with pytest.raises(NotAdminUserHTTPException):
@@ -457,7 +457,7 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory()
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act
         await access_controller(
@@ -491,7 +491,7 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory(admin_user=True)
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act
         await admin_access_controller(
