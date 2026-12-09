@@ -130,14 +130,14 @@ class TestRouterCheckCapabilities:
         )
 
 
-class TestRouterCheckProvider:
+class TestRouterCheckQosLimit:
     def test_should_accept_removing_the_limit_of_the_only_provider_of_a_router(self):
         # Arrange
         provider = ProviderFactory(qos_limit=5)
         router = RouterFactory(providers=[provider])
 
         # Act & Assert
-        assert router.check_provider(provider.with_qos_limit(QosLimit(None))) is None
+        assert router.check_qos_limit(provider.with_qos_limit(QosLimit(None))) is None
 
     def test_should_return_inconsistent_qos_limit_error_when_the_limit_mixes_open_providers_with_and_without_one(self):
         # Arrange
@@ -145,7 +145,7 @@ class TestRouterCheckProvider:
         router = RouterFactory(id=1, name="my-router", providers=[provider, ProviderFactory(qos_limit=5)])
 
         # Act & Assert
-        assert router.check_provider(provider.with_qos_limit(QosLimit(None))) == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
+        assert router.check_qos_limit(provider.with_qos_limit(QosLimit(None))) == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
 
     def test_should_accept_a_closed_provider_in_a_mixed_router(self):
         # Arrange
@@ -153,7 +153,17 @@ class TestRouterCheckProvider:
         router = RouterFactory(providers=[provider, ProviderFactory(qos_limit=5), ProviderFactory(qos_limit=None)])
 
         # Act & Assert
-        assert router.check_provider(provider.with_qos_limit(QosLimit(0))) is None
+        assert router.check_qos_limit(provider.with_qos_limit(QosLimit(0))) is None
+
+
+class TestRouterCheckProvider:
+    def test_should_return_inconsistent_qos_limit_error_when_the_limit_mixes_open_providers_with_and_without_one(self):
+        # Arrange
+        provider = ProviderFactory(qos_limit=5)
+        router = RouterFactory(id=1, name="my-router", providers=[provider, ProviderFactory(qos_limit=5)])
+
+        # Act & Assert
+        assert router.check_provider(provider.with_qos_limit(QosLimit(None))) == InconsistentModelQosLimitError(router_id=1, router_name="my-router")
 
     def test_should_return_invalid_provider_type_error_when_a_provider_of_an_incompatible_type_joins_the_router(self):
         # Arrange
@@ -176,6 +186,19 @@ class TestRouterCheckProvider:
         assert router.check_provider(provider) == InconsistentModelMaxContextLengthError(
             expected_max_context_length=512, actual_max_context_length=1024, router_name="my-router"
         )
+
+
+class TestRouterWithUpdatedProviders:
+    def test_should_replace_the_providers_with_the_same_id(self):
+        # Arrange
+        first, second = ProviderFactory(id=1), ProviderFactory(id=2)
+        router = RouterFactory(providers=[first, second])
+
+        # Act
+        updated_router = router.with_updated_providers([second.with_timeout(120)])
+
+        # Assert
+        assert list(updated_router.providers) == [first, second.with_timeout(120)]
 
 
 class TestRouterEnforcesLimits:

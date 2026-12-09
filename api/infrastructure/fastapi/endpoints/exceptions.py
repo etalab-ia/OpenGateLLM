@@ -351,6 +351,20 @@ class ProviderNotReachableHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=f"Model provider {name} not reachable ({status_code}): {detail}")
 
 
+class ProvidersUpdateRejectedHTTPException(HTTPException):
+    status_code = 400
+    detail = 'Providers of the update are refused, and none is updated: [{"provider_id": <id>, "field": <the field at fault, or null>, "status_code": <status>, "message": <message>}], with the status and message the update of that single provider returns.'  # fmt: off
+
+    def __init__(self, rejections: list[tuple[int, str | None, HTTPException]]) -> None:
+        super().__init__(
+            status_code=self.status_code,
+            detail=[
+                {"provider_id": provider_id, "field": field, "status_code": cause.status_code, "message": cause.detail}
+                for provider_id, field, cause in rejections
+            ],
+        )
+
+
 class ProviderInvalidResponseHTTPException(HTTPException):
     status_code = 424
     detail = "Model provider {name} returned an invalid response: {detail}"

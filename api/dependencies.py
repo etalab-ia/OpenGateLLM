@@ -64,6 +64,7 @@ from api.use_cases.admin.providers import (
     GetOneProviderUseCase,
     GetProvidersUseCase,
     UpdateProviderUseCase,
+    UpdateRouterProvidersUseCase,
 )
 from api.use_cases.admin.roles import CreateRoleUseCase, DeleteRoleUseCase, GetOneRoleUseCase, GetRolesUseCase, UpdateRoleUseCase
 from api.use_cases.admin.routers import CreateRouterUseCase, DeleteRouterUseCase, GetOneRouterUseCase, GetRoutersUseCase, UpdateRouterUseCase
@@ -718,6 +719,19 @@ def update_provider_use_case_factory(
     provider_capabilities_probe: ProviderCapabilitiesProbe = Depends(_provider_capabilities_probe),
 ) -> UpdateProviderUseCase:
     return UpdateProviderUseCase(
+        router_repository=_router_repository(postgres_session),
+        provider_repository=_provider_repository(postgres_session),
+        provider_authorization=provider_authorization,
+        provider_capabilities_probe=provider_capabilities_probe,
+    )
+
+
+def update_router_providers_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    provider_authorization: ProviderAuthorization = Depends(_get_provider_authorization),
+    provider_capabilities_probe: ProviderCapabilitiesProbe = Depends(_provider_capabilities_probe),
+) -> UpdateRouterProvidersUseCase:
+    return UpdateRouterProvidersUseCase(
         router_repository=_router_repository(postgres_session),
         provider_repository=_provider_repository(postgres_session),
         provider_authorization=provider_authorization,

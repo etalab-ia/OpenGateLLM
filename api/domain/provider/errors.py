@@ -1,6 +1,12 @@
 from dataclasses import dataclass
 
-from api.domain.provider.entities import ProviderEndpoint, ProviderType
+from api.domain.model.errors import (
+    InconsistentModelMaxContextLengthError,
+    InconsistentModelQosLimitError,
+    InconsistentModelVectorSizeError,
+    ModelNotFoundError,
+)
+from api.domain.provider.entities import ProviderEndpoint, ProviderType, ProviderUpdateRejectionField
 
 
 @dataclass
@@ -32,6 +38,30 @@ class ProviderAlreadyExistsError:
 @dataclass
 class ProviderNotFoundError:
     id: int
+
+
+type ProviderUpdateRejectionCause = (
+    ProviderNotFoundError
+    | InconsistentModelMaxContextLengthError
+    | InconsistentModelVectorSizeError
+    | InconsistentModelQosLimitError
+    | ProviderNotReachableError
+    | ModelNotFoundError
+    | ProviderInvalidResponseError
+    | ProviderAlreadyExistsError
+)
+
+
+@dataclass
+class ProviderUpdateRejection:
+    provider_id: int
+    field: ProviderUpdateRejectionField | None
+    cause: ProviderUpdateRejectionCause
+
+
+@dataclass
+class ProvidersUpdateRejectedError:
+    rejections: list[ProviderUpdateRejection]
 
 
 @dataclass

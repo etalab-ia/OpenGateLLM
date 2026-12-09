@@ -46,6 +46,9 @@ class Router(BaseModel):
     def with_provider(self, provider: Provider) -> "Router":
         return self.model_copy(update={"providers": self.providers.with_provider(provider)})
 
+    def with_updated_providers(self, updated_providers: list[Provider]) -> "Router":
+        return self.model_copy(update={"providers": self.providers.with_updated_providers(updated_providers)})
+
     def is_compatible_with_provider_type(self, provider_type: ProviderType) -> bool:
         return provider_type.is_compatible_with(router_type=self.type)
 
@@ -53,7 +56,7 @@ class Router(BaseModel):
         self, provider: Provider
     ) -> InvalidProviderTypeError | InconsistentModelVectorSizeError | InconsistentModelMaxContextLengthError | InconsistentModelQosLimitError | None:
         if self.providers.has_provider(provider.id):
-            return self._check_new_qos_limit(provider)
+            return self.check_qos_limit(provider)
         if not self.is_compatible_with_provider_type(provider.type):
             return InvalidProviderTypeError(provider_type=provider.type.value, router_type=self.type.value)
         return self.check_provider_to_create(capabilities=provider.capabilities, qos_limit=provider.qos_limit)
@@ -85,7 +88,7 @@ class Router(BaseModel):
             )
         return None
 
-    def _check_new_qos_limit(self, provider: Provider) -> InconsistentModelQosLimitError | None:
+    def check_qos_limit(self, provider: Provider) -> InconsistentModelQosLimitError | None:
         other_providers = self.providers.without_provider(provider.id)
         if not other_providers.are_compatible_with_qos_limit(provider.qos_limit):
             return InconsistentModelQosLimitError(router_id=self.id, router_name=self.name)

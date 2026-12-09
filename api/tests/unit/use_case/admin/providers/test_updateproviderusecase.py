@@ -253,9 +253,9 @@ class TestUpdateProviderUseCase:
         command = full_command(
             sample_provider,
             timeout=60,
-            model_hosting_zone=None,
-            model_total_params=None,
-            model_active_params=None,
+            model_hosting_zone=HostingZone.FRA,
+            model_total_params=70,
+            model_active_params=7,
             qos_limit=QosLimit(8),
         )
         updated_provider = provider_after_command(sample_provider, command)
