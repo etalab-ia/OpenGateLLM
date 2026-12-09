@@ -62,7 +62,7 @@ class TestGetMyOrganization:
     async def test_should_return_403_when_the_user_has_no_user_relation_on_their_organization(self, client: AsyncClient):
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 403, response.text

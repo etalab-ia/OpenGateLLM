@@ -76,7 +76,7 @@ class TestDeleteOrganization:
         await openfga_client.write_tuples([ClientTuple(user="platform:api", relation="platform", object=f"organization:{organization.id}")])
 
         # Act
-        response = await client.delete(url=f"{URL}/{organization.id}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.delete(url=f"{URL}/{organization.id}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text
