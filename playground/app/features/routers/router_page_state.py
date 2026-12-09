@@ -2,7 +2,7 @@ import httpx
 import reflex as rx
 
 from app.features.auth.state import AuthState
-from app.features.routers.models import Provider, Router
+from app.features.routers.models import PROVIDER_TYPES_BY_LABEL, Provider, Router
 from app.shared.components.toasts import httpx_error_toast
 
 
@@ -37,6 +37,7 @@ class RouterPageState(AuthState):
         self.router_loading = True
         self.page_router = Router()
         self.providers = []
+        self.new_providers = []
         self.expanded_provider_ids = []
         yield
 
@@ -129,34 +130,118 @@ class RouterPageState(AuthState):
             payload["key"] = provider.key
         return payload
 
-    # background: a new key makes the API probe the provider, longer than Reflex holds the state lock
+    ############################################################
+    # New providers
+    ############################################################
+    # rows added to the list, created by the save button once the existing providers are updated
+    new_providers: list[Provider] = []
+
+    @rx.event
+    def add_new_provider(self):
+        self.new_providers = [*self.new_providers, Provider()]
+
+    @rx.event
+    def remove_new_provider(self, index: int):
+        self.new_providers = [provider for position, provider in enumerate(self.new_providers) if position != index]
+
+    @rx.event
+    def set_new_provider_attribute(self, index: int, attribute: str, value: str):
+        setattr(self.new_providers[index], attribute, value.strip())
+
+    @staticmethod
+    def _missing_fields(provider: Provider) -> list[str]:
+        return [label for attribute, label in (("type", "API type"), ("model_name", "Model name")) if not getattr(provider, attribute)]
+
+    @staticmethod
+    def _new_provider_payload(provider: Provider) -> dict:
+        return {
+            "type": PROVIDER_TYPES_BY_LABEL[provider.type],
+            "model_name": provider.model_name,
+            "url": provider.url if provider.url else None,
+            "key": provider.key if provider.key else None,
+            "timeout": provider.timeout,
+            "qos_limit": provider.qos_limit if provider.qos_limit != "" else None,
+            "model_hosting_zone": provider.model_hosting_zone,
+            "model_total_params": provider.model_total_params,
+            "model_active_params": provider.model_active_params,
+        }
+
+    @staticmethod
+    def _error_messages(exception: Exception, response: httpx.Response | None) -> list[str]:
+        if not isinstance(exception, httpx.HTTPStatusError) or response is None:
+            return [f"{type(exception).__name__}: {exception}"]
+        detail = response.json().get("detail", response.text)
+        if isinstance(detail, list):  # 422
+            return [f"{error['loc'][-1]}: {error['msg']}" if isinstance(error, dict) else str(error) for error in detail]
+        return [str(detail)]
+
+    ############################################################
+    # Save providers
+    ############################################################
+    # background: a new key or a new provider makes the API probe it, longer than Reflex holds the state lock
     @rx.event(background=True)
     async def save_providers(self):
-        """Save every provider of the page at once: the API writes all of them or none."""
+        """Update the existing providers at once, all or nothing, then create the new ones one by one."""
         async with self:
-            self.save_providers_loading = True
-            for provider in self.providers:
+            for provider in [*self.providers, *self.new_providers]:
                 provider.errors = []
-            url = f"{self._router_url()}/providers"
+            for provider in self.new_providers:
+                missing_fields = self._missing_fields(provider)
+                if missing_fields:
+                    provider.errors = [f"{', '.join(missing_fields)}: required"]
+            has_incomplete_new_provider = any(provider.errors for provider in self.new_providers)
+            self.save_providers_loading = not has_incomplete_new_provider
+            has_providers = bool(self.providers)
+            router_url = self._router_url()
             headers = {"Authorization": f"Bearer {self._api_key}"}
             timeout = self.opengatellm_timeout
-            payload = {"providers": [self._provider_payload(provider) for provider in self.providers]}
+            update_payload = {"providers": [self._provider_payload(provider) for provider in self.providers]}
+            create_payloads = [self._new_provider_payload(provider) for provider in self.new_providers]
+
+        if has_incomplete_new_provider:
+            yield rx.toast.warning("Fill the required fields of the new providers", position="bottom-right")
+            return
 
         response = None
         try:
             async with httpx.AsyncClient() as client:
-                response = await client.patch(url=url, json=payload, headers=headers, timeout=timeout)
+                # the existing providers first: when one is refused, nothing is written and no provider is created
+                if has_providers:
+                    response = await client.patch(url=f"{router_url}/providers", json=update_payload, headers=headers, timeout=timeout)
+                    if response.status_code == 400 and isinstance(response.json().get("detail"), list):
+                        async with self:
+                            self._show_rejections(response.json()["detail"])
+                        yield rx.toast.error("Some providers are refused: none is saved", position="bottom-right")
+                        return
+                    response.raise_for_status()
 
-            if response.status_code == 400 and isinstance(response.json().get("detail"), list):
-                async with self:
-                    self._show_rejections(response.json()["detail"])
-                yield rx.toast.error("Some providers are refused: none is saved", position="bottom-right")
-                return
+                errors_by_new_provider = []
+                for create_payload in create_payloads:
+                    create_response = None
+                    try:
+                        create_response = await client.post(url=f"{router_url}/providers", json=create_payload, headers=headers, timeout=timeout)
+                        create_response.raise_for_status()
+                        errors_by_new_provider.append([])
+                    except Exception as e:
+                        errors_by_new_provider.append(self._error_messages(e, create_response))
 
-            response.raise_for_status()
+                # reloaded: creating the first provider sets the capabilities of the router
+                response = await client.get(url=router_url, headers=headers, timeout=timeout)
+                response.raise_for_status()
+
             async with self:
                 self._show_router(response.json())
-            yield rx.toast.success("Providers updated successfully", position="bottom-right")
+                refused_new_providers = []
+                for provider, errors in zip(self.new_providers, errors_by_new_provider, strict=False):
+                    if errors:
+                        provider.errors = errors
+                        refused_new_providers.append(provider)
+                self.new_providers = refused_new_providers
+
+            if refused_new_providers:
+                yield rx.toast.error(f"{len(refused_new_providers)} new provider(s) refused: the other changes are saved", position="bottom-right")
+            else:
+                yield rx.toast.success("Providers saved successfully", position="bottom-right")
 
         except Exception as e:
             yield httpx_error_toast(exception=e, response=response)

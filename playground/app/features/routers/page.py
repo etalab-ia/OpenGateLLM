@@ -1,7 +1,7 @@
 import reflex as rx
 
 from app.core.variables import HEADING_SIZE_FORM, ICON_SIZE_MEDIUM, PADDING_PAGE, SIZE_MEDIUM, SPACING_SMALL, SPACING_XL
-from app.features.routers.components.dialogs import provider_create_dialog, provider_delete_dialog
+from app.features.routers.components.dialogs import provider_delete_dialog
 from app.features.routers.components.forms import router_create_form
 from app.features.routers.components.headers import routers_header
 from app.features.routers.components.lists import routers_list
@@ -45,6 +45,5 @@ def router_page() -> rx.Component:
                 rx.text("Router not found.", color=rx.color("mauve", 10)),
             ),
         ),
-        provider_create_dialog(),
         provider_delete_dialog(),
     )

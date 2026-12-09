@@ -2,14 +2,14 @@ import httpx
 import pycountry
 import reflex as rx
 
-from app.features.routers.models import PROVIDER_TYPE_LABELS, PROVIDER_TYPES_BY_LABEL, Provider
+from app.features.routers.models import PROVIDER_TYPE_LABELS, Provider
 from app.features.routers.router_page_state import RouterPageState
 from app.shared.components.toasts import httpx_error_toast
 from app.shared.states.entity_state import EntityState
 
 
 class RouterProvidersState(EntityState):
-    """Adding and deleting a provider from the router page: both act at once, then reload the page."""
+    """Deleting a provider from the router page: it acts at once, then reloads the page."""
 
     @rx.var
     def provider_types_list(self) -> list[str]:
@@ -69,81 +69,3 @@ class RouterProvidersState(EntityState):
         finally:
             self.delete_entity_loading = False
             yield
-
-    ############################################################
-    # Create entity
-    ############################################################
-    entity_to_create: Provider = Provider()
-
-    @rx.event
-    def open_create_entity_dialog(self, router_id: int):
-        """Open the create dialog for a router."""
-        self.entity_to_create = Provider(router_id=router_id)
-
-    @rx.var
-    def is_create_entity_dialog_open(self) -> bool:
-        """Check if create dialog should be open."""
-        return self.entity_to_create.router_id is not None
-
-    @rx.event
-    def handle_create_entity_dialog_change(self, is_open: bool):
-        """Handle create dialog open/close state change."""
-        if not is_open:
-            self.entity_to_create = Provider()
-
-    @rx.event
-    def set_new_entity_attribut(self, attribute: str, value: str | bool | None):
-        """Set new entity attributes."""
-        if isinstance(value, str):
-            setattr(self.entity_to_create, attribute, value.strip())
-        else:
-            setattr(self.entity_to_create, attribute, value)
-
-    @rx.event
-    def create_entity(self):
-        """Check the create form, then create the provider."""
-        if not self.entity_to_create.model_name:
-            return rx.toast.warning("Model name is required", position="bottom-right")
-
-        if not self.entity_to_create.type:
-            return rx.toast.warning("Type is required", position="bottom-right")
-
-        return RouterProvidersState.post_entity
-
-    # background: the API probes the provider before answering, longer than Reflex holds the state lock
-    @rx.event(background=True)
-    async def post_entity(self):
-        """Create a provider in the router of the create dialog."""
-        async with self:
-            self.create_entity_loading = True
-            url = self._providers_url(self.entity_to_create.router_id)
-            headers = {"Authorization": f"Bearer {self._api_key}"}
-            timeout = self.opengatellm_timeout
-            payload = {
-                "model_name": self.entity_to_create.model_name,
-                "type": PROVIDER_TYPES_BY_LABEL[self.entity_to_create.type],
-                "url": self.entity_to_create.url if self.entity_to_create.url else None,
-                "key": self.entity_to_create.key if self.entity_to_create.key else None,
-                "timeout": self.entity_to_create.timeout,
-                "qos_limit": self.entity_to_create.qos_limit if self.entity_to_create.qos_limit != "" else None,
-                "model_hosting_zone": self.entity_to_create.model_hosting_zone,
-                "model_total_params": self.entity_to_create.model_total_params,
-                "model_active_params": self.entity_to_create.model_active_params,
-            }
-
-        response = None
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.post(url=url, headers=headers, json=payload, timeout=timeout)
-            response.raise_for_status()
-
-            async with self:
-                self.handle_create_entity_dialog_change(is_open=False)
-            yield rx.toast.success("Provider created successfully", position="bottom-right")
-            yield RouterPageState.load_router
-
-        except Exception as e:
-            yield httpx_error_toast(exception=e, response=response)
-        finally:
-            async with self:
-                self.create_entity_loading = False

@@ -11,7 +11,7 @@ from app.core.variables import (
     TEXT_SIZE_MEDIUM,
 )
 from app.features.routers.components.forms import router_settings_form_fields
-from app.features.routers.components.provider_forms import provider_edit_form_fields
+from app.features.routers.components.provider_forms import new_provider_form_fields, provider_edit_form_fields
 from app.features.routers.models import Provider
 from app.features.routers.providers_state import RouterProvidersState
 from app.features.routers.router_page_state import RouterPageState
@@ -103,7 +103,7 @@ def provider_row(provider: Provider) -> rx.Component:
         rx.cond(
             _is_expanded(provider),
             rx.vstack(
-                rx.foreach(provider.errors, lambda error: rx.callout(error, icon="triangle_alert", color_scheme="red", size="1", width="100%")),
+                _errors(provider.errors),
                 provider_edit_form_fields(provider),
                 spacing=SPACING_SMALL,
                 width="100%",
@@ -116,8 +116,47 @@ def provider_row(provider: Provider) -> rx.Component:
     )
 
 
+def _errors(errors: rx.Var[list[str]]) -> rx.Component:
+    return rx.foreach(errors, lambda error: rx.callout(error, icon="triangle_alert", color_scheme="red", size="1", width="100%"))
+
+
+def new_provider_row(provider: Provider, index: int) -> rx.Component:
+    """A provider added to the list, created by the save button."""
+    return rx.box(
+        rx.hstack(
+            rx.text(rx.cond(provider.model_name, provider.model_name, "New provider"), size=TEXT_SIZE_MEDIUM, weight="bold"),
+            rx.badge("New", variant="soft", color_scheme="green"),
+            rx.cond(provider.errors.length() > 0, rx.badge("Refused", variant="soft", color_scheme="red")),
+            rx.spacer(),
+            rx.tooltip(
+                rx.button(
+                    rx.icon("x", size=ICON_SIZE_MEDIUM),
+                    on_click=RouterPageState.remove_new_provider(index),
+                    variant="soft",
+                    color_scheme="gray",
+                    size=TEXT_SIZE_LABEL,
+                    aria_label="Remove the new provider",
+                ),
+                content="Remove",
+            ),
+            width="100%",
+            align="center",
+            padding_y="0.75em",
+        ),
+        rx.vstack(
+            _errors(provider.errors),
+            new_provider_form_fields(provider, index),
+            spacing=SPACING_SMALL,
+            width="100%",
+            padding_bottom="0.75em",
+        ),
+        rx.divider(),
+        width="100%",
+    )
+
+
 def router_providers_card() -> rx.Component:
-    """Providers of the router: added and deleted at once, edited together and saved by one button."""
+    """Providers of the router: edited and added in the list, then saved by one button; deleted at once."""
     return rx.card(
         rx.vstack(
             rx.hstack(
@@ -126,7 +165,7 @@ def router_providers_card() -> rx.Component:
                 rx.button(
                     rx.icon("plus", size=ICON_SIZE_MEDIUM),
                     "Add provider",
-                    on_click=RouterProvidersState.open_create_entity_dialog(RouterPageState.page_router.id),
+                    on_click=RouterPageState.add_new_provider,
                     variant="soft",
                 ),
                 align="center",
@@ -135,12 +174,21 @@ def router_providers_card() -> rx.Component:
             router_capabilities(),
             rx.divider(),
             rx.cond(
-                RouterPageState.providers.length() > 0,
-                rx.vstack(rx.foreach(RouterPageState.providers, provider_row), spacing=SPACING_NONE, width="100%"),
+                (RouterPageState.providers.length() > 0) | (RouterPageState.new_providers.length() > 0),
+                rx.vstack(
+                    rx.foreach(RouterPageState.providers, provider_row),
+                    rx.foreach(RouterPageState.new_providers, new_provider_row),
+                    spacing=SPACING_NONE,
+                    width="100%",
+                ),
                 rx.text("No providers yet: add the first one to serve this router.", size=TEXT_SIZE_LABEL, color=rx.color("mauve", 10)),
             ),
             rx.hstack(
-                rx.text("Every provider is saved, or none: a refused provider shows why.", size=TEXT_SIZE_LABEL, color=rx.color("mauve", 10)),
+                rx.text(
+                    "The existing providers are saved together, or none of them; the new ones are then created one by one. A refused provider shows why.",
+                    size=TEXT_SIZE_LABEL,
+                    color=rx.color("mauve", 10),
+                ),
                 rx.spacer(),
                 _save_button(
                     "Save providers",
