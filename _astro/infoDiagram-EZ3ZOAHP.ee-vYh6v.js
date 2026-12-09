@@ -1,2 +1,0 @@
-import{Ht as e,It as t,Sn as n,bn as r}from"./mermaid.core.DqhpYIRG.js";import{n as i}from"./mermaid-parser.core.CFDY7y4n.js";var a={parse:n(async e=>{let t=await i(`info`,e);r.debug(t)},`parse`)},o={version:`12.4.0`},s={parser:a,db:{getVersion:n(()=>o.version,`getVersion`)},renderer:{draw:n((n,i,a)=>{r.debug(`rendering info diagram
-`+n);let o=t(i);e(o,100,400,!0),o.append(`g`).append(`text`).attr(`x`,100).attr(`y`,40).attr(`class`,`version`).attr(`font-size`,32).style(`text-anchor`,`middle`).text(`v${a}`)},`draw`)}};export{s as diagram};
