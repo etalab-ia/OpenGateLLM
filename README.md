@@ -61,7 +61,7 @@
 | api/domain/auth/\_authssosessionvalidator.py                                                                    |        6 |        1 |        0 |        0 |     83.33% |        12 |
 | api/domain/auth/errors.py                                                                                       |       10 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/authorization/\_authorizationclient.py                                                               |       15 |        4 |        0 |        0 |     73.33% |9, 13, 17, 21 |
-| api/domain/authorization/entities.py                                                                            |       46 |        4 |        0 |        0 |     91.30% |57, 61, 65, 68 |
+| api/domain/authorization/entities.py                                                                            |       46 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/chat/entities.py                                                                                     |       91 |        3 |       28 |        3 |     94.96% |22, 26, 76 |
 | api/domain/embeddings/entities.py                                                                               |       38 |        0 |       12 |        0 |    100.00% |           |
 | api/domain/key/\_keyencoder.py                                                                                  |       11 |        2 |        0 |        0 |     81.82% |    12, 16 |
@@ -208,13 +208,13 @@
 | api/infrastructure/jwt/\_jwtkeyencoder.py                                                                       |       12 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/langfuse/\_langfuserequesttracer.py                                                          |       38 |        0 |        8 |        0 |    100.00% |           |
 | api/infrastructure/logging.py                                                                                   |       49 |        1 |       12 |        1 |     96.72% |        29 |
-| api/infrastructure/openfga/\_openfgaauthorizationclient.py                                                      |       22 |        8 |        0 |        0 |     63.64% |15-18, 21, 24, 27-28, 32 |
-| api/infrastructure/openfga/\_openfgabootstrapauthorization.py                                                   |       22 |       12 |        4 |        0 |     38.46% |     17-31 |
-| api/infrastructure/openfga/\_openfgaorganizationauthorization.py                                                |       51 |       37 |        0 |        0 |     27.45% |8, 11-16, 19-24, 27-32, 35-40, 43-48, 51-56, 59-64, 67-72, 75-80 |
+| api/infrastructure/openfga/\_openfgaauthorizationclient.py                                                      |       22 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/openfga/\_openfgabootstrapauthorization.py                                                   |       22 |        0 |        4 |        0 |    100.00% |           |
+| api/infrastructure/openfga/\_openfgaorganizationauthorization.py                                                |       51 |       12 |        0 |        0 |     76.47% |19-24, 67-72, 75-80 |
 | api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        3 |        0 |        0 |     66.67% | 8, 11, 14 |
 | api/infrastructure/openfga/\_openfgaroleauthorization.py                                                        |       26 |       16 |        0 |        0 |     38.46% |8, 11-14, 17-20, 23-26, 29-32, 35-38 |
 | api/infrastructure/openfga/\_openfgarouterauthorization.py                                                      |       26 |       17 |        0 |        0 |     34.62% |8, 11-16, 19-24, 27-32, 35-40 |
-| api/infrastructure/openfga/\_openfgauserauthorization.py                                                        |       41 |       29 |        0 |        0 |     29.27% |8, 11-16, 19-24, 27-32, 35-40, 43-48, 51-56, 59-64 |
+| api/infrastructure/openfga/\_openfgauserauthorization.py                                                        |       41 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_autocommitsession.py                                                              |       30 |        6 |        0 |        0 |     80.00% |19-22, 25-28 |
 | api/infrastructure/postgres/\_pagination.py                                                                     |        6 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_postgresauthenticateduserquery.py                                                 |       43 |        0 |        6 |        0 |    100.00% |           |
@@ -235,7 +235,7 @@
 | api/infrastructure/redis/\_redisproviderconcurrencylimiter.py                                                   |      118 |        2 |       14 |        1 |     97.73% |   78, 176 |
 | api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      122 |       13 |       44 |        8 |     87.35% |33-\>exit, 52, 65-\>39, 68, 110-111, 115, 120-\>exit, 140, 152-155, 174, 180-183 |
 | api/infrastructure/tiktoken/\_tiktokenmodeltokenizer.py                                                         |       13 |        0 |        2 |        0 |    100.00% |           |
-| api/lifespan.py                                                                                                 |      178 |       81 |       68 |        5 |     48.78% |66-94, 98-104, 114-\>exit, 119, 123, 157-160, 161-\>exit, 199, 208-209, 243-255, 259-267, 271-293, 297-307 |
+| api/lifespan.py                                                                                                 |      178 |       60 |       68 |        8 |     59.35% |66-94, 98-104, 114-\>exit, 119, 123, 157-160, 161-\>exit, 199, 208-209, 243-255, 259-267, 288-289, 302, 306-\>299 |
 | api/main.py                                                                                                     |        2 |        2 |        0 |        0 |      0.00% |       1-3 |
 | api/use\_cases/\_providerrequestforwardingusecase.py                                                            |      192 |        2 |       58 |        3 |     98.00% |225-\>231, 279-281, 340-\>exit |
 | api/use\_cases/admin/\_bootstrapadminusecase.py                                                                 |       76 |        0 |       30 |        7 |     93.40% |74-\>82, 79-\>82, 85-\>113, 87-\>113, 92-\>100, 97-\>100, 110-\>113 |
@@ -287,7 +287,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8795** |  **642** | **1640** |  **187** | **91.23%** |           |
+| **TOTAL**                                                                                                       | **8795** |  **543** | **1640** |  **190** | **92.27%** |           |
 
 
 ## Setup coverage badge
