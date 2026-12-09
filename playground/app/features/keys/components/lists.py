@@ -54,16 +54,16 @@ def key_row_content(key: Key) -> rx.Component:
         ),
         rx.hstack(
             rx.text(
-                "Token:",
+                "Key:",
                 size=TEXT_SIZE_LABEL,
                 weight="bold",
                 color=rx.color("mauve", 11),
             ),
             rx.code(
                 rx.cond(
-                    key.token.length() > 40,
-                    key.token[:40] + "...",
-                    key.token,
+                    key.value.length() > 40,
+                    key.value[:40] + "...",
+                    key.value,
                 ),
                 size="2",
             ),
