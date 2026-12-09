@@ -97,7 +97,7 @@ class PostgresUsageRepository(UsageRepository):
         if model is not None:
             filters.append(UsageTable.router_name == model)
         if key_id is not None:
-            filters.append(UsageTable.token_id == key_id)
+            filters.append(UsageTable.key_id == key_id)
 
         buckets_query = (
             select(

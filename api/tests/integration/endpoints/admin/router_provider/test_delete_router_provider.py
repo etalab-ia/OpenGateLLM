@@ -31,7 +31,7 @@ class TestDeleteRouterProvider:
         await grant_platform_admin(self.admin_user.id)
         provider_id = provider.id
 
-        response = await client.delete(url=_url(router.id, provider_id), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.delete(url=_url(router.id, provider_id), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 200, response.text
         assert response.json()["id"] == provider_id
@@ -48,7 +48,7 @@ class TestDeleteRouterProvider:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[delete_provider_use_case_factory] = lambda: mock_use_case
 
-        response = await client.delete(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.delete(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail

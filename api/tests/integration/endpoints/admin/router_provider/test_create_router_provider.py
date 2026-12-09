@@ -59,7 +59,7 @@ class TestCreateRouterProvider:
             status_code=AlbertModelsResponseFactory._status_code,
         )
 
-        response = await client.post(url=_url(router.id), headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=_url(router.id), headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == 201, response.text
         assert response.json()["router_id"] == router.id
@@ -112,7 +112,7 @@ class TestCreateRouterProvider:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[create_provider_use_case_factory] = lambda: mock_use_case
 
-        response = await client.post(url=_url(1), headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=_url(1), headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail

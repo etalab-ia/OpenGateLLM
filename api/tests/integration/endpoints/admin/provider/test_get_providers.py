@@ -25,7 +25,7 @@ class TestGetProviders:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -47,7 +47,7 @@ class TestGetProviders:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"offset": 3, "limit": 3},
         )
 
@@ -62,7 +62,7 @@ class TestGetProviders:
     async def test_pagination_limit_should_be_less_than_100(self, client: AsyncClient):
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"offset": 0, "limit": 101},
         )
 
@@ -75,8 +75,7 @@ class TestGetProviders:
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
-        # Act
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

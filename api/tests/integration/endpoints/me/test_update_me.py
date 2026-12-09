@@ -25,7 +25,7 @@ class TestUpdateMeInfo:
     async def test_happy_path(self, client: AsyncClient, db_session):
         response = await client.patch(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"email": "updated@example.com", "name": "Updated Name"},
         )
 
@@ -39,7 +39,7 @@ class TestUpdateMeInfo:
     async def test_rejects_current_password_without_new_password(self, client: AsyncClient):
         response = await client.patch(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"email": self.user.email, "name": self.user.name, "current_password": "old-password"},
         )
 
@@ -57,7 +57,7 @@ class TestUpdateMeInfo:
         }
 
         # Act
-        response = await client.patch(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -77,7 +77,7 @@ class TestUpdateMeInfo:
         }
 
         # Act
-        response = await client.patch(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -118,7 +118,7 @@ class TestUpdateMeInfo:
 
         response = await client.patch(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"email": self.user.email, "name": self.user.name},
         )
 
@@ -143,7 +143,7 @@ class TestUpdateMeInfo:
         expired_user = UserSQLFactory(role=self.user.role, expires=datetime.now(tz=UTC) - timedelta(days=1))
         key = await create_key(db_session, name="expired_user_key", user=expired_user, never_expires=True)
         response = await client.patch(
-            url=URL, headers={"Authorization": f"Bearer {key.token}"}, json={"email": expired_user.email, "name": "New Name"}
+            url=URL, headers={"Authorization": f"Bearer {key.value}"}, json={"email": expired_user.email, "name": "New Name"}
         )
 
         assert response.status_code == 403, response.text

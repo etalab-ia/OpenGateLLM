@@ -32,7 +32,7 @@ class TestGetRouter:
         # Act
         response = await client.get(
             url=f"{URL}/{router.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         # Assert
@@ -55,7 +55,7 @@ class TestGetRouter:
         await db_session.flush()
 
         # Act
-        response = await client.get(url=f"{URL}/{router.id}", headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=f"{URL}/{router.id}", headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -78,7 +78,7 @@ class TestGetRouter:
 
         response = await client.get(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status
@@ -90,7 +90,7 @@ class TestGetRouter:
 
         response = await client.get(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
         )
 
         assert response.status_code == 403, response.text

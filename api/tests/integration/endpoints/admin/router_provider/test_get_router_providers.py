@@ -26,7 +26,7 @@ class TestGetRouterProviders:
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
-        response = await client.get(url=_url(router.id), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=_url(router.id), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 200, response.text
         data = response.json()
@@ -41,8 +41,7 @@ class TestGetRouterProviders:
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
-        # Act
-        response = await client.get(url=_url(router.id), headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=_url(router.id), headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

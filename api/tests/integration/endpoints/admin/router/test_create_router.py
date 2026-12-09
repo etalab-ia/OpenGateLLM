@@ -39,7 +39,7 @@ class TestCreateRouter:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(name="test-router-1", aliases=["alias_1", "alias_2"]),
         )
 
@@ -71,7 +71,7 @@ class TestCreateRouter:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
