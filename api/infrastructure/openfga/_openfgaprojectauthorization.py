@@ -1,0 +1,16 @@
+from api.domain.authorization.entities import AuthorizationObject, ProjectRelation, RelationTuple
+from api.domain.project import ProjectAuthorization
+from api.infrastructure.openfga._openfgaauthorizationclient import OpenFgaAuthorizationClient
+
+
+class OpenFgaProjectAuthorization(ProjectAuthorization):
+    def __init__(self, openfga_client: OpenFgaAuthorizationClient):
+        self.openfga_client = openfga_client
+
+    async def register_project(self, project_id: int, organization_id: int) -> None:
+        organization_subject = AuthorizationObject.organization(organization_id)
+        project_object = AuthorizationObject.project(project_id)
+
+        relation_tuple = RelationTuple(subject=organization_subject, relation=ProjectRelation.ORGANIZATION, object=project_object)
+
+        await self.openfga_client.write_relation(relation_tuple)

@@ -33,3 +33,7 @@ type organization
     define can_read: user or admin from platform
     define can_update: admin from platform
     define can_delete: admin from platform
+
+type project
+  relations
+    define organization: [organization]
