@@ -61,7 +61,7 @@ class TestDeleteRouterProvider:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.delete(url=_url(provider.router.id, provider.id), headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.delete(url=_url(provider.router.id, provider.id), headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

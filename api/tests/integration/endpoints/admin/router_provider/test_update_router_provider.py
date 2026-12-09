@@ -82,7 +82,7 @@ class TestUpdateRouterProvider:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.patch(url=_url(provider.router.id, provider.id), headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.patch(url=_url(provider.router.id, provider.id), headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text
@@ -118,7 +118,7 @@ class TestUpdateRouterProviderKeyChange:
         mock_update_provider_use_case.execute.return_value = UpdateProviderUseCaseSuccess(ProviderFactory())
 
         # Act
-        response = await client.patch(url=_url(1, 1), headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(**key_in_body))
+        response = await client.patch(url=_url(1, 1), headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(**key_in_body))
 
         # Assert
         assert response.status_code == 200, response.text
