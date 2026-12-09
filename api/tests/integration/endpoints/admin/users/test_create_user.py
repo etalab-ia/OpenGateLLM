@@ -1,17 +1,16 @@
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, create_autospec
+from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
+from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
-from api.dependencies import _get_organization_authorization, _get_user_authorization, create_user_use_case_factory
-from api.domain.organization import OrganizationAuthorization
+from api.dependencies import create_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user import UserAuthorization
-from api.domain.user.errors import UserAlreadyExistsError, UserCannotCreateUserError
+from api.domain.user.errors import UserAlreadyExistsError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import User as UserTable
 from api.tests.helpers import create_key
@@ -34,16 +33,12 @@ def _valid_body(role_id: int, organization_id: int = 1, **overrides) -> dict:
 @pytest.mark.asyncio(loop_scope="session")
 class TestCreateUser:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, app, db_session):
-        self.admin_user = UserSQLFactory(admin_user=True)
+    async def setup(self, db_session, grant_platform_admin):
+        self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
-        self.mock_user_authorization = create_autospec(UserAuthorization, instance=True, spec_set=True)
-        self.mock_user_authorization.can_create_user.return_value = True
-        app.dependency_overrides[_get_user_authorization] = lambda: self.mock_user_authorization
-        self.mock_organization_authorization = create_autospec(OrganizationAuthorization, instance=True, spec_set=True)
-        app.dependency_overrides[_get_organization_authorization] = lambda: self.mock_organization_authorization
+        await grant_platform_admin(self.admin_user.id)
 
-    async def test_happy_path(self, client: AsyncClient, db_session):
+    async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
         role = RoleSQLFactory()
         organization = OrganizationSQLFactory()
         await db_session.flush()
@@ -63,7 +58,8 @@ class TestCreateUser:
         assert data["expires"] is None
         assert isinstance(data["created"], int)
         assert isinstance(data["updated"], int)
-        self.mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=organization.id, user_id=data["id"])
+        memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{data['id']}", relation="user", object="organization:"))
+        assert [membership.key.object for membership in memberships.tuples] == [f"organization:{organization.id}"]
 
     @pytest.mark.parametrize(
         "expires_delta",
@@ -175,11 +171,6 @@ class TestCreateUser:
                 404,
                 "Organization 99 not found.",
             ),
-            (
-                UserCannotCreateUserError(user_id=42),
-                403,
-                "User 42 is not allowed to perform this action.",
-            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -199,7 +190,6 @@ class TestCreateUser:
     async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
-        self.mock_user_authorization.can_create_user.return_value = False
 
         response = await client.post(
             url=URL,

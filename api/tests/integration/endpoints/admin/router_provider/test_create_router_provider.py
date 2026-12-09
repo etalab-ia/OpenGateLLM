@@ -18,7 +18,6 @@ from api.domain.provider.errors import (
     ProviderAlreadyExistsError,
     ProviderInvalidResponseError,
     ProviderNotReachableError,
-    UserCannotUpdateProviderError,
 )
 from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterNotFoundError
@@ -45,13 +44,14 @@ def _valid_body(**overrides) -> dict:
 class TestCreateRouterProvider:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
-        self.admin_user = UserSQLFactory(admin_user=True)
+        self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
     @respx.mock
-    async def test_should_create_the_provider_under_the_router_of_the_path(self, client: AsyncClient, db_session, mock_provider_authorization):
+    async def test_should_create_the_provider_under_the_router_of_the_path(self, client: AsyncClient, db_session, grant_platform_admin):
         router = RouterSQLFactory(user=self.admin_user, type=RouterType.TEXT_GENERATION)
         await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
         mock_models_responses(
             respx_mock=respx,
             provider_type=ProviderType.ALBERT,
@@ -68,7 +68,6 @@ class TestCreateRouterProvider:
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
         [
-            (UserCannotUpdateProviderError(user_id=7), 403, "User 7 is not allowed to perform this action."),
             (RouterNotFoundError(id=1), 404, "Model router 1 not found."),
             (
                 InvalidProviderTypeError(provider_type="tei", router_type="text-generation"),
@@ -117,6 +116,20 @@ class TestCreateRouterProvider:
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
+
+    @pytest.mark.usefixtures("openfga_client")
+    async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
+        # Arrange
+        router = RouterSQLFactory()
+        regular_user = UserSQLFactory(regular_user=True)
+        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+
+        # Act
+        response = await client.post(url=_url(router.id), headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+
+        # Assert
+        assert response.status_code == 403, response.text
+        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",

@@ -17,7 +17,6 @@ from api.domain.provider.errors import (
     ProviderInvalidResponseError,
     ProviderNotFoundError,
     ProviderNotReachableError,
-    UserCannotUpdateProviderError,
 )
 from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
@@ -48,7 +47,7 @@ def mock_update_provider_use_case(app):
 
 @pytest.fixture
 def admin_user(db_session):
-    return UserSQLFactory(admin_user=True)
+    return UserSQLFactory()
 
 
 @pytest_asyncio.fixture
@@ -59,12 +58,13 @@ async def admin_key(db_session, admin_user):
 @pytest.mark.asyncio(loop_scope="session")
 class TestUpdateRouterProvider:
     async def test_should_update_the_provider_when_it_belongs_to_the_router_of_the_path(
-        self, client: AsyncClient, db_session, admin_user, admin_key, mock_provider_authorization
+        self, client: AsyncClient, db_session, admin_user, admin_key, grant_platform_admin
     ):
         # Arrange
         router = RouterSQLFactory(user=admin_user)
         provider = ProviderSQLFactory(router=router, user=admin_user, timeout=30, qos_limit=3)
         await db_session.flush()
+        await grant_platform_admin(admin_user.id)
 
         # Act
         response = await client.patch(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body())
@@ -74,6 +74,20 @@ class TestUpdateRouterProvider:
         data = response.json()
         assert (data["router_id"], data["timeout"], data["qos_limit"]) == (router.id, 120, 5)
         assert "key" not in data
+
+    @pytest.mark.usefixtures("openfga_client")
+    async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
+        # Arrange
+        provider = ProviderSQLFactory()
+        regular_user = UserSQLFactory(regular_user=True)
+        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+
+        # Act
+        response = await client.patch(url=_url(provider.router.id, provider.id), headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+
+        # Assert
+        assert response.status_code == 403, response.text
+        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
@@ -118,7 +132,6 @@ class TestUpdateRouterProviderErrorMapping:
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
         [
-            (UserCannotUpdateProviderError(user_id=7), 403, "User 7 is not allowed to perform this action."),
             (ProviderNotFoundError(id=1), 404, "Model provider 1 not found."),
             (
                 ProviderNotReachableError(model_name="my-model", status_code=500, detail="error_detail"),

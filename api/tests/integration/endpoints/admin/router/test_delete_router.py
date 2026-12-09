@@ -1,12 +1,11 @@
-from unittest.mock import AsyncMock, create_autospec
+from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.dependencies import _get_router_authorization, delete_router_use_case_factory
-from api.domain.router import RouterAuthorization
-from api.domain.router.errors import RouterNotFoundError, UserCannotDeleteRouterError
+from api.dependencies import delete_router_use_case_factory
+from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import RouterSQLFactory, UserSQLFactory
@@ -18,20 +17,13 @@ URL = f"/v1{EndpointRoute.ADMIN_ROUTERS}"
 class TestDeleteRouter:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
-        self.admin_user = UserSQLFactory(admin_user=True)
+        self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    @pytest.fixture
-    def mock_router_authorization(self, app):
-        # No OpenFGA server in the tests: the port answers in its place.
-        mock_authorization = create_autospec(RouterAuthorization, instance=True, spec_set=True)
-        mock_authorization.can_delete_router.return_value = True
-        app.dependency_overrides[_get_router_authorization] = lambda: mock_authorization
-        return mock_authorization
-
-    async def test_should_return_the_router_when_the_user_is_allowed_to_delete_it(self, client: AsyncClient, db_session, mock_router_authorization):
+    async def test_should_return_the_router_when_the_user_is_allowed_to_delete_it(self, client: AsyncClient, db_session, grant_platform_admin):
         router = RouterSQLFactory(user=self.admin_user)
         await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
 
         response = await client.delete(
             url=f"{URL}/{router.id}",
@@ -39,7 +31,6 @@ class TestDeleteRouter:
         )
 
         assert response.status_code == 200, response.text
-        mock_router_authorization.can_delete_router.assert_awaited_once_with(user_id=self.admin_user.id, router_id=router.id)
         data = response.json()
         assert data["id"] == router.id
         assert data["object"] == "router"
@@ -51,11 +42,6 @@ class TestDeleteRouter:
                 RouterNotFoundError(id=1),
                 404,
                 "Model router 1 not found.",
-            ),
-            (
-                UserCannotDeleteRouterError(user_id=7),
-                403,
-                "User 7 is not allowed to perform this action.",
             ),
         ],
     )
@@ -71,6 +57,20 @@ class TestDeleteRouter:
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
+
+    @pytest.mark.usefixtures("openfga_client")
+    async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
+        # Arrange
+        router = RouterSQLFactory()
+        regular_user = UserSQLFactory(regular_user=True)
+        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+
+        # Act
+        response = await client.delete(url=f"{URL}/{router.id}", headers={"Authorization": f"Bearer {key.token}"})
+
+        # Assert
+        assert response.status_code == 403, response.text
+        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",

@@ -1,16 +1,16 @@
 import datetime as dt
-from unittest.mock import AsyncMock, create_autospec
+from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
+from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
 
-from api.dependencies import _get_organization_authorization, _get_user_authorization, update_user_use_case_factory
-from api.domain.organization import OrganizationAuthorization
+from api.dependencies import update_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user import UserAuthorization
-from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserCannotUpdateUserError, UserNotFoundError
+from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
@@ -34,20 +34,16 @@ def _valid_body(**overrides) -> dict:
 @pytest.mark.asyncio(loop_scope="session")
 class TestUpdateUser:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, app, db_session):
-        self.admin_user = UserSQLFactory(admin_user=True)
+    async def setup(self, db_session, grant_platform_admin):
+        self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
-        self.mock_user_authorization = create_autospec(UserAuthorization, instance=True, spec_set=True)
-        self.mock_user_authorization.can_update_user.return_value = True
-        app.dependency_overrides[_get_user_authorization] = lambda: self.mock_user_authorization
-        self.mock_organization_authorization = create_autospec(OrganizationAuthorization, instance=True, spec_set=True)
-        app.dependency_overrides[_get_organization_authorization] = lambda: self.mock_organization_authorization
+        await grant_platform_admin(self.admin_user.id)
 
-    async def test_happy_path(self, client: AsyncClient, db_session):
+    async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
         user = UserSQLFactory()
         organization = OrganizationSQLFactory()
         await db_session.flush()
-        previous_organization_id = user.organization_id
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")])
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
@@ -63,10 +59,8 @@ class TestUpdateUser:
         assert data["priority"] == 2
         assert data["role_id"] == user.role_id
         assert data["organization_id"] == organization.id
-        self.mock_organization_authorization.remove_organization_user.assert_awaited_once_with(
-            organization_id=previous_organization_id, user_id=user.id
-        )
-        self.mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=organization.id, user_id=user.id)
+        memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="organization:"))
+        assert [membership.key.object for membership in memberships.tuples] == [f"organization:{organization.id}"]
 
     async def test_clears_nullable_fields_sent_as_null(self, client: AsyncClient, db_session):
         user = UserSQLFactory(expires=dt.datetime.now() + dt.timedelta(days=30))
@@ -207,11 +201,6 @@ class TestUpdateUser:
                 401,
                 "Invalid current password.",
             ),
-            (
-                UserCannotUpdateUserError(user_id=42),
-                403,
-                "User 42 is not allowed to perform this action.",
-            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -231,7 +220,6 @@ class TestUpdateUser:
     async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
-        self.mock_user_authorization.can_update_user.return_value = False
 
         response = await client.patch(
             url=f"{URL}/1",

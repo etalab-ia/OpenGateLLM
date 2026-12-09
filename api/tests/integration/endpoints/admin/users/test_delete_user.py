@@ -1,13 +1,13 @@
-from unittest.mock import AsyncMock, create_autospec
+from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
+from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
 
-from api.dependencies import _get_organization_authorization, _get_user_authorization, delete_user_use_case_factory
-from api.domain.organization import OrganizationAuthorization
-from api.domain.user import UserAuthorization
-from api.domain.user.errors import UserCannotDeleteUserError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
+from api.dependencies import delete_user_use_case_factory
+from api.domain.user.errors import UserHasProvidersError, UserHasRoutersError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import UserSQLFactory
@@ -18,19 +18,15 @@ URL = f"/v1{EndpointRoute.ADMIN_USERS}"
 @pytest.mark.asyncio(loop_scope="session")
 class TestDeleteUser:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, app, db_session):
-        self.admin_user = UserSQLFactory(admin_user=True)
+    async def setup(self, db_session, grant_platform_admin):
+        self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
-        self.mock_user_authorization = create_autospec(UserAuthorization, instance=True, spec_set=True)
-        self.mock_user_authorization.can_delete_user.return_value = True
-        app.dependency_overrides[_get_user_authorization] = lambda: self.mock_user_authorization
-        self.mock_organization_authorization = create_autospec(OrganizationAuthorization, instance=True, spec_set=True)
-        app.dependency_overrides[_get_organization_authorization] = lambda: self.mock_organization_authorization
+        await grant_platform_admin(self.admin_user.id)
 
-    async def test_happy_path(self, client: AsyncClient, db_session):
+    async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
         user = UserSQLFactory()
         await db_session.flush()
-        organization_id = user.organization_id
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")])
 
         response = await client.delete(
             url=f"{URL}/{user.id}",
@@ -40,7 +36,8 @@ class TestDeleteUser:
         assert response.status_code == 200, response.text
         data = response.json()
         assert data["id"] == user.id
-        self.mock_organization_authorization.remove_organization_user.assert_awaited_once_with(organization_id=organization_id, user_id=user.id)
+        memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="organization:"))
+        assert memberships.tuples == []
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
@@ -60,11 +57,6 @@ class TestDeleteUser:
                 409,
                 "User 1 still has providers and cannot be removed.",
             ),
-            (
-                UserCannotDeleteUserError(user_id=42),
-                403,
-                "User 42 is not allowed to perform this action.",
-            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -83,7 +75,6 @@ class TestDeleteUser:
     async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
-        self.mock_user_authorization.can_delete_user.return_value = False
 
         response = await client.delete(
             url=f"{URL}/1",

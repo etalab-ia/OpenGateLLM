@@ -1,12 +1,12 @@
 from unittest.mock import create_autospec
 
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
 import pytest
 import pytest_asyncio
 
-from api.dependencies import _get_organization_authorization, get_my_organization_use_case_factory
-from api.domain.organization import OrganizationAuthorization
-from api.domain.organization.errors import OrganizationNotFoundError, UserCannotReadOrganizationError
+from api.dependencies import get_my_organization_use_case_factory
+from api.domain.organization.errors import OrganizationNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
@@ -18,15 +18,14 @@ URL = f"/v1{EndpointRoute.ORGANIZATIONS_ME}"
 @pytest.mark.asyncio(loop_scope="session")
 class TestGetMyOrganization:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, app, db_session):
+    async def setup(self, db_session):
         self.organization = OrganizationSQLFactory(name="my-organization")
         self.user = UserSQLFactory(regular_user=True, organization=self.organization)
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
-        self.mock_organization_authorization = create_autospec(OrganizationAuthorization, instance=True, spec_set=True)
-        self.mock_organization_authorization.can_read_my_organization.return_value = True
-        app.dependency_overrides[_get_organization_authorization] = lambda: self.mock_organization_authorization
 
-    async def test_happy_path(self, client: AsyncClient, db_session):
+    async def test_happy_path(self, client: AsyncClient, db_session, openfga_client, grant_platform_admin):
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{self.user.id}", relation="user", object=f"organization:{self.organization.id}")])
+
         response = await client.get(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
@@ -41,8 +40,12 @@ class TestGetMyOrganization:
         assert isinstance(data["created"], int)
         assert isinstance(data["updated"], int)
 
-        admin_user = UserSQLFactory(admin_user=True)
+        admin_user = UserSQLFactory()
         admin_key = await create_key(db_session, name="admin_key", user=admin_user, never_expires=True)
+        await grant_platform_admin(admin_user.id)
+        await openfga_client.write_tuples(
+            [ClientTuple(user="platform:api", relation="platform", object=f"organization:{admin_user.organization_id}")]
+        )
 
         admin_response = await client.get(
             url=URL,
@@ -55,9 +58,8 @@ class TestGetMyOrganization:
         assert admin_data["id"] == admin_user.organization_id
         assert admin_data["users"] == 1
 
+    @pytest.mark.usefixtures("openfga_client")
     async def test_should_return_403_when_the_user_has_no_user_relation_on_their_organization(self, client: AsyncClient):
-        self.mock_organization_authorization.can_read_my_organization.return_value = False
-
         response = await client.get(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.token}"},
@@ -73,11 +75,6 @@ class TestGetMyOrganization:
                 OrganizationNotFoundError(id=999),
                 404,
                 "Organization 999 not found.",
-            ),
-            (
-                UserCannotReadOrganizationError(user_id=42),
-                403,
-                "User 42 is not allowed to perform this action.",
             ),
         ],
     )
