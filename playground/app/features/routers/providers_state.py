@@ -3,13 +3,13 @@ import pycountry
 import reflex as rx
 
 from app.features.routers.models import PROVIDER_TYPE_LABELS, PROVIDER_TYPES_BY_LABEL, Provider
-from app.features.routers.state import RoutersState
+from app.features.routers.router_page_state import RouterPageState
 from app.shared.components.toasts import httpx_error_toast
 from app.shared.states.entity_state import EntityState
 
 
 class RouterProvidersState(EntityState):
-    """Providers of a router, managed from the router page: the routers list shows them."""
+    """Adding and deleting a provider from the router page: both act at once, then reload the page."""
 
     @rx.var
     def provider_types_list(self) -> list[str]:
@@ -62,7 +62,7 @@ class RouterProvidersState(EntityState):
 
                 self.handle_delete_entity_dialog_change(is_open=False)
                 yield rx.toast.success("Provider deleted successfully", position="bottom-right")
-                yield RoutersState.load_entities
+                yield RouterPageState.load_router
 
         except Exception as e:
             yield httpx_error_toast(exception=e, response=response)
@@ -140,95 +140,10 @@ class RouterProvidersState(EntityState):
             async with self:
                 self.handle_create_entity_dialog_change(is_open=False)
             yield rx.toast.success("Provider created successfully", position="bottom-right")
-            yield RoutersState.load_entities
+            yield RouterPageState.load_router
 
         except Exception as e:
             yield httpx_error_toast(exception=e, response=response)
         finally:
             async with self:
                 self.create_entity_loading = False
-
-    ############################################################
-    # Entity settings
-    ############################################################
-    entity: Provider = Provider()
-    # the API never returns the key: an empty new key keeps the stored one
-    new_key: str = ""
-    remove_key: bool = False
-
-    @rx.event
-    def set_entity_settings(self, entity: Provider):
-        """Set entity settings."""
-        self.entity = entity
-        self.new_key = ""
-        self.remove_key = False
-
-    @rx.event
-    def set_edit_entity_attribut(self, attribute: str, value: str | bool | None):
-        """Set edit entity attributes."""
-        if isinstance(value, str):
-            setattr(self.entity, attribute, value.strip())
-        else:
-            setattr(self.entity, attribute, value)
-
-    @rx.event
-    def set_new_key(self, value: str):
-        self.new_key = value.strip()
-
-    @rx.event
-    def set_remove_key(self, value: bool):
-        self.remove_key = value
-        if value:
-            self.new_key = ""
-
-    @rx.var
-    def is_settings_entity_dialog_open(self) -> bool:
-        """Check if settings dialog should be open."""
-        return self.entity.id is not None
-
-    @rx.event
-    def handle_settings_entity_dialog_change(self, is_open: bool):
-        """Handle settings dialog open/close state change."""
-        if not is_open:
-            self.entity = Provider()
-            self.new_key = ""
-            self.remove_key = False
-
-    # background: a new key makes the API probe the provider, longer than Reflex holds the state lock
-    @rx.event(background=True)
-    async def edit_entity(self):
-        """Update a provider."""
-        async with self:
-            self.edit_entity_loading = True
-            url = f"{self._providers_url(self.entity.router_id)}/{self.entity.id}"
-            headers = {"Authorization": f"Bearer {self._api_key}"}
-            timeout = self.opengatellm_timeout
-            payload = {
-                "timeout": self.entity.timeout,
-                "qos_limit": self.entity.qos_limit if self.entity.qos_limit != "" else None,
-                "model_hosting_zone": self.entity.model_hosting_zone,
-                "model_total_params": self.entity.model_total_params,
-                "model_active_params": self.entity.model_active_params,
-            }
-            # absent keeps the stored key, null removes it, a value replaces it
-            if self.remove_key:
-                payload["key"] = None
-            elif self.new_key:
-                payload["key"] = self.new_key
-
-        response = None
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.patch(url=url, json=payload, headers=headers, timeout=timeout)
-            response.raise_for_status()
-
-            async with self:
-                self.handle_settings_entity_dialog_change(is_open=False)
-            yield rx.toast.success("Provider updated successfully", position="bottom-right")
-            yield RoutersState.load_entities
-
-        except Exception as e:
-            yield httpx_error_toast(exception=e, response=response)
-        finally:
-            async with self:
-                self.edit_entity_loading = False

@@ -1,6 +1,7 @@
 import reflex as rx
 
 from app.core.variables import SPACING_MEDIUM
+from app.features.routers.router_page_state import RouterPageState
 from app.features.routers.state import RoutersState
 from app.shared.components.forms import entity_create_form, entity_form_input_field, entity_form_select_field
 
@@ -10,54 +11,54 @@ def router_settings_form_fields() -> rx.Component:
     return rx.grid(
         entity_form_input_field(
             label="Name",
-            value=RoutersState.entity.name,
-            on_change=lambda value: RoutersState.set_edit_entity_attribut("name", value),
+            value=RouterPageState.page_router.name,
+            on_change=lambda value: RouterPageState.set_router_attribute("name", value),
             tooltip="Router name corresponding to the model will be called by users (e.g., my-model)",
-            disable=RoutersState.edit_entity_loading,
+            disabled=RouterPageState.save_router_loading,
         ),
         entity_form_select_field(
             label="Type",
             items=RoutersState.router_types_list,
-            value=RoutersState.entity.type,
-            on_change=lambda value: RoutersState.set_edit_entity_attribut("type", value),
+            value=RouterPageState.page_router.type,
+            on_change=lambda value: RouterPageState.set_router_attribute("type", value),
             tooltip="Router type corresponds to the type of the model that will be served (e.g., text-generation for LLM)",
-            disable=RoutersState.edit_entity_loading,
+            disabled=RouterPageState.save_router_loading,
         ),
         entity_form_input_field(
             label="Aliases",
-            value=RoutersState.entity.aliases,
-            on_change=lambda value: RoutersState.set_edit_entity_attribut("aliases", value),
+            value=RouterPageState.page_router.aliases,
+            on_change=lambda value: RouterPageState.set_router_attribute("aliases", value),
             type="list",
-            disable=RoutersState.edit_entity_loading,
+            disabled=RouterPageState.save_router_loading,
             placeholder="No aliases",
         ),
         entity_form_input_field(
             label="QoS retries before reject",
-            value=RoutersState.entity.qos_retries_before_reject,
-            on_change=lambda value: RoutersState.set_edit_entity_attribut("qos_retries_before_reject", value),
+            value=RouterPageState.page_router.qos_retries_before_reject,
+            on_change=lambda value: RouterPageState.set_router_attribute("qos_retries_before_reject", value),
             tooltip="Admission retries before a 503. Leave empty for unlimited admission; 0 rejects immediately.",
             placeholder="Unlimited admission",
             type="number",
             min=0,
-            disable=RoutersState.edit_entity_loading,
+            disabled=RouterPageState.save_router_loading,
         ),
         entity_form_input_field(
             label="Prompt tokens cost",
-            value=RoutersState.entity.cost_prompt_tokens,
-            on_change=lambda value: RoutersState.set_edit_entity_attribut("cost_prompt_tokens", value),
+            value=RouterPageState.page_router.cost_prompt_tokens,
+            on_change=lambda value: RouterPageState.set_router_attribute("cost_prompt_tokens", value),
             tooltip="Cost of a million prompt tokens. If 0, no cost is applied.",
             type="number",
             min=0,
-            disable=RoutersState.edit_entity_loading,
+            disabled=RouterPageState.save_router_loading,
         ),
         entity_form_input_field(
             label="Completion tokens cost",
-            value=RoutersState.entity.cost_completion_tokens,
-            on_change=lambda value: RoutersState.set_edit_entity_attribut("cost_completion_tokens", value),
+            value=RouterPageState.page_router.cost_completion_tokens,
+            on_change=lambda value: RouterPageState.set_router_attribute("cost_completion_tokens", value),
             tooltip="Cost of a million completion tokens. If 0, no cost is applied.",
             type="number",
             min=0,
-            disable=RoutersState.edit_entity_loading,
+            disabled=RouterPageState.save_router_loading,
         ),
         columns="2",
         spacing=SPACING_MEDIUM,

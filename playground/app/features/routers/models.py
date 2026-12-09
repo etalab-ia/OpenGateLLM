@@ -28,6 +28,9 @@ class Provider(Entity):
     model_total_params: int | None = 0
     model_active_params: int | None = 0
     created: str | None = None
+    # edits of the router page: the key is never returned, so `key` holds a new one, and `remove_key` asks to remove it
+    remove_key: bool = False
+    errors: list[str] = []
 
     @classmethod
     def from_api(cls, provider: dict) -> "Provider":
@@ -63,3 +66,22 @@ class Router(Entity):
     providers: list[Provider] = []
     created: str | None = None
     updated: str | None = None
+
+    @classmethod
+    def from_api(cls, router: dict, user: str | None = None) -> "Router":
+        """Build a router from the API response, with the name of its owner when the caller knows it."""
+        return cls(
+            id=router["id"],
+            name=router["name"],
+            user=user,
+            type=router["type"],
+            aliases=",".join(router["aliases"]) if router["aliases"] else "",
+            qos_retries_before_reject=router["qos_retries_before_reject"],
+            cost_prompt_tokens=router["cost_prompt_tokens"],
+            cost_completion_tokens=router["cost_completion_tokens"],
+            max_context_length=router["max_context_length"],
+            vector_size=router["vector_size"],
+            providers=[Provider.from_api(provider) for provider in router["providers"]],
+            created=format_datetime(router["created"]),
+            updated=format_datetime(router["updated"]),
+        )
