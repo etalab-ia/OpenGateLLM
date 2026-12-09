@@ -211,7 +211,7 @@
 | api/infrastructure/openfga/\_openfgaauthorizationclient.py                                                      |       22 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgabootstrapauthorization.py                                                   |       22 |        0 |        4 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaorganizationauthorization.py                                                |       51 |        0 |        0 |        0 |    100.00% |           |
-| api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        1 |        0 |        0 |     88.89% |         8 |
+| api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaroleauthorization.py                                                        |       26 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgarouterauthorization.py                                                      |       26 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgauserauthorization.py                                                        |       41 |        0 |        0 |        0 |    100.00% |           |
@@ -287,7 +287,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **8795** |  **496** | **1640** |  **190** | **92.72%** |           |
+| **TOTAL**                                                                                                       | **8795** |  **495** | **1640** |  **190** | **92.73%** |           |
 
 
 ## Setup coverage badge
