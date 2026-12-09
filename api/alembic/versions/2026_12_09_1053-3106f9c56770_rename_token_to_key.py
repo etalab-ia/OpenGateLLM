@@ -1,7 +1,7 @@
 """Rename Token to Key
 
 Revision ID: 3106f9c56770
-Revises: a837d4b78bd9
+Revises: c3f1a7d2e9b4
 Create Date: 2026-12-09 10:53:39.977625
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '3106f9c56770'
-down_revision: Union[str, None] = 'a837d4b78bd9'
+down_revision: Union[str, None] = 'c3f1a7d2e9b4'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
