@@ -1,12 +1,11 @@
-from unittest.mock import AsyncMock, create_autospec
+from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.dependencies import _get_organization_authorization, create_organization_use_case_factory
-from api.domain.organization import OrganizationAuthorization
-from api.domain.organization.errors import OrganizationAlreadyExistsError, UserCannotCreateOrganizationError
+from api.dependencies import create_organization_use_case_factory
+from api.domain.organization.errors import OrganizationAlreadyExistsError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import UserSQLFactory
@@ -24,21 +23,12 @@ def _valid_body(**overrides) -> dict:
 class TestCreateOrganization:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
-        self.admin_user = UserSQLFactory(admin_user=True)
+        self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    @pytest.fixture
-    def mock_organization_authorization(self, app):
-        # No OpenFGA server in the tests: the port answers in its place.
-        mock_authorization = create_autospec(OrganizationAuthorization, instance=True, spec_set=True)
-        mock_authorization.can_create_organization.return_value = True
-        app.dependency_overrides[_get_organization_authorization] = lambda: mock_authorization
-        return mock_authorization
-
-    async def test_should_return_the_organization_when_the_user_is_allowed_to_create_it(
-        self, client: AsyncClient, db_session, mock_organization_authorization
-    ):
+    async def test_should_return_the_organization_when_the_user_is_allowed_to_create_it(self, client: AsyncClient, db_session, grant_platform_admin):
         await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
 
         response = await client.post(
             url=URL,
@@ -63,11 +53,6 @@ class TestCreateOrganization:
                 409,
                 "Organization existing-organization already exists.",
             ),
-            (
-                UserCannotCreateOrganizationError(user_id=7),
-                403,
-                "User 7 is not allowed to perform this action.",
-            ),
         ],
     )
     async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -83,6 +68,19 @@ class TestCreateOrganization:
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
+
+    @pytest.mark.usefixtures("openfga_client")
+    async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
+        # Arrange
+        regular_user = UserSQLFactory(regular_user=True)
+        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+
+        # Act
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+
+        # Assert
+        assert response.status_code == 403, response.text
+        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
