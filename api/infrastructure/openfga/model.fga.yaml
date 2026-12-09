@@ -1,0 +1,83 @@
+name: OpenGateLLM authorization
+model_file: ./model.fga
+
+tuples:
+  - user: user:alice
+    relation: admin
+    object: platform:api
+  - user: platform:api
+    relation: platform
+    object: organization:1
+  - user: platform:other
+    relation: platform
+    object: organization:2
+
+tests:
+  - name: a platform admin has every platform permission
+    check:
+      - user: user:alice
+        object: platform:api
+        assertions:
+          admin: true
+          can_create_organization: true
+          can_read_organization: true
+          can_create_user: true
+          can_read_user: true
+          can_update_user: true
+          can_delete_user: true
+          can_create_router: true
+          can_read_router: true
+          can_update_router: true
+          can_delete_router: true
+          can_create_role: true
+          can_read_role: true
+          can_update_role: true
+          can_delete_role: true
+
+  - name: a user who is not a platform admin has no platform permission
+    check:
+      - user: user:bob
+        object: platform:api
+        assertions:
+          admin: false
+          can_create_organization: false
+          can_read_organization: false
+          can_create_user: false
+          can_read_user: false
+          can_update_user: false
+          can_delete_user: false
+          can_create_router: false
+          can_read_router: false
+          can_update_router: false
+          can_delete_router: false
+          can_create_role: false
+          can_read_role: false
+          can_update_role: false
+          can_delete_role: false
+
+  - name: a platform admin can act on the platform's organizations
+    check:
+      - user: user:alice
+        object: organization:1
+        assertions:
+          can_read: true
+          can_update: true
+          can_delete: true
+
+  - name: a user who is not a platform admin cannot act on organizations
+    check:
+      - user: user:bob
+        object: organization:1
+        assertions:
+          can_read: false
+          can_update: false
+          can_delete: false
+
+  - name: a platform admin cannot act on another platform's organizations
+    check:
+      - user: user:alice
+        object: organization:2
+        assertions:
+          can_read: false
+          can_update: false
+          can_delete: false

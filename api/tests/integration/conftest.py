@@ -8,9 +8,12 @@ import pytest_asyncio
 import redis.asyncio as redis
 
 from api.app import create_app
-from api.dependencies import get_autocommit_postgres_session, get_postgres_session, get_redis_client
+from api.dependencies import _authorization_client, get_autocommit_postgres_session, get_postgres_session, get_redis_client
+from api.domain.authorization import AuthorizationClient
 from api.infrastructure.configuration import Configuration, Dependencies, Settings, get_configuration
+from api.infrastructure.openfga import OpenFgaAuthorizationClient
 from api.tests.helpers import TEST_AUTH_SECRET_KEY
+from api.tests.integration.openfgafixtures import openfga_client, openfga_model, test_openfga_client  # noqa: F401
 from api.tests.integration.postgresfixtures import db_session, shared_test_session, test_postgres_engine  # noqa: F401
 from api.tests.integration.redisfixtures import (  # noqa: F401
     _reset_redis_between_tests,
@@ -61,7 +64,7 @@ def pytest_addoption(parser):
 
 
 @pytest.fixture(scope="session")
-def create_test_app(test_redis_pool) -> Callable[[Configuration], FastAPI]:  # noqa: F811
+def create_test_app(test_redis_pool, test_openfga_client) -> Callable[[Configuration], FastAPI]:  # noqa: F811
     def create(configuration: Configuration) -> FastAPI:
         test_app = create_app(configuration, skip_lifespan=True)
 
@@ -83,9 +86,13 @@ def create_test_app(test_redis_pool) -> Callable[[Configuration], FastAPI]:  # n
             finally:
                 await client.aclose()
 
+        def override_authorization_client() -> AuthorizationClient:
+            return OpenFgaAuthorizationClient(client=test_openfga_client)
+
         test_app.dependency_overrides[get_postgres_session] = override_get_postgres_session
         test_app.dependency_overrides[get_autocommit_postgres_session] = override_get_postgres_session
         test_app.dependency_overrides[get_redis_client] = override_get_redis_client
+        test_app.dependency_overrides[_authorization_client] = override_authorization_client
         return test_app
 
     return create

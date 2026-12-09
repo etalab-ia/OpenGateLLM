@@ -61,7 +61,13 @@ jobs:
 
       - name: Set up Docker Compose
         run: |
-          docker compose --file compose.example.yml up --detach --quiet-pull --wait postgres redis
+          docker compose --file compose.example.yml up --detach --quiet-pull --wait postgres redis openfga
+
+      - name: Install the fga CLI
+        run: curl -fsSL https://github.com/openfga/cli/releases/download/v0.9.0/fga_0.9.0_linux_amd64.tar.gz | sudo tar -xz -C /usr/local/bin fga
+
+      - name: Test the OpenFGA model
+        run: fga model test --tests api/infrastructure/openfga/model.fga.yaml
 
       - name: Run tests
         run: |
