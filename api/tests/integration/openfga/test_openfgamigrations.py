@@ -5,7 +5,7 @@ from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
 
-from api.infrastructure.openfga.migrations import OpenFgaMigrationClient, m001_platform_admins, m002_organizations_platform
+from api.infrastructure.openfga.migrations import OpenFgaMigrationClient, m001_platform_admins, m002_organizations_platform, m003_organizations_users
 from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
 from api.tests.integration.openfgafixtures import TEST_OPENFGA_API_TOKEN, TEST_OPENFGA_URL
 
@@ -133,4 +133,47 @@ async def test_should_attach_no_organization_when_dry_run(db_session, postgres_c
 
     # Assert
     assert report == {"organizations_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_write_the_user_on_their_organization(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    user = UserSQLFactory()
+    await db_session.flush()
+
+    # Act
+    report = await m003_organizations_users.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"users_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == [(f"user:{user.id}", "user", f"organization:{user.organization_id}")]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_skip_the_user_when_already_in_the_organization(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    user = UserSQLFactory()
+    await db_session.flush()
+    await openfga_client.write_tuples([ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")])
+
+    # Act
+    report = await m003_organizations_users.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"users_found": 1, "granted": 0, "already_granted": 1}
+    assert await read_stored_relations(openfga_client) == [(f"user:{user.id}", "user", f"organization:{user.organization_id}")]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_write_no_user_when_dry_run(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    UserSQLFactory()
+    await db_session.flush()
+
+    # Act
+    report = await m003_organizations_users.run(connection=postgres_connection, openfga=migration_client, dry_run=True)
+
+    # Assert
+    assert report == {"users_found": 1, "granted": 1, "already_granted": 0}
     assert await read_stored_relations(openfga_client) == []
