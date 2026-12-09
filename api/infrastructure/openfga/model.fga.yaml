@@ -39,6 +39,10 @@ tests:
           can_read_role: true
           can_update_role: true
           can_delete_role: true
+          can_create_plan: true
+          can_read_plan: true
+          can_update_plan: true
+          can_delete_plan: true
 
   - name: a user who is not a platform admin has no platform permission
     check:
@@ -60,6 +64,10 @@ tests:
           can_read_role: false
           can_update_role: false
           can_delete_role: false
+          can_create_plan: false
+          can_read_plan: false
+          can_update_plan: false
+          can_delete_plan: false
 
   - name: a platform admin can act on the platform's organizations
     check:

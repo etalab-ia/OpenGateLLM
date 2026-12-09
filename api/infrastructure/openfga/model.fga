@@ -25,6 +25,11 @@ type platform
     define can_update_role: admin
     define can_delete_role: admin
 
+    define can_create_plan: admin
+    define can_read_plan: admin
+    define can_update_plan: admin
+    define can_delete_plan: admin
+
 type organization
   relations
     define platform: [platform]
