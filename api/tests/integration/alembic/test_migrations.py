@@ -100,7 +100,7 @@ def _insert_a_row_in_every_table(engine: Engine) -> None:
             PermissionSQLFactory(role=user.role, permission=permission)
         LimitSQLFactory(role=user.role, router=router)
         PlanPolicySQLFactory(plan=PlanSQLFactory(), router=router)
-        UsageSQLFactory(user=user, token_id=key.id, router_id=router.id, provider_id=provider.id)
+        UsageSQLFactory(user=user, key_id=key.id, router_id=router.id, provider_id=provider.id)
         session.commit()
 
         empty_tables = [table.name for table in Base.metadata.sorted_tables if session.scalar(select(func.count()).select_from(table)) == 0]

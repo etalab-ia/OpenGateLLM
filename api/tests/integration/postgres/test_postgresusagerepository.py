@@ -94,8 +94,8 @@ class TestSaveRecord:
         assert row.created == CREATED
         assert row.user_id == key.user.id
         assert row.user_email == key.user.email
-        assert row.token_id == key.id
-        assert row.token_name == key.name
+        assert row.key_id == key.id
+        assert row.key_name == key.name
         assert row.router_id == provider.router.id
         assert row.router_name == provider.router.name
         assert row.provider_id == provider.id
@@ -323,8 +323,8 @@ class TestGetUsageBucketsPage:
         matching_key = KeySQLFactory(user=user, name="matching-key")
         other_key = KeySQLFactory(user=user, name="other-key")
         await db_session.flush()
-        UsageSQLFactory(user=user, created=DAY.replace(hour=12), token_id=matching_key.id, prompt_tokens=10, total_tokens=10)
-        UsageSQLFactory(user=user, created=DAY.replace(hour=13), token_id=other_key.id, prompt_tokens=4, total_tokens=4)
+        UsageSQLFactory(user=user, created=DAY.replace(hour=12), key_id=matching_key.id, prompt_tokens=10, total_tokens=10)
+        UsageSQLFactory(user=user, created=DAY.replace(hour=13), key_id=other_key.id, prompt_tokens=4, total_tokens=4)
         await db_session.flush()
 
         start_time, end_time = _window()

@@ -35,7 +35,7 @@ class TestUpdateOrganization:
 
         response = await client.patch(
             url=f"{URL}/{organization.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "renamed"},
         )
 
@@ -67,7 +67,7 @@ class TestUpdateOrganization:
 
         response = await client.patch(
             url=f"{URL}/999",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "whatever"},
         )
 

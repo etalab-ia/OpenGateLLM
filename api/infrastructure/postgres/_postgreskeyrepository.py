@@ -23,7 +23,7 @@ class PostgresKeyRepository(KeyRepository):
             id=row.id,
             name=row.name,
             user_id=row.user_id,
-            value=value if value is not None else row.token,
+            value=value if value is not None else row.value,
             expires=row.expires,
             created=row.created,
             revoked=row.revoked,
@@ -84,7 +84,7 @@ class PostgresKeyRepository(KeyRepository):
         value = self.key_encoder.encode_token(user_id=user_id, key_id=row.id, expires=expire)
         registered_value = f"{value[:8]}...{value[-8:]}"
 
-        await self.postgres_session.execute(update(KeyTable).values(token=registered_value).where(KeyTable.id == row.id))
+        await self.postgres_session.execute(update(KeyTable).values(value=registered_value).where(KeyTable.id == row.id))
 
         return self._row_to_key(row, value=value)
 

@@ -30,7 +30,7 @@ class TestGetUsages:
         UsageSQLFactory(
             user=self.user,
             router_name="model-a",
-            token_id=self.key.id,
+            key_id=self.key.id,
             endpoint="/v1/chat/completions",
             created=DAY.replace(hour=10),
             prompt_tokens=10,
@@ -43,7 +43,7 @@ class TestGetUsages:
         UsageSQLFactory(
             user=self.user,
             router_name="model-a",
-            token_id=self.key.id,
+            key_id=self.key.id,
             endpoint="/v1/chat/completions",
             created=DAY.replace(hour=18),
             prompt_tokens=5,
@@ -71,7 +71,7 @@ class TestGetUsages:
 
         response = await client.get(
             url=url,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             params={"start_time": _unix(DAY), "end_time": _unix(NEXT_DAY + timedelta(days=1)), "limit": 10},
         )
 

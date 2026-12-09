@@ -28,7 +28,7 @@ class TestGetMyOrganization:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -49,7 +49,7 @@ class TestGetMyOrganization:
 
         admin_response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
         )
 
         assert admin_response.status_code == 200, admin_response.text
@@ -85,7 +85,7 @@ class TestGetMyOrganization:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status

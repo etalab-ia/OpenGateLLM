@@ -38,7 +38,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(
                 name="updated-role",
                 permissions=[PermissionType.PROVIDE_MODELS],
@@ -64,7 +64,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(permissions=[], limits=[]),
         )
 
@@ -79,7 +79,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "updated-role"},
         )
 
@@ -107,7 +107,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
