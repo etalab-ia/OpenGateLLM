@@ -9,7 +9,7 @@ from api.domain.key.errors import KeyNotFoundError
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.jwt import JwtKeyEncoder
 from api.infrastructure.postgres import PostgresKeyRepository
-from api.infrastructure.postgres.models import Token as KeyTable
+from api.infrastructure.postgres.models import Key as KeyTable
 from api.tests.helpers import TEST_AUTH_SECRET_KEY
 from api.tests.integration.factories.sql import KeySQLFactory, UserSQLFactory
 
@@ -29,11 +29,11 @@ def repository(db_session, key_encoder):
     return PostgresKeyRepository(key_encoder=key_encoder, postgres_session=db_session)
 
 
-async def _assert_stored_token_is_masked(db_session, key: Key) -> None:
+async def _assert_stored_value_is_masked(db_session, key: Key) -> None:
     stored = await db_session.scalar(select(KeyTable).where(KeyTable.id == key.id))
     registered_value = f"{key.value[:8]}...{key.value[-8:]}"
-    assert stored.token == registered_value
-    assert stored.token != key.value
+    assert stored.value == registered_value
+    assert stored.value != key.value
 
 
 def _assert_jwt_claims(key: Key, *, key_encoder: JwtKeyEncoder, user_id: int, expires: datetime | None) -> None:
@@ -45,38 +45,38 @@ def _assert_jwt_claims(key: Key, *, key_encoder: JwtKeyEncoder, user_id: int, ex
 
 @pytest.mark.asyncio(loop_scope="session")
 class TestGetKeyById:
-    async def test_get_key_by_id_should_return_key_when_token_exists(self, repository, db_session):
+    async def test_get_key_by_id_should_return_key_when_key_exists(self, repository, db_session):
         # Arrange
         user = UserSQLFactory()
         expires_at = datetime(2030, 1, 1, 12, 0, 0)
-        token = KeySQLFactory(user=user, expires=expires_at, name="my-key")
+        key_row = KeySQLFactory(user=user, expires=expires_at, name="my-key")
         await db_session.flush()
 
         # Act
-        result = await repository.get_key_by_id(key_id=token.id)
+        result = await repository.get_key_by_id(key_id=key_row.id)
 
         # Assert
         assert isinstance(result, Key)
-        assert result.id == token.id
+        assert result.id == key_row.id
         assert result.name == "my-key"
         assert result.user_id == user.id
 
-    async def test_get_key_by_id_should_return_key_with_none_expires_when_token_never_expires(self, repository, db_session):
+    async def test_get_key_by_id_should_return_key_with_none_expires_when_key_never_expires(self, repository, db_session):
         # Arrange
         user = UserSQLFactory()
-        token = KeySQLFactory(user=user, never_expires=True)
+        key_row = KeySQLFactory(user=user, never_expires=True)
         await db_session.flush()
 
         # Act
-        result = await repository.get_key_by_id(key_id=token.id)
+        result = await repository.get_key_by_id(key_id=key_row.id)
 
         # Assert
         assert isinstance(result, Key)
-        assert result.id == token.id
+        assert result.id == key_row.id
         assert result.user_id == user.id
         assert result.expires is None
 
-    async def test_get_key_by_id_should_return_key_not_found_when_token_does_not_exist(self, repository, db_session):
+    async def test_get_key_by_id_should_return_key_not_found_when_key_does_not_exist(self, repository, db_session):
         # Act
         result = await repository.get_key_by_id(key_id=999999)
 
@@ -203,7 +203,7 @@ class TestCreateKey:
         assert result.revoked is False
         assert isinstance(result.id, int)
         _assert_jwt_claims(result, key_encoder=key_encoder, user_id=user.id, expires=None)
-        await _assert_stored_token_is_masked(db_session, result)
+        await _assert_stored_value_is_masked(db_session, result)
 
     async def test_create_key_should_return_key_with_expiration(self, repository, db_session, key_encoder):
         # Arrange
@@ -219,7 +219,7 @@ class TestCreateKey:
         assert result.name == "expiring-key"
         assert result.expires == expires_at
         _assert_jwt_claims(result, key_encoder=key_encoder, user_id=user.id, expires=expires_at)
-        await _assert_stored_token_is_masked(db_session, result)
+        await _assert_stored_value_is_masked(db_session, result)
 
     async def test_create_key_should_return_user_not_found_error_when_user_does_not_exist(self, repository, db_session):
         # Act
@@ -258,7 +258,7 @@ class TestUpsertKey:
         assert result.user_id == user.id
         assert result.value.startswith("sk-")
         _assert_jwt_claims(result, key_encoder=key_encoder, user_id=user.id, expires=None)
-        await _assert_stored_token_is_masked(db_session, result)
+        await _assert_stored_value_is_masked(db_session, result)
 
     async def test_upsert_key_should_update_existing_key(self, repository, db_session, key_encoder):
         # Arrange
@@ -275,7 +275,7 @@ class TestUpsertKey:
         assert result.id == created.id
         assert result.expires == expires_at
         _assert_jwt_claims(result, key_encoder=key_encoder, user_id=user.id, expires=expires_at)
-        await _assert_stored_token_is_masked(db_session, result)
+        await _assert_stored_value_is_masked(db_session, result)
 
     async def test_upsert_key_should_return_user_not_found_error_when_user_does_not_exist(self, repository, db_session):
         # Act
@@ -302,17 +302,17 @@ class TestUpsertKey:
 class TestUpdateKey:
     async def test_update_key_should_set_name(self, repository, db_session):
         user = UserSQLFactory()
-        token = KeySQLFactory(user=user, name="old-name", never_expires=True)
+        key_row = KeySQLFactory(user=user, name="old-name", never_expires=True)
         await db_session.flush()
-        key = await repository.get_key_by_id(token.id)
+        key = await repository.get_key_by_id(key_row.id)
         assert isinstance(key, Key)
 
         result = await repository.update_key(key.with_name("new-name"))
 
         assert isinstance(result, Key)
-        assert result.id == token.id
+        assert result.id == key_row.id
         assert result.name == "new-name"
-        stored = await db_session.scalar(select(KeyTable).where(KeyTable.id == token.id))
+        stored = await db_session.scalar(select(KeyTable).where(KeyTable.id == key_row.id))
         assert stored.name == "new-name"
 
     async def test_update_key_should_return_key_not_found_when_key_does_not_exist(self, repository):
@@ -337,9 +337,9 @@ class TestDeleteKey:
     async def test_delete_key_should_return_key_and_revoke_it_when_key_exists(self, repository, db_session):
         # Arrange
         user = UserSQLFactory()
-        token = KeySQLFactory(user=user, name="to-delete", never_expires=True)
+        key_row = KeySQLFactory(user=user, name="to-delete", never_expires=True)
         await db_session.flush()
-        key_id = token.id
+        key_id = key_row.id
 
         # Act
         result = await repository.delete_key(key_id=key_id)
@@ -365,9 +365,9 @@ class TestDeleteKey:
     async def test_delete_key_should_return_key_and_revoke_it_when_user_id_matches(self, repository, db_session):
         # Arrange
         user = UserSQLFactory()
-        token = KeySQLFactory(user=user, name="owned-key", never_expires=True)
+        key_row = KeySQLFactory(user=user, name="owned-key", never_expires=True)
         await db_session.flush()
-        key_id = token.id
+        key_id = key_row.id
 
         # Act
         result = await repository.delete_key(key_id=key_id, user_id=user.id)
@@ -383,9 +383,9 @@ class TestDeleteKey:
         # Arrange
         owner = UserSQLFactory()
         other_user = UserSQLFactory()
-        token = KeySQLFactory(user=owner, name="owned-key", never_expires=True)
+        key_row = KeySQLFactory(user=owner, name="owned-key", never_expires=True)
         await db_session.flush()
-        key_id = token.id
+        key_id = key_row.id
 
         # Act
         result = await repository.delete_key(key_id=key_id, user_id=other_user.id)

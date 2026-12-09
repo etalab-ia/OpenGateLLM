@@ -9,7 +9,7 @@ from api.infrastructure.fastapi.schemas import UnixTimestamp
 
 class CreateKeyBody(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Name of the key.", examples=["key-1"])]  # fmt: off
-    user: Annotated[int, Field(description="User ID to create the token for another user (by default, the current user). Required CREATE_USER permission.")]  # fmt: off
+    user: Annotated[int, Field(description="User ID to create the key for another user (by default, the current user). Required CREATE_USER permission.")]  # fmt: off
     expires: Annotated[int | None, Field(default=None, description="Expiration time, as Unix timestamp. If None, the key never expires.")]
 
     @field_validator("expires", mode="after")
