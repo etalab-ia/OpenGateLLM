@@ -9,7 +9,7 @@ from api.domain.key.entities import Key, KeyPage, KeyStatus
 from api.domain.key.errors import KeyNotFoundError
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
-from api.infrastructure.postgres.models import Token as KeyTable
+from api.infrastructure.postgres.models import Key as KeyTable
 
 
 class PostgresKeyRepository(KeyRepository):
@@ -77,7 +77,7 @@ class PostgresKeyRepository(KeyRepository):
             result = await self.postgres_session.execute(insert(KeyTable).values(user_id=user_id, name=name, expires=expire).returning(KeyTable))
             row = result.scalar_one()
         except IntegrityError as e:
-            if "token_user_id_fkey" in str(e.orig):
+            if "key_user_id_fkey" in str(e.orig):
                 return UserNotFoundError(id=user_id)
             raise
 
