@@ -17,8 +17,8 @@ from app.features.routers.providers_state import RouterProvidersState
 from app.features.routers.router_page_state import RouterPageState
 
 
-def _save_button(label: str, on_click: rx.EventHandler, loading: rx.Var[bool], **kwargs) -> rx.Component:
-    return rx.button(rx.cond(loading, rx.spinner(size=SIZE_MEDIUM), label), on_click=on_click, disabled=loading, **kwargs)
+def _save_button(label: str, on_click: rx.EventHandler, loading: rx.Var[bool], disabled: rx.Var[bool] | bool = False) -> rx.Component:
+    return rx.button(rx.cond(loading, rx.spinner(size=SIZE_MEDIUM), label), on_click=on_click, disabled=loading | disabled)
 
 
 def router_settings_card() -> rx.Component:
@@ -41,7 +41,8 @@ def router_settings_card() -> rx.Component:
 
 
 def _capability(label: str, value: rx.Var) -> rx.Component:
-    return rx.text(label + ": " + rx.cond(value, value.to(str), "—"), size=TEXT_SIZE_LABEL, color=rx.color("mauve", 11))
+    """A capability of the model, shown only when the router has one: a text-generation model has no vector size."""
+    return rx.cond(value, rx.badge(label + ": " + value.to(str), variant="soft"))
 
 
 def router_capabilities() -> rx.Component:
@@ -50,7 +51,7 @@ def router_capabilities() -> rx.Component:
         rx.hstack(
             _capability("Max context length", RouterPageState.page_router.max_context_length),
             _capability("Vector size", RouterPageState.page_router.vector_size),
-            spacing="4",
+            spacing=SPACING_SMALL,
         ),
         content="Probed on the first provider of the router: every other provider must match them.",
     )
@@ -60,29 +61,39 @@ def _is_expanded(provider: Provider) -> rx.Var[bool]:
     return RouterPageState.expanded_provider_ids.contains(provider.id)
 
 
+def _qos_limit_summary(provider: Provider) -> rx.Var[str]:
+    # the field holds "" once cleared in the form, and 0 closes the provider
+    qos_limit = provider.qos_limit.to(str)
+    return rx.cond((provider.qos_limit == None) | (qos_limit == ""), "no limit", rx.cond(qos_limit == "0", "closed", qos_limit))  # noqa: E711
+
+
 def provider_row(provider: Provider) -> rx.Component:
-    """A provider of the router: expanding it shows its fields, and the refusals of the last save."""
+    """A provider of the router: a click on its line shows its fields, and the refusals of the last save."""
     return rx.box(
         rx.hstack(
-            rx.icon_button(
-                rx.cond(_is_expanded(provider), rx.icon("chevron-down", size=ICON_SIZE_MEDIUM), rx.icon("chevron-right", size=ICON_SIZE_MEDIUM)),
-                on_click=RouterPageState.toggle_provider(provider.id),
-                variant="ghost",
-                color_scheme="gray",
-                aria_label="Show the provider settings",
-            ),
+            rx.cond(_is_expanded(provider), rx.icon("chevron-down", size=ICON_SIZE_MEDIUM), rx.icon("chevron-right", size=ICON_SIZE_MEDIUM)),
             rx.vstack(
                 rx.hstack(
                     rx.text(provider.model_name, size=TEXT_SIZE_MEDIUM, weight="bold", color=rx.color("mauve", 12)),
-                    rx.tooltip(rx.badge(provider.id.to(str), variant="soft", color_scheme="blue"), content="ID"),
+                    rx.badge("ID " + provider.id.to(str), variant="soft", color_scheme="blue"),
                     rx.badge(provider.type, variant="soft", color_scheme="gray"),
+                    rx.cond(RouterPageState.unsaved_provider_ids.contains(provider.id), rx.badge("Unsaved", variant="soft", color_scheme="orange")),
                     rx.cond(
                         (provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")
                     ),
                     spacing=SPACING_SMALL,
                     align="center",
                 ),
-                rx.text(f"{provider.url} • Created: {provider.created}", size=TEXT_SIZE_LABEL, color=rx.color("mauve", 9)),
+                rx.text(
+                    rx.cond(provider.url, provider.url, "No url")
+                    + " • QoS: "
+                    + _qos_limit_summary(provider)
+                    + " • Timeout: "
+                    + provider.timeout.to(str)
+                    + " s",
+                    size=TEXT_SIZE_LABEL,
+                    color=rx.color("mauve", 9),
+                ),
                 spacing=SPACING_SMALL,
                 align_items="start",
                 flex="1",
@@ -90,7 +101,7 @@ def provider_row(provider: Provider) -> rx.Component:
             rx.tooltip(
                 rx.button(
                     rx.icon("copy", size=ICON_SIZE_MEDIUM),
-                    on_click=RouterPageState.duplicate_provider(provider.id),
+                    on_click=RouterPageState.duplicate_provider(provider.id).stop_propagation,
                     variant="soft",
                     color_scheme="gray",
                     size=TEXT_SIZE_LABEL,
@@ -101,7 +112,7 @@ def provider_row(provider: Provider) -> rx.Component:
             rx.tooltip(
                 rx.button(
                     rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
-                    on_click=RouterProvidersState.set_entity_to_delete(provider),
+                    on_click=RouterProvidersState.set_entity_to_delete(provider).stop_propagation,
                     variant="soft",
                     color_scheme="red",
                     size=TEXT_SIZE_LABEL,
@@ -109,6 +120,8 @@ def provider_row(provider: Provider) -> rx.Component:
                 ),
                 content="Delete",
             ),
+            on_click=RouterPageState.toggle_provider(provider.id),
+            cursor="pointer",
             width="100%",
             align="center",
             padding_y="0.75em",
@@ -174,6 +187,7 @@ def router_providers_card() -> rx.Component:
         rx.vstack(
             rx.hstack(
                 rx.heading("Providers", size=HEADING_SIZE_FORM),
+                router_capabilities(),
                 rx.spacer(),
                 rx.button(
                     rx.icon("plus", size=ICON_SIZE_MEDIUM),
@@ -184,7 +198,6 @@ def router_providers_card() -> rx.Component:
                 align="center",
                 width="100%",
             ),
-            router_capabilities(),
             rx.divider(),
             rx.cond(
                 (RouterPageState.providers.length() > 0) | (RouterPageState.new_providers.length() > 0),
@@ -207,6 +220,7 @@ def router_providers_card() -> rx.Component:
                     "Save providers",
                     RouterPageState.save_providers,
                     RouterPageState.save_providers_loading,
+                    disabled=~RouterPageState.has_unsaved_providers,
                 ),
                 align="center",
                 width="100%",

@@ -9,7 +9,7 @@ from app.shared.states.entity_state import EntityState
 
 
 class RouterProvidersState(EntityState):
-    """Deleting a provider from the router page: it acts at once, then reloads the page."""
+    """Deleting a provider from the router page: it acts at once, then removes it from the page, keeping the unsaved edits of the others."""
 
     @rx.var
     def provider_types_list(self) -> list[str]:
@@ -60,9 +60,10 @@ class RouterProvidersState(EntityState):
                 )
                 response.raise_for_status()
 
+                deleted_provider_id = self.entity_to_delete.id
                 self.handle_delete_entity_dialog_change(is_open=False)
                 yield rx.toast.success("Provider deleted successfully", position="bottom-right")
-                yield RouterPageState.load_router
+                yield RouterPageState.forget_provider(deleted_provider_id)
 
         except Exception as e:
             yield httpx_error_toast(exception=e, response=response)

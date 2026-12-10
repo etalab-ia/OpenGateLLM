@@ -12,6 +12,8 @@ class RouterPageState(AuthState):
     page_router: Router = Router()
     # edited apart from the router, so that saving the settings keeps the provider edits
     providers: list[Provider] = []
+    # the providers as last loaded, to tell which ones hold unsaved edits
+    saved_providers: list[Provider] = []
     expanded_provider_ids: list[int] = []
     router_loading: bool = False
     save_router_loading: bool = False
@@ -24,6 +26,8 @@ class RouterPageState(AuthState):
     def _show_router(self, router: dict):
         self.page_router = Router.from_api(router)
         self.providers = self.page_router.providers
+        # built apart, so that editing a provider does not edit its saved copy
+        self.saved_providers = Router.from_api(router).providers
 
     ############################################################
     # Load
@@ -37,6 +41,7 @@ class RouterPageState(AuthState):
         self.router_loading = True
         self.page_router = Router()
         self.providers = []
+        self.saved_providers = []
         self.new_providers = []
         self.expanded_provider_ids = []
         yield
@@ -112,6 +117,32 @@ class RouterPageState(AuthState):
                 setattr(provider, attribute, value.strip() if isinstance(value, str) else value)
                 if attribute == "remove_key" and value:
                     provider.key = None
+
+    @rx.var
+    def unsaved_provider_ids(self) -> list[int]:
+        """The existing providers whose fields differ from the last loaded ones."""
+        saved = {provider.id: self._comparable_payload(provider) for provider in self.saved_providers}
+        return [provider.id for provider in self.providers if self._comparable_payload(provider) != saved.get(provider.id)]
+
+    @rx.var
+    def has_unsaved_providers(self) -> bool:
+        return bool(self.new_providers) or bool(self.unsaved_provider_ids)
+
+    @staticmethod
+    def _comparable_payload(provider: Provider) -> dict:
+        # the form gives strings and the API numbers: "30" and 30 are the same value, "" and None too
+        return {field: None if value in (None, "") else str(value) for field, value in RouterPageState._provider_payload(provider).items()}
+
+    @rx.event
+    def forget_provider(self, provider_id: int):
+        """Remove a deleted provider from the page, keeping the unsaved edits of the others and the new rows."""
+        self.providers = [provider for provider in self.providers if provider.id != provider_id]
+        self.saved_providers = [provider for provider in self.saved_providers if provider.id != provider_id]
+        self.expanded_provider_ids = [expanded_id for expanded_id in self.expanded_provider_ids if expanded_id != provider_id]
+        # the capabilities are those of the first provider, which every other one matches: they only change when none is left
+        if not self.providers:
+            self.page_router.max_context_length = None
+            self.page_router.vector_size = None
 
     @staticmethod
     def _provider_payload(provider: Provider) -> dict:

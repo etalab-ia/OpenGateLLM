@@ -9,10 +9,10 @@ from app.features.routers.components.router_details import router_providers_card
 from app.features.routers.router_page_state import RouterPageState
 
 
-def _page(*children: rx.Component) -> rx.Component:
+def _page(*children: rx.Component, max_width: str | None = None) -> rx.Component:
     return rx.box(
         rx.scroll_area(
-            rx.vstack(*children, spacing=SPACING_XL, width="100%", padding=PADDING_PAGE),
+            rx.vstack(*children, spacing=SPACING_XL, width="100%", max_width=max_width, margin_x="auto", padding=PADDING_PAGE),
             height="100%",
         ),
         flex="1",
@@ -46,4 +46,6 @@ def router_page() -> rx.Component:
             ),
         ),
         provider_delete_dialog(),
+        # forms stretched over a wide screen are hard to read, and put the save buttons far from their fields
+        max_width="1200px",
     )
