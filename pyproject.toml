@@ -7,10 +7,10 @@ license = { text = "MIT" }
 dependencies = [
     "jinja2==3.1.6",
     "requests==2.34.2",
-    "pydantic==2.14.3",
+    "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
     "httpx==0.28.1",
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.4",
     "pycountry==26.2.16",
 ]
 
@@ -24,14 +24,14 @@ api = [
     "asyncpg==0.32.0",
     "bcrypt==5.0.0",
     "ecologits==0.11.3",
-    "fastapi==0.163.1",
+    "fastapi==0.165.0",
     "gunicorn==27.0.1",
     "humanize==4.17.0",
     "itsdangerous==2.2.0",
     "langfuse==5.2.0",
     "limits==5.8.0",
-    "mistralai==3.7.0",
-    "openai==3.52.0",
+    "mistralai==3.8.0",
+    "openai==3.58.0",
     "openfga-sdk==0.10.6",
     "prometheus-fastapi-instrumentator==8.1.0",
     "psycopg2-binary==2.9.13",
@@ -46,8 +46,8 @@ api = [
 ]
 dev = [
     "pre-commit>=4.5.1",
-    "ruff==0.17.5",
-    "squawk-cli==2.71.0",
+    "ruff==0.17.6",
+    "squawk-cli==2.74.0",
     "tabulate==0.10.0",
     "rich==15.0.0",
 ]
