@@ -41,6 +41,7 @@ class TestGetRouterProviders:
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
+        # Act
         response = await client.get(url=_url(router.id), headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
