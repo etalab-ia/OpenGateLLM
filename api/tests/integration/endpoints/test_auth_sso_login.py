@@ -28,7 +28,7 @@ from api.infrastructure.postgres import (
     PostgresRolesRepository,
     PostgresUserRepository,
 )
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, RoleSQLFactory, UserSQLFactory
 from api.use_cases.auth import AuthSsoLoginUseCase
 
 URL = f"/v1{EndpointRoute.AUTH_SSO_LOGIN}"
@@ -70,7 +70,7 @@ def _mock_valid_session(email: str = EMAIL) -> None:
     )
 
 
-def _oidc_auth_sso_login_use_case_factory(default_role_id: int, default_organization_id: int):
+def _oidc_auth_sso_login_use_case_factory(default_role_id: int, default_organization_id: int, default_plan_id: int):
     def factory(
         postgres_session=Depends(get_postgres_session),
         key_encoder=Depends(_key_encoder),
@@ -89,6 +89,7 @@ def _oidc_auth_sso_login_use_case_factory(default_role_id: int, default_organiza
             auth_login_type="oidc",
             auth_sso_default_role_id=default_role_id,
             auth_sso_default_organization_id=default_organization_id,
+            auth_sso_default_plan_id=default_plan_id,
         )
 
     return factory
@@ -99,13 +100,15 @@ class TestAuthSsoLogin:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session, app):
         role = RoleSQLFactory()
+        plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         await db_session.flush()
-        UserSQLFactory(email=EMAIL, role=role, organization=organization, sub=SUBJECT, iss=ISSUER_URL)
+        UserSQLFactory(email=EMAIL, role=role, plan=plan, organization=organization, sub=SUBJECT, iss=ISSUER_URL)
         await db_session.flush()
         app.dependency_overrides[auth_sso_login_use_case_factory] = _oidc_auth_sso_login_use_case_factory(
             default_role_id=role.id,
             default_organization_id=organization.id,
+            default_plan_id=plan.id,
         )
 
     @respx.mock
