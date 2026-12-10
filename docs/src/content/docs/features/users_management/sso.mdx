@@ -36,7 +36,7 @@ You can use the [oauth2-proxy documentation](https://oauth2-proxy.github.io/oaut
 
 By default, every user authenticated by the identity provider can access the Playground. No extra email, organization, or role filters are applied.
 
-New users are created on first SSO login with the default role and organization from the [configuration file](/configuration/configuration_file/#settings) (`auth_sso_default_role_id`, `auth_sso_default_organization_id`).
+New users are created on first SSO login with the default role, organization and plan from the [configuration file](/configuration/configuration_file/#settings) (`auth_sso_default_role_id`, `auth_sso_default_organization_id`, `auth_sso_default_plan_id`). The plan is assigned on creation only: later logins keep the plan an administrator set.
 `auth_sso_default_organization_id` must point at an existing organization — every user belongs to one, see the [organizations documentation](/features/users_management/organizations/).
 
 On each login, the API also keeps the local user in sync with the identity provider:
