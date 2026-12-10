@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, ConfigDict, Field, StringConstraints
 
 from api.domain import BaseModel
 from api.infrastructure.fastapi.schemas import UnixTimestamp
@@ -24,28 +24,21 @@ def _reject_duplicate_routers(policies: list[PlanPolicyBody]) -> list[PlanPolicy
     return policies
 
 
+PlanPolicies = Annotated[list[PlanPolicyBody], AfterValidator(_reject_duplicate_routers)]
+
+
 class CreatePlanBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Name of the plan.", examples=["my-plan"])]
-    policies: Annotated[list[PlanPolicyBody], Field(default_factory=list, description="Limits of the plan, one policy per router.")]
-
-    @field_validator("policies")
-    @classmethod
-    def reject_duplicate_routers(cls, policies: list[PlanPolicyBody]) -> list[PlanPolicyBody]:
-        return _reject_duplicate_routers(policies)
+    policies: Annotated[PlanPolicies, Field(default_factory=list, description="Limits of the plan, one policy per router.")]
 
 
 class UpdatePlanBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Name of the plan.", examples=["my-plan"])]
-    policies: Annotated[list[PlanPolicyBody], Field(description="Limits of the plan, one policy per router. An empty list clears them.")]
-
-    @field_validator("policies")
-    @classmethod
-    def reject_duplicate_routers(cls, policies: list[PlanPolicyBody]) -> list[PlanPolicyBody]:
-        return _reject_duplicate_routers(policies)
+    policies: Annotated[PlanPolicies, Field(description="Limits of the plan, one policy per router. An empty list clears them.")]
 
 
 class PlanPolicyResponse(BaseModel):
