@@ -100,6 +100,29 @@ async def test_should_allow_the_organization_user_when_reading_their_organizatio
 
 
 @pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.parametrize(
+    "check",
+    [
+        pytest.param(
+            lambda authorization, user_id: authorization.can_update_organization(user_id=user_id, organization_id=ORGANIZATION_ID),
+            id="can_update_organization",
+        ),
+        pytest.param(
+            lambda authorization, user_id: authorization.can_delete_organization(user_id=user_id, organization_id=ORGANIZATION_ID),
+            id="can_delete_organization",
+        ),
+    ],
+)
+@pytest.mark.usefixtures("registered_organization")
+async def test_should_deny_the_organization_user_when_managing_their_organization(organization_authorization, organization_user_id, check):
+    # Act
+    allowed = await check(organization_authorization, organization_user_id)
+
+    # Assert
+    assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_should_allow_the_user_when_adding_them_to_the_organization(organization_authorization):
     # Act
     await organization_authorization.add_organization_user(organization_id=ORGANIZATION_ID, user_id=NON_ADMIN_ID)
