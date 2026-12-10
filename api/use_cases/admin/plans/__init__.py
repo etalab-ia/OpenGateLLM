@@ -2,6 +2,7 @@ from ._createplanusecase import CreatePlanCommand, CreatePlanUseCase, CreatePlan
 from ._deleteplanusecase import DeletePlanCommand, DeletePlanUseCase, DeletePlanUseCaseSuccess
 from ._getoneplanusecase import GetOnePlanCommand, GetOnePlanUseCase, GetOnePlanUseCaseSuccess
 from ._getplansusecase import GetPlansCommand, GetPlansUseCase, GetPlansUseCaseSuccess
+from ._updateplanusecase import UpdatePlanCommand, UpdatePlanUseCase, UpdatePlanUseCaseSuccess
 
 __all__ = [
     "CreatePlanCommand",
@@ -16,4 +17,7 @@ __all__ = [
     "GetPlansCommand",
     "GetPlansUseCase",
     "GetPlansUseCaseSuccess",
+    "UpdatePlanCommand",
+    "UpdatePlanUseCase",
+    "UpdatePlanUseCaseSuccess",
 ]

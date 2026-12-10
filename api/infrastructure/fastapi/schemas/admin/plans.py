@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, ConfigDict, Field, StringConstraints
 
 from api.domain import BaseModel
 from api.infrastructure.fastapi.schemas import UnixTimestamp
@@ -16,20 +16,29 @@ class PlanPolicyBody(BaseModel):
     rpd: Annotated[int | None, Field(default=None, ge=0, description="Requests per day, unlimited when null.")]
 
 
+def _reject_duplicate_routers(policies: list[PlanPolicyBody]) -> list[PlanPolicyBody]:
+    router_ids = [policy.router_id for policy in policies]
+    duplicated = sorted({router_id for router_id in router_ids if router_ids.count(router_id) > 1})
+    if duplicated:
+        raise ValueError(f"Several policies target the same router: {duplicated}.")
+    return policies
+
+
+PlanPolicies = Annotated[list[PlanPolicyBody], AfterValidator(_reject_duplicate_routers)]
+
+
 class CreatePlanBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Name of the plan.", examples=["my-plan"])]
-    policies: Annotated[list[PlanPolicyBody], Field(default_factory=list, description="Limits of the plan, one policy per router.")]
+    policies: Annotated[PlanPolicies, Field(default_factory=list, description="Limits of the plan, one policy per router.")]
 
-    @field_validator("policies")
-    @classmethod
-    def reject_duplicate_routers(cls, policies: list[PlanPolicyBody]) -> list[PlanPolicyBody]:
-        router_ids = [policy.router_id for policy in policies]
-        duplicated = sorted({router_id for router_id in router_ids if router_ids.count(router_id) > 1})
-        if duplicated:
-            raise ValueError(f"Several policies target the same router: {duplicated}.")
-        return policies
+
+class UpdatePlanBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Name of the plan.", examples=["my-plan"])]
+    policies: Annotated[PlanPolicies, Field(description="Limits of the plan, one policy per router. An empty list clears them.")]
 
 
 class PlanPolicyResponse(BaseModel):

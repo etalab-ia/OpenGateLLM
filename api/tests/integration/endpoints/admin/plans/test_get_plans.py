@@ -20,7 +20,7 @@ class TestGetPlans:
         self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    async def test_should_return_the_plans_when_the_user_is_allowed_to_read_them(self, client: AsyncClient, db_session, grant_platform_admin):
+    async def test_happy_path(self, client: AsyncClient, db_session, grant_platform_admin):
         # Arrange
         PlanSQLFactory(name="plan-a")
         PlanSQLFactory(name="plan-b")
@@ -38,7 +38,7 @@ class TestGetPlans:
         assert {plan["name"] for plan in data["data"]} == {"plan-a", "plan-b"}
         assert all(plan["object"] == "plan" for plan in data["data"])
 
-    async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app):
+    async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app):
         # Arrange
         mock_use_case = AsyncMock()
         mock_use_case.execute.return_value = UserCannotReadPlansError(user_id=7)

@@ -57,15 +57,9 @@ class PostgresPlanRepository(PlanRepository):
 
     @with_lock(namespace="plan", key="name")
     async def create_plan(self, name: str, policies: list[PlanPolicy]) -> Plan | PlanAlreadyExistsError | RouterNotFoundError:
-        # Looked up rather than parsed from the foreign key error, whose detail is driver specific. A router deleted
-        # between this check and the insert still surfaces as the foreign key error.
-        if policies:
-            router_ids = [policy.router_id for policy in policies]
-            result = await self.postgres_session.execute(select(RouterTable.id).where(RouterTable.id.in_(router_ids)))
-            existing_router_ids = set(result.scalars())
-            for router_id in router_ids:
-                if router_id not in existing_router_ids:
-                    return RouterNotFoundError(id=router_id)
+        missing_router = await self._find_missing_router(policies)
+        if missing_router is not None:
+            return missing_router
 
         try:
             result = await self.postgres_session.execute(
@@ -88,7 +82,11 @@ class PostgresPlanRepository(PlanRepository):
         return self._row_to_plan(row, policies=saved_policies)
 
     @with_lock(namespace="plan", key="plan.id")
-    async def update_plan(self, plan: Plan) -> Plan | PlanAlreadyExistsError | PlanNotFoundError:
+    async def update_plan(self, plan: Plan) -> Plan | PlanAlreadyExistsError | PlanNotFoundError | RouterNotFoundError:
+        missing_router = await self._find_missing_router(plan.policies)
+        if missing_router is not None:
+            return missing_router
+
         statement = (
             update(table=PlanTable)
             .values(name=plan.name)
@@ -127,6 +125,19 @@ class PostgresPlanRepository(PlanRepository):
         await self.postgres_session.execute(delete(PlanTable).where(PlanTable.id == plan_id))
 
         return plan
+
+    async def _find_missing_router(self, policies: list[PlanPolicy]) -> RouterNotFoundError | None:
+        # Looked up rather than parsed from the foreign key error, whose detail is driver specific. A router deleted
+        # between this check and the insert still surfaces as the foreign key error.
+        if not policies:
+            return None
+        router_ids = [policy.router_id for policy in policies]
+        result = await self.postgres_session.execute(select(RouterTable.id).where(RouterTable.id.in_(router_ids)))
+        existing_router_ids = set(result.scalars())
+        for router_id in router_ids:
+            if router_id not in existing_router_ids:
+                return RouterNotFoundError(id=router_id)
+        return None
 
     async def _insert_policies(self, plan_id: int, policies: list[PlanPolicy]) -> list[PlanPolicy]:
         if not policies:

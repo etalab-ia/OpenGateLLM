@@ -167,7 +167,7 @@ class TestUpdateRouterProviderErrorMapping:
             ),
         ],
     )
-    async def test_should_map_each_domain_error_to_its_http_status(
+    async def test_error_maps_to_correct_http_status(
         self, client: AsyncClient, admin_key, mock_update_provider_use_case, use_case_result, expected_status, expected_detail
     ):
         # Arrange

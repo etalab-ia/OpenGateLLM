@@ -27,7 +27,7 @@ class TestCreatePlan:
         self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    async def test_should_return_the_plan_when_the_user_is_allowed_to_create_it(self, client: AsyncClient, db_session, grant_platform_admin):
+    async def test_happy_path(self, client: AsyncClient, db_session, grant_platform_admin):
         # Arrange
         router = RouterSQLFactory()
         await db_session.flush()
@@ -53,7 +53,7 @@ class TestCreatePlan:
             (RouterNotFoundError(id=5), 404, "Model router 5 not found."),
         ],
     )
-    async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
+    async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
         # Arrange
         mock_use_case = AsyncMock()
         mock_use_case.execute.return_value = use_case_result

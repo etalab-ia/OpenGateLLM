@@ -1,7 +1,26 @@
 from pydantic import ValidationError
 import pytest
 
-from api.infrastructure.fastapi.schemas.admin.plans import CreatePlanBody
+from api.infrastructure.fastapi.schemas.admin.plans import CreatePlanBody, UpdatePlanBody
+
+
+class TestUpdatePlanBody:
+    def test_should_require_policies(self):
+        # Act / Assert
+        with pytest.raises(ValidationError):
+            UpdatePlanBody(name="gold")
+
+    def test_should_accept_an_empty_policies_list_to_clear_them(self):
+        # Act
+        body = UpdatePlanBody(name="gold", policies=[])
+
+        # Assert
+        assert body.policies == []
+
+    def test_should_reject_two_policies_on_the_same_router(self):
+        # Act / Assert
+        with pytest.raises(ValidationError, match=r"same router: \[1\]"):
+            UpdatePlanBody(name="gold", policies=[{"router_id": 1, "tpm": 10}, {"router_id": 1, "tpm": 20}])
 
 
 class TestCreatePlanBody:
