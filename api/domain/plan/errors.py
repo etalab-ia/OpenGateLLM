@@ -27,5 +27,10 @@ class UserCannotCreatePlanError:
 
 
 @dataclass
+class UserCannotUpdatePlanError:
+    user_id: int
+
+
+@dataclass
 class UserCannotDeletePlanError:
     user_id: int

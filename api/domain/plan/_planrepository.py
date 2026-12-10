@@ -16,7 +16,7 @@ class PlanRepository(ABC):
         pass
 
     @abstractmethod
-    async def update_plan(self, plan: Plan) -> Plan | PlanAlreadyExistsError | PlanNotFoundError:
+    async def update_plan(self, plan: Plan) -> Plan | PlanAlreadyExistsError | PlanNotFoundError | RouterNotFoundError:
         pass
 
     @abstractmethod

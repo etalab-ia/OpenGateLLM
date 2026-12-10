@@ -66,7 +66,7 @@ from api.use_cases.admin.organizations import (
     GetOrganizationsUseCase,
     UpdateOrganizationUseCase,
 )
-from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase
+from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -701,6 +701,13 @@ def get_one_plan_use_case_factory(
     plan_authorization: PlanAuthorization = Depends(_get_plan_authorization),
 ) -> GetOnePlanUseCase:
     return GetOnePlanUseCase(plan_repository=_plan_repository(postgres_session), plan_authorization=plan_authorization)
+
+
+def update_plan_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    plan_authorization: PlanAuthorization = Depends(_get_plan_authorization),
+) -> UpdatePlanUseCase:
+    return UpdatePlanUseCase(plan_repository=_plan_repository(postgres_session), plan_authorization=plan_authorization)
 
 
 # router use cases

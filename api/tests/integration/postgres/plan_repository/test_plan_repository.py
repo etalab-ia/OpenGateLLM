@@ -1,5 +1,4 @@
 import pytest
-from sqlalchemy.exc import IntegrityError
 
 from api.domain.plan.entities import Plan, PlanPolicy
 from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
@@ -172,13 +171,22 @@ class TestUpdatePlan:
         assert result == PlanNotFoundError(id=999999)
         assert await repository.get_plan_by_id(plan_id=999999) == PlanNotFoundError(id=999999)
 
-    async def test_should_raise_when_router_does_not_exist(self, repository):
+    async def test_should_return_router_not_found_error_and_keep_the_plan_when_router_does_not_exist(self, repository, db_session):
         # Arrange
-        plan = await repository.create_plan(name="to-update", policies=[])
+        router = RouterSQLFactory()
+        plan = PlanSQLFactory(name="to-update")
+        PlanPolicySQLFactory(plan=plan, router=router, tpm=1)
+        await db_session.flush()
+        plan_id = plan.id
+        current = await repository.get_plan_by_id(plan_id=plan_id)
 
-        # Act & Assert
-        with pytest.raises(IntegrityError):
-            await repository.update_plan(plan.with_policies([PlanPolicy(router_id=999999, tpm=1)]))
+        # Act
+        result = await repository.update_plan(current.with_name("renamed").with_policies([PlanPolicy(router_id=999999, tpm=1)]))
+
+        # Assert
+        assert result == RouterNotFoundError(id=999999)
+        db_session.expire_all()
+        assert await repository.get_plan_by_id(plan_id=plan_id) == current
 
 
 @pytest.mark.asyncio(loop_scope="session")

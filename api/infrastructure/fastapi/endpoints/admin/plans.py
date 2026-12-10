@@ -5,6 +5,7 @@ from api.dependencies import (
     delete_plan_use_case_factory,
     get_one_plan_use_case_factory,
     get_plans_use_case_factory,
+    update_plan_use_case_factory,
 )
 from api.domain import SortField, SortOrder
 from api.domain.plan.entities import PlanPolicy
@@ -15,6 +16,7 @@ from api.domain.plan.errors import (
     UserCannotDeletePlanError,
     UserCannotReadPlanError,
     UserCannotReadPlansError,
+    UserCannotUpdatePlanError,
 )
 from api.domain.router.errors import RouterNotFoundError
 from api.domain.user.views import AuthenticatedUserView
@@ -29,7 +31,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     UnauthorizedActionHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute
-from api.infrastructure.fastapi.schemas.admin.plans import CreatePlanBody, PlanResponse, PlansResponse
+from api.infrastructure.fastapi.schemas.admin.plans import CreatePlanBody, PlanResponse, PlansResponse, UpdatePlanBody
 from api.use_cases.admin.plans import (
     CreatePlanCommand,
     CreatePlanUseCase,
@@ -43,6 +45,9 @@ from api.use_cases.admin.plans import (
     GetPlansCommand,
     GetPlansUseCase,
     GetPlansUseCaseSuccess,
+    UpdatePlanCommand,
+    UpdatePlanUseCase,
+    UpdatePlanUseCaseSuccess,
 )
 
 
@@ -130,6 +135,41 @@ async def get_plan(
         case PlanNotFoundError(id=plan_id):
             raise PlanNotFoundHTTPException(plan_id)
         case UserCannotReadPlanError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.patch(
+    path=EndpointRoute.ADMIN_PLANS + "/{plan_id}",
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses(
+        [PlanAlreadyExistsHTTPException, PlanNotFoundHTTPException, RouterNotFoundHTTPException, UnauthorizedActionHTTPException]
+    ),
+)
+async def update_plan(
+    plan_id: int = Path(description="The ID of the plan to update."),
+    body: UpdatePlanBody = Body(description="The plan update request."),
+    update_plan_use_case: UpdatePlanUseCase = Depends(update_plan_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> PlanResponse:
+    command = UpdatePlanCommand(
+        authenticated_user_id=authenticated_user.id,
+        plan_id=plan_id,
+        name=body.name,
+        policies=[PlanPolicy.model_validate(policy.model_dump()) for policy in body.policies],
+    )
+    result = await update_plan_use_case.execute(command)
+
+    match result:
+        case UpdatePlanUseCaseSuccess(plan=plan):
+            return PlanResponse.model_validate(plan, from_attributes=True)
+        case PlanNotFoundError(id=not_found_plan_id):
+            raise PlanNotFoundHTTPException(not_found_plan_id)
+        case PlanAlreadyExistsError(name=name):
+            raise PlanAlreadyExistsHTTPException(name)
+        case RouterNotFoundError(id=router_id):
+            raise RouterNotFoundHTTPException(router_id=router_id)
+        case UserCannotUpdatePlanError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 
 

@@ -16,6 +16,14 @@ class PlanPolicyBody(BaseModel):
     rpd: Annotated[int | None, Field(default=None, ge=0, description="Requests per day, unlimited when null.")]
 
 
+def _reject_duplicate_routers(policies: list[PlanPolicyBody]) -> list[PlanPolicyBody]:
+    router_ids = [policy.router_id for policy in policies]
+    duplicated = sorted({router_id for router_id in router_ids if router_ids.count(router_id) > 1})
+    if duplicated:
+        raise ValueError(f"Several policies target the same router: {duplicated}.")
+    return policies
+
+
 class CreatePlanBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -25,11 +33,19 @@ class CreatePlanBody(BaseModel):
     @field_validator("policies")
     @classmethod
     def reject_duplicate_routers(cls, policies: list[PlanPolicyBody]) -> list[PlanPolicyBody]:
-        router_ids = [policy.router_id for policy in policies]
-        duplicated = sorted({router_id for router_id in router_ids if router_ids.count(router_id) > 1})
-        if duplicated:
-            raise ValueError(f"Several policies target the same router: {duplicated}.")
-        return policies
+        return _reject_duplicate_routers(policies)
+
+
+class UpdatePlanBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Name of the plan.", examples=["my-plan"])]
+    policies: Annotated[list[PlanPolicyBody], Field(description="Limits of the plan, one policy per router. An empty list clears them.")]
+
+    @field_validator("policies")
+    @classmethod
+    def reject_duplicate_routers(cls, policies: list[PlanPolicyBody]) -> list[PlanPolicyBody]:
+        return _reject_duplicate_routers(policies)
 
 
 class PlanPolicyResponse(BaseModel):
