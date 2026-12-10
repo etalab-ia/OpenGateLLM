@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -79,3 +80,111 @@ class TestPlaygroundConfiguration:
         # Assert
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == "https://playground.example.com"
+
+
+PLANS_MODELS_IMPORT = "import json; from app.features.plans.models import format_plan, parse_limit, policies_payload, remove_policy, upsert_policy"
+
+
+class TestPlansHelpers:
+    def test_should_parse_an_empty_limit_as_unlimited_when_the_input_is_cleared(self, run_in_playground):
+        # Arrange
+        program = PLANS_MODELS_IMPORT + "; print(json.dumps([parse_limit(''), parse_limit(None), parse_limit('12'), parse_limit('0')]))"
+
+        # Act
+        result = run_in_playground(program, CONFIG_FILE_SSO)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == [None, None, 12, 0]
+
+    def test_should_name_and_sort_policies_by_router_when_formatting_a_plan(self, run_in_playground):
+        # Arrange
+        program = (
+            PLANS_MODELS_IMPORT
+            + """
+plan = {"id": 1, "name": "p", "created": 0, "updated": 0, "policies": [
+    {"router_id": 2, "tpm": None, "tpd": None, "rpm": 5, "rpd": None},
+    {"router_id": 1, "tpm": 1, "tpd": None, "rpm": None, "rpd": None}]}
+formatted = format_plan(plan, {2: "b", 1: "a"})
+print(json.dumps([policy["router"] for policy in formatted.policies] + [formatted.policies[0]["tpm"]] + [formatted.policies[1]["tpm"]]))
+"""
+        )
+
+        # Act
+        result = run_in_playground(program, CONFIG_FILE_SSO)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == ["a", "b", 1, None]
+
+    def test_should_label_a_policy_with_its_router_id_when_the_router_is_unknown(self, run_in_playground):
+        # Arrange
+        program = (
+            PLANS_MODELS_IMPORT
+            + """
+plan = {"id": 1, "name": "p", "created": 0, "updated": 0, "policies": [{"router_id": 9, "tpm": None, "tpd": None, "rpm": None, "rpd": None}]}
+policy = format_plan(plan, {}).policies[0]
+print(json.dumps([policy["router"], policy["router_id"]]))
+"""
+        )
+
+        # Act
+        result = run_in_playground(program, CONFIG_FILE_SSO)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == ["#9", 9]
+
+    def test_should_replace_the_policy_of_the_same_router_when_upserting(self, run_in_playground):
+        # Arrange
+        program = (
+            PLANS_MODELS_IMPORT
+            + """
+original = [{"router_id": 1, "tpm": None, "tpd": None, "rpm": 5, "rpd": None}]
+same = upsert_policy(original, {"router_id": 1, "tpm": None, "tpd": None, "rpm": 7, "rpd": None})
+other = upsert_policy(original, {"router_id": 2, "tpm": None, "tpd": None, "rpm": 7, "rpd": None})
+print(json.dumps([len(same), same[0]["rpm"], len(other), len(original), original[0]["rpm"]]))
+"""
+        )
+
+        # Act
+        result = run_in_playground(program, CONFIG_FILE_SSO)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == [1, 7, 2, 1, 5]
+
+    def test_should_keep_the_other_policies_when_removing_one(self, run_in_playground):
+        # Arrange
+        program = (
+            PLANS_MODELS_IMPORT
+            + """
+r1 = {"router_id": 1, "tpm": None, "tpd": None, "rpm": None, "rpd": None}
+r2 = {"router_id": 2, "tpm": None, "tpd": None, "rpm": None, "rpd": None}
+print(json.dumps([remove_policy([r1, r2], 1) == [r2], remove_policy([r1], 1)]))
+"""
+        )
+
+        # Act
+        result = run_in_playground(program, CONFIG_FILE_SSO)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == [True, []]
+
+    def test_should_send_only_api_fields_when_building_the_policies_payload(self, run_in_playground):
+        # Arrange
+        program = (
+            PLANS_MODELS_IMPORT
+            + """
+policies = [{"router_id": 1, "router": "a", "tpm": None, "tpd": 3, "rpm": 4, "rpd": None}]
+print(json.dumps(policies_payload(policies)))
+"""
+        )
+
+        # Act
+        result = run_in_playground(program, CONFIG_FILE_SSO)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == [{"router_id": 1, "tpm": None, "tpd": 3, "rpm": 4, "rpd": None}]
