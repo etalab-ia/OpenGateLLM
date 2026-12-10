@@ -60,7 +60,6 @@ def navigation_sidebar() -> rx.Component:
 
     model_pages = [
         (PlaygroundPages.ROUTERS, nav_item("Routers", None, "/routers")),
-        (PlaygroundPages.PROVIDERS, nav_item("Providers", None, "/providers")),
     ]
     model_items = [item for page, item in model_pages if page not in configuration.settings.playground_disabled_pages]
 

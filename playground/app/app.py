@@ -11,11 +11,10 @@ from app.features.limits.page import limits_page
 from app.features.limits.state import LimitsState
 from app.features.organizations.page import organizations_page
 from app.features.organizations.state import OrganizationsState
-from app.features.providers.page import providers_page
-from app.features.providers.state import ProvidersState
 from app.features.roles.page import roles_page
 from app.features.roles.state import RolesState
-from app.features.routers.page import routers_page
+from app.features.routers.page import router_page, routers_page
+from app.features.routers.router_page_state import RouterPageState
 from app.features.routers.state import RoutersState
 from app.features.usage.page import usage_page
 from app.features.usage.state import UsageState
@@ -98,12 +97,12 @@ def routers() -> rx.Component:
     )
 
 
-def providers() -> rx.Component:
-    """Providers management page (admin only)."""
+def router() -> rx.Component:
+    """Page of a router (admin only)."""
     return authenticated_page(
         rx.cond(
             AuthState.is_admin,
-            providers_page(),
+            router_page(),
             admin_deny_page(),
         )
     )
@@ -146,11 +145,10 @@ if PlaygroundPages.LIMITS not in configuration.settings.playground_disabled_page
 # Admin pages
 if PlaygroundPages.ORGANIZATIONS not in configuration.settings.playground_disabled_pages:
     app.add_page(component=organizations, route="/organizations", on_load=_on_load(OrganizationsState.load_entities))
-if PlaygroundPages.PROVIDERS not in configuration.settings.playground_disabled_pages:
-    app.add_page(component=providers, route="/providers", on_load=_on_load(ProvidersState.load_entities))
 if PlaygroundPages.ROLES not in configuration.settings.playground_disabled_pages:
     app.add_page(component=roles, route="/roles", on_load=_on_load(RolesState.load_entities))
 if PlaygroundPages.ROUTERS not in configuration.settings.playground_disabled_pages:
     app.add_page(component=routers, route="/routers", on_load=_on_load(RoutersState.load_entities))
+    app.add_page(component=router, route="/routers/[router_id]", on_load=_on_load(RouterPageState.load_router))
 if PlaygroundPages.USERS not in configuration.settings.playground_disabled_pages:
     app.add_page(component=users, route="/users", on_load=_on_load(UsersState.load_entities))
