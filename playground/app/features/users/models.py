@@ -10,6 +10,8 @@ class User(Entity):
     password: str | None = None
     role_id: int | None = None
     role: str | None = None
+    plan_id: int | None = None
+    plan: str | None = None
     organization_id: int | None = None
     organization: str | None = None
     priority: int = 0
