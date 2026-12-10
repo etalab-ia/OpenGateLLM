@@ -61,7 +61,29 @@ class TestCreatePlan:
 
         # Assert
         assert result == RouterNotFoundError(id=999999)
-        assert (await repository.get_plans_page()).total == 0
+        assert await repository.get_plan_by_name(name="orphan") == PlanNotFoundError(name="orphan")
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestGetPlanByName:
+    async def test_returns_plan_when_name_exists(self, repository, db_session):
+        # Arrange
+        plan = PlanSQLFactory(name="by-name")
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_plan_by_name(name="by-name")
+
+        # Assert
+        assert isinstance(result, Plan)
+        assert result.id == plan.id
+
+    async def test_returns_plan_not_found_error_when_name_does_not_exist(self, repository):
+        # Act
+        result = await repository.get_plan_by_name(name="missing")
+
+        # Assert
+        assert result == PlanNotFoundError(name="missing")
 
 
 @pytest.mark.asyncio(loop_scope="session")

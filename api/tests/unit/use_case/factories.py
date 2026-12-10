@@ -128,6 +128,7 @@ class UserFactory(factory.Factory):
     iss = None
     claims = None
     role_id = factory.Faker("random_int", min=1, max=100)
+    plan_id = factory.Faker("random_int", min=1, max=100)
     organization_id = factory.Faker("random_int", min=1, max=10000)
     expires = None
     priority = 0
