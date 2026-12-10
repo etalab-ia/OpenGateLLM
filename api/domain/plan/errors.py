@@ -9,3 +9,8 @@ class PlanAlreadyExistsError:
 @dataclass
 class PlanNotFoundError:
     id: int
+
+
+@dataclass
+class UserCannotReadPlanError:
+    user_id: int

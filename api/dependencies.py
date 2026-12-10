@@ -12,6 +12,7 @@ from api.domain.authorization import AuthorizationClient
 from api.domain.key import KeyEncoder, KeyRepository
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelQuery, ModelTokenizer
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
+from api.domain.plan import PlanAuthorization
 from api.domain.provider import (
     ProviderAuthorization,
     ProviderClient,
@@ -31,7 +32,13 @@ from api.infrastructure.fastapi.dependencies import request_context
 from api.infrastructure.http import HttpAuthSsoSessionValidator, HttpProviderAdapterBuilder, HttpProviderClient
 from api.infrastructure.jwt import JwtKeyEncoder
 from api.infrastructure.langfuse import LangfuseRequestTracer
-from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaProviderAuthorization, OpenFgaRoleAuthorization, OpenFgaUserAuthorization
+from api.infrastructure.openfga import (
+    OpenFgaAuthorizationClient,
+    OpenFgaPlanAuthorization,
+    OpenFgaProviderAuthorization,
+    OpenFgaRoleAuthorization,
+    OpenFgaUserAuthorization,
+)
 from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFgaOrganizationAuthorization
 from api.infrastructure.openfga._openfgarouterauthorization import OpenFgaRouterAuthorization
 from api.infrastructure.postgres import (
@@ -42,6 +49,7 @@ from api.infrastructure.postgres import (
     PostgresModelQuery,
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
+    PostgresPlanRepository,
     PostgresProviderRepository,
     PostgresRolesRepository,
     PostgresRouterRepository,
@@ -58,6 +66,7 @@ from api.use_cases.admin.organizations import (
     GetOrganizationsUseCase,
     UpdateOrganizationUseCase,
 )
+from api.use_cases.admin.plans import GetOnePlanUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -194,6 +203,10 @@ def _get_provider_authorization(router_authorization: RouterAuthorization = Depe
     return OpenFgaProviderAuthorization(router_authorization=router_authorization)
 
 
+def _get_plan_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> PlanAuthorization:
+    return OpenFgaPlanAuthorization(openfga_client=openfga_client)
+
+
 def _get_role_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> RoleAuthorization:
     return OpenFgaRoleAuthorization(openfga_client=openfga_client)
 
@@ -216,6 +229,10 @@ def _organization_repository(session: AsyncSession) -> OrganizationRepository:
 
 def _user_repository(session: AsyncSession) -> PostgresUserRepository:
     return PostgresUserRepository(postgres_session=session)
+
+
+def _plan_repository(session: AsyncSession) -> PostgresPlanRepository:
+    return PostgresPlanRepository(postgres_session=session)
 
 
 def _role_repository(session: AsyncSession) -> PostgresRolesRepository:
@@ -655,6 +672,14 @@ def delete_role_use_case_factory(
     role_authorization: RoleAuthorization = Depends(_get_role_authorization),
 ) -> DeleteRoleUseCase:
     return DeleteRoleUseCase(role_repository=_role_repository(postgres_session), role_authorization=role_authorization)
+
+
+# plan use cases
+def get_one_plan_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    plan_authorization: PlanAuthorization = Depends(_get_plan_authorization),
+) -> GetOnePlanUseCase:
+    return GetOnePlanUseCase(plan_repository=_plan_repository(postgres_session), plan_authorization=plan_authorization)
 
 
 # router use cases

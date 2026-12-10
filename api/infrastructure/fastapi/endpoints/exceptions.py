@@ -148,6 +148,15 @@ class ModelNotFoundHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=f"Model {name} not found.")
 
 
+class PlanNotFoundHTTPException(HTTPException):
+    status_code = 404
+    detail = "Plan {plan_id} not found."
+
+    def __init__(self, plan_id: int | None = None) -> None:
+        detail = f"Plan {plan_id} not found." if plan_id is not None else "Plan not found."
+        super().__init__(status_code=self.status_code, detail=detail)
+
+
 class RoleNotFoundHTTPException(HTTPException):
     status_code = 404
     detail = "Role {role_id}|{name} not found."
