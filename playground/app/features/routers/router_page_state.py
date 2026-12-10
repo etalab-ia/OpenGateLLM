@@ -141,6 +141,23 @@ class RouterPageState(AuthState):
         self.new_providers = [*self.new_providers, Provider()]
 
     @rx.event
+    def duplicate_provider(self, provider_id: int):
+        """Add a new provider holding the settings of an existing one, but its key, which the API never returns."""
+        for provider in self.providers:
+            if provider.id == provider_id:
+                duplicate = Provider(
+                    type=provider.type,
+                    url=provider.url,
+                    model_name=provider.model_name,
+                    timeout=provider.timeout,
+                    qos_limit=provider.qos_limit,
+                    model_hosting_zone=provider.model_hosting_zone,
+                    model_total_params=provider.model_total_params,
+                    model_active_params=provider.model_active_params,
+                )
+                self.new_providers = [*self.new_providers, duplicate]
+
+    @rx.event
     def remove_new_provider(self, index: int):
         self.new_providers = [provider for position, provider in enumerate(self.new_providers) if position != index]
 

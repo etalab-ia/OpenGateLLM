@@ -89,6 +89,17 @@ def provider_row(provider: Provider) -> rx.Component:
             ),
             rx.tooltip(
                 rx.button(
+                    rx.icon("copy", size=ICON_SIZE_MEDIUM),
+                    on_click=RouterPageState.duplicate_provider(provider.id),
+                    variant="soft",
+                    color_scheme="gray",
+                    size=TEXT_SIZE_LABEL,
+                    aria_label="Duplicate",
+                ),
+                content="Add a new provider with these settings: give it its key, and another url or model",
+            ),
+            rx.tooltip(
+                rx.button(
                     rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
                     on_click=RouterProvidersState.set_entity_to_delete(provider),
                     variant="soft",
