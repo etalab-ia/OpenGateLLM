@@ -9,7 +9,21 @@ from faker import Faker
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.role.entities import LimitType, PermissionType
 from api.domain.router.entities import RouterType
-from api.infrastructure.postgres.models import Limit, Organization, Permission, Project, Provider, Role, Router, RouterAlias, Token, Usage, User
+from api.infrastructure.postgres.models import (
+    Limit,
+    Organization,
+    Permission,
+    Plan,
+    PlanPolicy,
+    Project,
+    Provider,
+    Role,
+    Router,
+    RouterAlias,
+    Token,
+    Usage,
+    User,
+)
 
 fake = Faker("fr_FR")
 
@@ -229,6 +243,31 @@ class LimitSQLFactory(BaseSQLFactory):
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
     role = factory.SubFactory(RoleSQLFactory)
+    router = factory.SubFactory(RouterSQLFactory)
+
+
+class PlanSQLFactory(BaseSQLFactory):
+    class Meta:
+        model = Plan
+
+    name = factory.Sequence(lambda n: f"plan_{n}")
+    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+
+
+class PlanPolicySQLFactory(BaseSQLFactory):
+    class Meta:
+        model = PlanPolicy
+        sqlalchemy_session_persistence = "flush"
+
+    id = None
+    tpm = fuzzy.FuzzyInteger(100, 10000)
+    tpd = fuzzy.FuzzyInteger(100, 10000)
+    rpm = fuzzy.FuzzyInteger(100, 10000)
+    rpd = fuzzy.FuzzyInteger(100, 10000)
+    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+
+    plan = factory.SubFactory(PlanSQLFactory)
     router = factory.SubFactory(RouterSQLFactory)
 
 
