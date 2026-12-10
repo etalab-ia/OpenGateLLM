@@ -8,10 +8,12 @@ from api.domain import SortField, SortOrder
 from api.domain.plan import PlanRepository
 from api.domain.plan.entities import Plan, PlanPage, PlanPolicy
 from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
+from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
 from api.infrastructure.postgres.decorators import with_lock
 from api.infrastructure.postgres.models import Plan as PlanTable
 from api.infrastructure.postgres.models import PlanPolicy as PlanPolicyTable
+from api.infrastructure.postgres.models import Router as RouterTable
 
 
 class PostgresPlanRepository(PlanRepository):
@@ -54,7 +56,17 @@ class PostgresPlanRepository(PlanRepository):
         return self._row_to_plan(plan_row, policies=[self._row_to_policy(policy) for policy in plan_row.policies])
 
     @with_lock(namespace="plan", key="name")
-    async def create_plan(self, name: str, policies: list[PlanPolicy]) -> Plan | PlanAlreadyExistsError:
+    async def create_plan(self, name: str, policies: list[PlanPolicy]) -> Plan | PlanAlreadyExistsError | RouterNotFoundError:
+        # Looked up rather than parsed from the foreign key error, whose detail is driver specific. A router deleted
+        # between this check and the insert still surfaces as the foreign key error.
+        if policies:
+            router_ids = [policy.router_id for policy in policies]
+            result = await self.postgres_session.execute(select(RouterTable.id).where(RouterTable.id.in_(router_ids)))
+            existing_router_ids = set(result.scalars())
+            for router_id in router_ids:
+                if router_id not in existing_router_ids:
+                    return RouterNotFoundError(id=router_id)
+
         try:
             result = await self.postgres_session.execute(
                 insert(PlanTable)

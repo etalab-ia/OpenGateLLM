@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError
 
 from api.domain.plan.entities import Plan, PlanPolicy
 from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
+from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.postgres import PostgresPlanRepository
 from api.tests.integration.factories.sql import PlanPolicySQLFactory, PlanSQLFactory, RouterSQLFactory
 
@@ -51,10 +52,17 @@ class TestCreatePlan:
         # Assert
         assert result.policies == [PlanPolicy(router_id=router.id, rpm=1)]
 
-    async def test_should_raise_when_router_does_not_exist(self, repository):
-        # Act & Assert
-        with pytest.raises(IntegrityError):
-            await repository.create_plan(name="orphan", policies=[PlanPolicy(router_id=999999, tpm=1)])
+    async def test_should_return_router_not_found_error_when_router_does_not_exist(self, repository, db_session):
+        # Arrange
+        router = RouterSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.create_plan(name="orphan", policies=[PlanPolicy(router_id=router.id, tpm=1), PlanPolicy(router_id=999999, tpm=1)])
+
+        # Assert
+        assert result == RouterNotFoundError(id=999999)
+        assert (await repository.get_plans_page()).total == 0
 
 
 @pytest.mark.asyncio(loop_scope="session")
