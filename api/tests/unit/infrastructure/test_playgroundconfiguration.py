@@ -188,3 +188,25 @@ print(json.dumps(policies_payload(policies)))
         # Assert
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout) == [{"router_id": 1, "tpm": None, "tpd": 3, "rpm": 4, "rpd": None}]
+
+
+class TestPlansPage:
+    def test_should_register_the_plans_route_when_the_page_is_not_disabled(self, run_in_playground):
+        # Arrange & Act
+        result = run_in_playground("from app.app import app; print(sorted(app._unevaluated_pages))", CONFIG_FILE_SSO)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert "plans" in result.stdout
+
+    def test_should_not_register_the_plans_route_when_the_page_is_disabled(self, run_in_playground):
+        # Arrange
+        config = CONFIG_FILE_SSO + "  playground_disabled_pages: [plans]\n"
+
+        # Act
+        result = run_in_playground("from app.app import app; print(sorted(app._unevaluated_pages))", config)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert "plans" not in result.stdout
+        assert "roles" in result.stdout

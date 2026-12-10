@@ -11,6 +11,8 @@ from app.features.limits.page import limits_page
 from app.features.limits.state import LimitsState
 from app.features.organizations.page import organizations_page
 from app.features.organizations.state import OrganizationsState
+from app.features.plans.page import plans_page
+from app.features.plans.state import PlansState
 from app.features.roles.page import roles_page
 from app.features.roles.state import RolesState
 from app.features.routers.page import router_page, routers_page
@@ -51,6 +53,17 @@ def usage() -> rx.Component:
 def limits() -> rx.Component:
     """Rate limits page."""
     return authenticated_page(limits_page())
+
+
+def plans() -> rx.Component:
+    """Plans management page (admin only)."""
+    return authenticated_page(
+        rx.cond(
+            AuthState.is_admin,
+            plans_page(),
+            admin_deny_page(),
+        )
+    )
 
 
 def roles() -> rx.Component:
@@ -145,6 +158,8 @@ if PlaygroundPages.LIMITS not in configuration.settings.playground_disabled_page
 # Admin pages
 if PlaygroundPages.ORGANIZATIONS not in configuration.settings.playground_disabled_pages:
     app.add_page(component=organizations, route="/organizations", on_load=_on_load(OrganizationsState.load_entities))
+if PlaygroundPages.PLANS not in configuration.settings.playground_disabled_pages:
+    app.add_page(component=plans, route="/plans", on_load=_on_load(PlansState.load_entities))
 if PlaygroundPages.ROLES not in configuration.settings.playground_disabled_pages:
     app.add_page(component=roles, route="/roles", on_load=_on_load(RolesState.load_entities))
 if PlaygroundPages.ROUTERS not in configuration.settings.playground_disabled_pages:

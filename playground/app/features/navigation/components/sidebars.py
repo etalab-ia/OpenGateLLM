@@ -65,6 +65,7 @@ def navigation_sidebar() -> rx.Component:
 
     admin_items = [
         (PlaygroundPages.ORGANIZATIONS, nav_item("Organizations", "building", "/organizations", admin=True)),
+        (PlaygroundPages.PLANS, nav_item("Plans", "layers", "/plans", admin=True)),
         (PlaygroundPages.ROLES, nav_item("Roles", "shield", "/roles", admin=True)),
         (PlaygroundPages.USERS, nav_item("Users", "users", "/users", admin=True)),
     ]
