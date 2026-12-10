@@ -4,6 +4,8 @@ import pytest
 
 from api.domain.organization.entities import DEFAULT_ORGANIZATION_NAME
 from api.domain.organization.errors import OrganizationAlreadyExistsError, OrganizationNotFoundError
+from api.domain.plan.entities import Plan
+from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
@@ -39,6 +41,13 @@ def organization_repository():
 
 
 @pytest.fixture
+def plan_repository():
+    repository = AsyncMock()
+    repository.get_plan_by_name.return_value = Plan(id=30, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME, policies=[])
+    return repository
+
+
+@pytest.fixture
 def user_password_encoder():
     encoder = MagicMock()
     encoder.encode_password.return_value = "$2b$12$encodedpasswordhash"
@@ -52,7 +61,14 @@ def bootstrap_authorization():
 
 @pytest.fixture
 def use_case(
-    user_repository, role_repository, permission_repository, limit_repository, organization_repository, user_password_encoder, bootstrap_authorization
+    user_repository,
+    role_repository,
+    permission_repository,
+    limit_repository,
+    organization_repository,
+    plan_repository,
+    user_password_encoder,
+    bootstrap_authorization,
 ):
     return BootstrapAdminUseCase(
         user_repository=user_repository,
@@ -60,6 +76,7 @@ def use_case(
         limit_repository=limit_repository,
         permission_repository=permission_repository,
         organization_repository=organization_repository,
+        plan_repository=plan_repository,
         user_password_encoder=user_password_encoder,
         bootstrap_authorization=bootstrap_authorization,
     )
@@ -99,6 +116,7 @@ class TestBootstrapAdminUserUseCase:
             email=command.email,
             password="$2b$12$encodedpasswordhash",
             role_id=42,
+            plan_id=30,
             organization_id=1,
             name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_USER_NAME,
         )
@@ -148,6 +166,7 @@ class TestBootstrapAdminUserUseCase:
             email=command.email,
             password="$2b$12$encodedpasswordhash",
             role_id=5,
+            plan_id=30,
             organization_id=1,
             name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_USER_NAME,
         )
@@ -232,6 +251,46 @@ class TestBootstrapAdminUserUseCase:
         assert result == BootstrapAdminUseCaseSkipped()
         user_repository.update_user.assert_not_awaited()
         bootstrap_authorization.grant_platform_admin.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_create_bootstrap_admin_plan_without_policies_when_it_does_not_exist(
+        self, use_case, user_repository, role_repository, plan_repository, command
+    ):
+        # Arrange
+        role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
+        user_repository.get_first_admin_user.return_value = UserNotFoundError()
+        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
+        plan_repository.get_plan_by_name.return_value = PlanNotFoundError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME)
+        plan_repository.create_plan.return_value = Plan(id=31, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME, policies=[])
+        user_repository.create_user.return_value = UserFactory(id=12, email=command.email, role_id=5, plan_id=31)
+
+        # Act
+        result = await use_case.execute(command)
+
+        # Assert
+        assert isinstance(result, BootstrapAdminUseCaseSuccess)
+        plan_repository.create_plan.assert_awaited_once_with(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME, policies=[])
+        assert user_repository.create_user.await_args.kwargs["plan_id"] == 31
+
+    @pytest.mark.asyncio
+    async def test_should_skip_when_create_plan_conflicts_because_another_worker_took_over(
+        self, use_case, user_repository, role_repository, plan_repository, command
+    ):
+        # Arrange
+        role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
+        user_repository.get_first_admin_user.return_value = UserNotFoundError()
+        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
+        plan_repository.get_plan_by_name.return_value = PlanNotFoundError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME)
+        plan_repository.create_plan.return_value = PlanAlreadyExistsError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME)
+
+        # Act
+        result = await use_case.execute(command)
+
+        # Assert
+        assert result == BootstrapAdminUseCaseSkipped()
+        user_repository.create_user.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_create_the_default_organization_when_it_does_not_exist(
