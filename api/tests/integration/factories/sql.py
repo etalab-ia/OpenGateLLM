@@ -106,6 +106,15 @@ class PermissionSQLFactory(BaseSQLFactory):
         provide_models = factory.Trait(permission=PermissionType.PROVIDE_MODELS)
 
 
+class PlanSQLFactory(BaseSQLFactory):
+    class Meta:
+        model = Plan
+
+    name = factory.Sequence(lambda n: f"plan_{n}")
+    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+
+
 class UserSQLFactory(BaseSQLFactory):
     class Meta:
         model = User
@@ -115,6 +124,8 @@ class UserSQLFactory(BaseSQLFactory):
     role_id = None
     id = None
     role = factory.SubFactory(RoleSQLFactory)
+    plan_id = None
+    plan = factory.SubFactory(PlanSQLFactory)
     sub = None
     iss = None
     claims = None
@@ -244,15 +255,6 @@ class LimitSQLFactory(BaseSQLFactory):
 
     role = factory.SubFactory(RoleSQLFactory)
     router = factory.SubFactory(RouterSQLFactory)
-
-
-class PlanSQLFactory(BaseSQLFactory):
-    class Meta:
-        model = Plan
-
-    name = factory.Sequence(lambda n: f"plan_{n}")
-    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
 
 class PlanPolicySQLFactory(BaseSQLFactory):

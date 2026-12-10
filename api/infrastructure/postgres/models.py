@@ -118,6 +118,7 @@ class Plan(Base):
     policies: Mapped[list["PlanPolicy"]] = relationship(
         back_populates="plan", cascade="all, delete-orphan", passive_deletes=True, order_by="PlanPolicy.id"
     )
+    user: Mapped[list["User"]] = relationship(back_populates="plan", passive_deletes=True)
 
 
 class PlanPolicy(Base):
@@ -149,6 +150,7 @@ class User(Base):
     iss: Mapped[str | None]
     claims: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=True)
     role_id: Mapped[int] = mapped_column(ForeignKey(column="role.id", ondelete="RESTRICT"))
+    plan_id: Mapped[int] = mapped_column(ForeignKey(column="plan.id", ondelete="RESTRICT"))
     organization_id: Mapped[int] = mapped_column(ForeignKey(column="organization.id", ondelete="RESTRICT"))
     expires: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
     created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
@@ -158,6 +160,7 @@ class User(Base):
     usage: Mapped[list["Usage"]] = relationship(back_populates="user", passive_deletes=True)
     token: Mapped[list["Token"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     role: Mapped["Role"] = relationship(back_populates="user", passive_deletes=True)
+    plan: Mapped["Plan"] = relationship(back_populates="user", passive_deletes=True)
     organization: Mapped["Organization"] = relationship(back_populates="user", passive_deletes=True)
     router: Mapped[list["Router"]] = relationship(back_populates="user", passive_deletes=True)
     provider: Mapped[list["Provider"]] = relationship(back_populates="user", passive_deletes=True)
