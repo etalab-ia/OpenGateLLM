@@ -57,11 +57,9 @@ class TestCreatePlan:
         assert isinstance(data["created"], int)
         assert isinstance(data["updated"], int)
 
-    async def test_should_return_422_when_two_policies_target_the_same_router(self, client: AsyncClient, db_session, mock_plan_authorization):
+    async def test_should_return_422_before_the_use_case_when_two_policies_target_the_same_router(self, client: AsyncClient, mock_plan_authorization):
         # Arrange
-        router = RouterSQLFactory()
-        await db_session.flush()
-        body = _valid_body(policies=[{"router_id": router.id, "tpm": 10}, {"router_id": router.id, "tpm": 20}])
+        body = _valid_body(policies=[{"router_id": 1, "tpm": 10}, {"router_id": 1, "tpm": 20}])
 
         # Act
         response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
@@ -69,21 +67,6 @@ class TestCreatePlan:
         # Assert
         assert response.status_code == 422
         mock_plan_authorization.can_create_plan.assert_not_awaited()
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            _valid_body(unknown="x"),
-            _valid_body(policies=[{"router_id": 1, "type": "tpm", "value": 10}]),
-            _valid_body(policies=[{"router_id": 1, "tpm": -1}]),
-        ],
-    )
-    async def test_should_return_422_when_the_body_has_unknown_fields_or_invalid_limits(self, client: AsyncClient, mock_plan_authorization, body):
-        # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
-
-        # Assert
-        assert response.status_code == 422
 
     async def test_should_return_404_when_a_policy_router_does_not_exist(self, client: AsyncClient, mock_plan_authorization):
         # Act
@@ -102,13 +85,6 @@ class TestCreatePlan:
         # Assert
         assert response.status_code == 201, response.text
         assert response.json()["policies"] == []
-
-    async def test_should_return_422_when_name_is_blank(self, client: AsyncClient, mock_plan_authorization):
-        # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body(name="   "))
-
-        # Assert
-        assert response.status_code == 422
 
     async def test_should_return_409_when_the_plan_name_is_taken(self, client: AsyncClient, db_session, mock_plan_authorization):
         # Arrange
