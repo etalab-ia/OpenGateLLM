@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from api.domain import UtcDatetime
 from api.domain.organization import OrganizationAuthorization
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
@@ -16,6 +17,7 @@ class CreateUserCommand:
     authenticated_user_id: int
     email: str
     role_id: int
+    plan_id: int
     organization_id: int
     password: str
     name: str | None = None
@@ -29,7 +31,7 @@ class CreateUserUseCaseSuccess:
 
 
 type CreateUserUseCaseResult = (
-    CreateUserUseCaseSuccess | UserAlreadyExistsError | RoleNotFoundError | OrganizationNotFoundError | UserCannotCreateUserError
+    CreateUserUseCaseSuccess | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError | UserCannotCreateUserError
 )
 
 
@@ -64,6 +66,7 @@ class CreateUserUseCase:
             email=command.email,
             password=password,
             role_id=command.role_id,
+            plan_id=command.plan_id,
             name=command.name,
             organization_id=command.organization_id,
             expires=command.expires,

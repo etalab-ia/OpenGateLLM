@@ -9,21 +9,23 @@ from sqlalchemy import select
 
 from api.dependencies import create_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import User as UserTable
 from api.tests.helpers import create_key
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, RoleSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
 
 
-def _valid_body(role_id: int, organization_id: int = 1, **overrides) -> dict:
+def _valid_body(role_id: int, plan_id: int = 1, organization_id: int = 1, **overrides) -> dict:
     body = {
         "email": "newuser@test.com",
         "password": "s3cr3tpw",
         "role_id": role_id,
+        "plan_id": plan_id,
         "organization_id": organization_id,
     }
     body.update(overrides)
@@ -40,13 +42,14 @@ class TestCreateUser:
 
     async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
         role = RoleSQLFactory()
+        plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         await db_session.flush()
 
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.token.token}"},
-            json=_valid_body(role_id=role.id, organization_id=organization.id),
+            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id),
         )
 
         assert response.status_code == 201, response.text
@@ -54,6 +57,7 @@ class TestCreateUser:
         assert data["email"] == "newuser@test.com"
         assert isinstance(data["id"], int)
         assert data["role_id"] == role.id
+        assert data["plan_id"] == plan.id
         assert data["organization_id"] == organization.id
         assert data["expires"] is None
         assert isinstance(data["created"], int)
@@ -70,6 +74,7 @@ class TestCreateUser:
     )
     async def test_round_trips_expires_as_unix_timestamp(self, client: AsyncClient, db_session, expires_delta):
         role = RoleSQLFactory()
+        plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         await db_session.flush()
         expires = int((datetime.now(tz=UTC) + expires_delta).timestamp())
@@ -77,7 +82,7 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.token.token}"},
-            json=_valid_body(role_id=role.id, organization_id=organization.id, expires=expires),
+            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id, expires=expires),
         )
 
         assert response.status_code == 201, response.text
@@ -126,6 +131,7 @@ class TestCreateUser:
     async def test_accepts_password_at_72_bytes(self, client: AsyncClient, db_session):
         # Arrange
         role = RoleSQLFactory()
+        plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         await db_session.flush()
         password_of_72_bytes = "a" * 72
@@ -134,11 +140,24 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.token.token}"},
-            json=_valid_body(role_id=role.id, organization_id=organization.id, password=password_of_72_bytes),
+            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id, password=password_of_72_bytes),
         )
 
         # Assert
         assert response.status_code == 201, response.text
+
+    async def test_rejects_missing_plan(self, client: AsyncClient):
+        body = _valid_body(role_id=1)
+        del body["plan_id"]
+
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.token.token}"},
+            json=body,
+        )
+
+        assert response.status_code == 422, response.text
+        assert [error for error in response.json()["detail"] if error["loc"][-1] == "plan_id"]
 
     async def test_rejects_missing_organization(self, client: AsyncClient):
         body = _valid_body(role_id=1)
@@ -165,6 +184,11 @@ class TestCreateUser:
                 RoleNotFoundError(id=99),
                 404,
                 "Role 99 not found.",
+            ),
+            (
+                PlanNotFoundError(id=99),
+                404,
+                "Plan 99 not found.",
             ),
             (
                 OrganizationNotFoundError(id=99),

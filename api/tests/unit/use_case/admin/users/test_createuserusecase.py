@@ -4,6 +4,7 @@ import pytest
 
 from api.domain.organization import OrganizationAuthorization
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
@@ -62,6 +63,7 @@ def default_command():
         email="newuser@test.com",
         password="s3cr3t",
         role_id=10,
+        plan_id=20,
         organization_id=5,
     )
 
@@ -83,6 +85,7 @@ class TestCreateUserUseCase:
             email="newuser@test.com",
             password="s3cr3t",
             role_id=10,
+            plan_id=20,
             name="New User",
             organization_id=5,
             priority=2,
@@ -111,6 +114,7 @@ class TestCreateUserUseCase:
         mock_user_repository.create_user.assert_awaited_once_with(
             email="newuser@test.com",
             role_id=10,
+            plan_id=20,
             name="New User",
             expires=None,
             organization_id=5,
@@ -188,6 +192,21 @@ class TestCreateUserUseCase:
         assert result.email == "newuser@test.com"
         mock_organization_authorization.add_organization_user.assert_not_awaited()
         mock_user_authorization.grant_platform_admin.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_return_plan_not_found_error_without_adding_the_user_to_the_organization_when_the_plan_does_not_exist(
+        self, use_case, mock_user_repository, mock_organization_authorization, default_command
+    ):
+        # Arrange
+        mock_user_repository.create_user.return_value = PlanNotFoundError(id=20)
+
+        # Act
+        result = await use_case.execute(default_command)
+
+        # Assert
+        assert isinstance(result, PlanNotFoundError)
+        assert result.id == 20
+        mock_organization_authorization.add_organization_user.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_return_organization_not_found_error_when_the_organisation_does_not_exist(
