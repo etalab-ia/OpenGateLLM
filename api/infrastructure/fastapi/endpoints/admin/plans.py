@@ -1,12 +1,18 @@
 from fastapi import Body, Depends, Path, Query, Security
 
-from api.dependencies import create_plan_use_case_factory, get_one_plan_use_case_factory, get_plans_use_case_factory
+from api.dependencies import (
+    create_plan_use_case_factory,
+    delete_plan_use_case_factory,
+    get_one_plan_use_case_factory,
+    get_plans_use_case_factory,
+)
 from api.domain import SortField, SortOrder
 from api.domain.plan.entities import PlanPolicy
 from api.domain.plan.errors import (
     PlanAlreadyExistsError,
     PlanNotFoundError,
     UserCannotCreatePlanError,
+    UserCannotDeletePlanError,
     UserCannotReadPlanError,
     UserCannotReadPlansError,
 )
@@ -28,6 +34,9 @@ from api.use_cases.admin.plans import (
     CreatePlanCommand,
     CreatePlanUseCase,
     CreatePlanUseCaseSuccess,
+    DeletePlanCommand,
+    DeletePlanUseCase,
+    DeletePlanUseCaseSuccess,
     GetOnePlanCommand,
     GetOnePlanUseCase,
     GetOnePlanUseCaseSuccess,
@@ -121,4 +130,27 @@ async def get_plan(
         case PlanNotFoundError(id=plan_id):
             raise PlanNotFoundHTTPException(plan_id)
         case UserCannotReadPlanError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.delete(
+    path=EndpointRoute.ADMIN_PLANS + "/{plan_id}",
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([PlanNotFoundHTTPException, UnauthorizedActionHTTPException]),
+)
+async def delete_plan(
+    plan_id: int = Path(description="The ID of the plan to delete."),
+    delete_plan_use_case: DeletePlanUseCase = Depends(delete_plan_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> PlanResponse:
+    command = DeletePlanCommand(authenticated_user_id=authenticated_user.id, plan_id=plan_id)
+    result = await delete_plan_use_case.execute(command)
+
+    match result:
+        case DeletePlanUseCaseSuccess(plan=plan):
+            return PlanResponse.model_validate(plan, from_attributes=True)
+        case PlanNotFoundError(id=plan_id):
+            raise PlanNotFoundHTTPException(plan_id)
+        case UserCannotDeletePlanError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
