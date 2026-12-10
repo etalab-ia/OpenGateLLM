@@ -21,3 +21,11 @@ class PlanResponse(BaseModel):
     policies: Annotated[list[PlanPolicyResponse], Field(..., description="Limits of the plan, one policy per router.")]
     created: Annotated[UnixTimestamp, Field(..., description="Time of creation, as Unix timestamp.")]
     updated: Annotated[UnixTimestamp, Field(..., description="Time of last update, as Unix timestamp.")]
+
+
+class PlansResponse(BaseModel):
+    object: Annotated[Literal["list"], Field(default="list", description="Type of the object.")]
+    total: Annotated[int, Field(description="Total number of plans.")]
+    offset: Annotated[int, Field(description="Offset of the plans list.")]
+    limit: Annotated[int, Field(description="Limit of the plans list.")]
+    data: Annotated[list[PlanResponse], Field(description="List of plans.")]

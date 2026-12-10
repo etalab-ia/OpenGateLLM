@@ -1,7 +1,8 @@
-from fastapi import Depends, Path, Security
+from fastapi import Depends, Path, Query, Security
 
-from api.dependencies import get_one_plan_use_case_factory
-from api.domain.plan.errors import PlanNotFoundError, UserCannotReadPlanError
+from api.dependencies import get_one_plan_use_case_factory, get_plans_use_case_factory
+from api.domain import SortField, SortOrder
+from api.domain.plan.errors import PlanNotFoundError, UserCannotReadPlanError, UserCannotReadPlansError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
@@ -9,8 +10,50 @@ from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import PlanNotFoundHTTPException, UnauthorizedActionHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute
-from api.infrastructure.fastapi.schemas.admin.plans import PlanResponse
-from api.use_cases.admin.plans import GetOnePlanCommand, GetOnePlanUseCase, GetOnePlanUseCaseSuccess
+from api.infrastructure.fastapi.schemas.admin.plans import PlanResponse, PlansResponse
+from api.use_cases.admin.plans import (
+    GetOnePlanCommand,
+    GetOnePlanUseCase,
+    GetOnePlanUseCaseSuccess,
+    GetPlansCommand,
+    GetPlansUseCase,
+    GetPlansUseCaseSuccess,
+)
+
+
+@router.get(
+    path=EndpointRoute.ADMIN_PLANS,
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([UnauthorizedActionHTTPException]),
+)
+async def get_plans(
+    offset: int = Query(default=0, ge=0, description="Number of plans to skip."),
+    limit: int = Query(default=10, ge=1, le=100, description="Maximum number of plans to return."),
+    sort_by: SortField = Query(default=SortField.ID, description="Field to sort by."),
+    sort_order: SortOrder = Query(default=SortOrder.ASC, description="Sort order."),
+    get_plans_use_case: GetPlansUseCase = Depends(get_plans_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> PlansResponse:
+    command = GetPlansCommand(
+        authenticated_user_id=authenticated_user.id,
+        offset=offset,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+    )
+    result = await get_plans_use_case.execute(command)
+
+    match result:
+        case GetPlansUseCaseSuccess(plan_page=plan_page):
+            return PlansResponse(
+                total=plan_page.total,
+                offset=offset,
+                limit=limit,
+                data=[PlanResponse.model_validate(plan, from_attributes=True) for plan in plan_page.data],
+            )
+        case UserCannotReadPlansError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
 
 
 @router.get(

@@ -14,3 +14,8 @@ class PlanNotFoundError:
 @dataclass
 class UserCannotReadPlanError:
     user_id: int
+
+
+@dataclass
+class UserCannotReadPlansError:
+    user_id: int

@@ -66,7 +66,7 @@ from api.use_cases.admin.organizations import (
     GetOrganizationsUseCase,
     UpdateOrganizationUseCase,
 )
-from api.use_cases.admin.plans import GetOnePlanUseCase
+from api.use_cases.admin.plans import GetOnePlanUseCase, GetPlansUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -675,6 +675,13 @@ def delete_role_use_case_factory(
 
 
 # plan use cases
+def get_plans_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    plan_authorization: PlanAuthorization = Depends(_get_plan_authorization),
+) -> GetPlansUseCase:
+    return GetPlansUseCase(plan_repository=_plan_repository(postgres_session), plan_authorization=plan_authorization)
+
+
 def get_one_plan_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     plan_authorization: PlanAuthorization = Depends(_get_plan_authorization),
