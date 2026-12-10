@@ -5,12 +5,13 @@ import pytest
 from sqlalchemy import select
 
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.entities import User
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.postgres import PostgresUserRepository
 from api.infrastructure.postgres.models import User as UserTable
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, RoleSQLFactory, UserSQLFactory
 
 
 @pytest.fixture
@@ -30,6 +31,7 @@ class TestUpdateUser:
         # Arrange
         user = UserSQLFactory()
         new_role = RoleSQLFactory()
+        new_plan = PlanSQLFactory()
         new_organization = OrganizationSQLFactory()
         await db_session.flush()
         existing_user = await _get_user_entity(repository, user.id)
@@ -39,6 +41,7 @@ class TestUpdateUser:
             user=existing_user.model_copy(
                 update={
                     "email": "updated@test.com",
+                    "plan_id": new_plan.id,
                     "name": "Updated Name",
                     "priority": 3,
                     "password": SecretStr("encoded:new-secret"),
@@ -56,6 +59,7 @@ class TestUpdateUser:
         assert result.name == "Updated Name"
         assert result.priority == 3
         assert result.role_id == new_role.id
+        assert result.plan_id == new_plan.id
         assert result.organization_id == new_organization.id
         assert result.claims == {"name": "Updated Name"}
         assert result.password == SecretStr("encoded:new-secret")
@@ -148,6 +152,19 @@ class TestUpdateUser:
 
         # Assert
         assert isinstance(result, RoleNotFoundError)
+        assert result.id == 999999
+
+    async def test_returns_plan_not_found_error_when_plan_does_not_exist(self, repository, db_session):
+        # Arrange
+        user = UserSQLFactory()
+        await db_session.flush()
+        existing_user = await _get_user_entity(repository, user.id)
+
+        # Act
+        result = await repository.update_user(user=existing_user.model_copy(update={"plan_id": 999999}))
+
+        # Assert
+        assert isinstance(result, PlanNotFoundError)
         assert result.id == 999999
 
     async def test_returns_organization_not_found_error_when_organization_does_not_exist(self, repository, db_session):

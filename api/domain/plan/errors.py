@@ -8,7 +8,8 @@ class PlanAlreadyExistsError:
 
 @dataclass
 class PlanNotFoundError:
-    id: int
+    id: int | None = None
+    name: str | None = None
 
 
 @dataclass

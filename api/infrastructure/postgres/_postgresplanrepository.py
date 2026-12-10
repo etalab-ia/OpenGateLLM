@@ -55,6 +55,14 @@ class PostgresPlanRepository(PlanRepository):
             return PlanNotFoundError(id=plan_id)
         return self._row_to_plan(plan_row, policies=[self._row_to_policy(policy) for policy in plan_row.policies])
 
+    async def get_plan_by_name(self, name: str) -> Plan | PlanNotFoundError:
+        statement = select(PlanTable).options(selectinload(PlanTable.policies)).where(PlanTable.name == name)
+        result = await self.postgres_session.execute(statement)
+        plan_row = result.scalar_one_or_none()
+        if plan_row is None:
+            return PlanNotFoundError(name=name)
+        return self._row_to_plan(plan_row, policies=[self._row_to_policy(policy) for policy in plan_row.policies])
+
     @with_lock(namespace="plan", key="name")
     async def create_plan(self, name: str, policies: list[PlanPolicy]) -> Plan | PlanAlreadyExistsError | RouterNotFoundError:
         missing_router = await self._find_missing_router(policies)
