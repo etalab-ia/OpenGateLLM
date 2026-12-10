@@ -66,6 +66,7 @@ class TestUpdateRouterProvider:
         await db_session.flush()
         await grant_platform_admin(admin_user.id)
 
+        # Act
         response = await client.patch(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body())
 
         # Assert
