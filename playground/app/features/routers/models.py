@@ -30,6 +30,8 @@ class Provider(Entity):
     created: str | None = None
     # edits of the router page: the key is never returned, so `key` holds a new one, and `remove_key` asks to remove it
     remove_key: bool = False
+    # errors of the last save: under the field they are about, or about the whole provider
+    field_errors: dict[str, str] = {}
     errors: list[str] = []
 
     @classmethod

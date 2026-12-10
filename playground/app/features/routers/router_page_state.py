@@ -149,8 +149,8 @@ class RouterPageState(AuthState):
         setattr(self.new_providers[index], attribute, value.strip())
 
     @staticmethod
-    def _missing_fields(provider: Provider) -> list[str]:
-        return [label for attribute, label in (("type", "API type"), ("model_name", "Model name")) if not getattr(provider, attribute)]
+    def _missing_fields(provider: Provider) -> dict[str, str]:
+        return {attribute: "Required" for attribute in ("type", "model_name") if not getattr(provider, attribute)}
 
     @staticmethod
     def _new_provider_payload(provider: Provider) -> dict:
@@ -167,13 +167,21 @@ class RouterPageState(AuthState):
         }
 
     @staticmethod
-    def _error_messages(exception: Exception, response: httpx.Response | None) -> list[str]:
+    def _creation_errors(exception: Exception, response: httpx.Response | None) -> tuple[dict[str, str], list[str]]:
+        """Errors of a refused creation: under its field when the API names it (422), else about the whole provider."""
         if not isinstance(exception, httpx.HTTPStatusError) or response is None:
-            return [f"{type(exception).__name__}: {exception}"]
+            return {}, [f"{type(exception).__name__}: {exception}"]
         detail = response.json().get("detail", response.text)
-        if isinstance(detail, list):  # 422
-            return [f"{error['loc'][-1]}: {error['msg']}" if isinstance(error, dict) else str(error) for error in detail]
-        return [str(detail)]
+        if not isinstance(detail, list):
+            return {}, [str(detail)]
+        field_errors, errors = {}, []
+        for error in detail:
+            field = error["loc"][-1] if isinstance(error, dict) and error.get("loc") else None
+            if field in Provider.model_fields:
+                field_errors[field] = error["msg"]
+            else:
+                errors.append(error["msg"] if isinstance(error, dict) else str(error))
+        return field_errors, errors
 
     ############################################################
     # Save providers
@@ -184,12 +192,11 @@ class RouterPageState(AuthState):
         """Update the existing providers at once, all or nothing, then create the new ones one by one."""
         async with self:
             for provider in [*self.providers, *self.new_providers]:
+                provider.field_errors = {}
                 provider.errors = []
             for provider in self.new_providers:
-                missing_fields = self._missing_fields(provider)
-                if missing_fields:
-                    provider.errors = [f"{', '.join(missing_fields)}: required"]
-            has_incomplete_new_provider = any(provider.errors for provider in self.new_providers)
+                provider.field_errors = self._missing_fields(provider)
+            has_incomplete_new_provider = any(provider.field_errors for provider in self.new_providers)
             self.save_providers_loading = not has_incomplete_new_provider
             has_providers = bool(self.providers)
             router_url = self._router_url()
@@ -221,9 +228,9 @@ class RouterPageState(AuthState):
                     try:
                         create_response = await client.post(url=f"{router_url}/providers", json=create_payload, headers=headers, timeout=timeout)
                         create_response.raise_for_status()
-                        errors_by_new_provider.append([])
+                        errors_by_new_provider.append(({}, []))
                     except Exception as e:
-                        errors_by_new_provider.append(self._error_messages(e, create_response))
+                        errors_by_new_provider.append(self._creation_errors(e, create_response))
 
                 # reloaded: creating the first provider sets the capabilities of the router
                 response = await client.get(url=router_url, headers=headers, timeout=timeout)
@@ -232,8 +239,9 @@ class RouterPageState(AuthState):
             async with self:
                 self._show_router(response.json())
                 refused_new_providers = []
-                for provider, errors in zip(self.new_providers, errors_by_new_provider, strict=False):
-                    if errors:
+                for provider, (field_errors, errors) in zip(self.new_providers, errors_by_new_provider, strict=False):
+                    if field_errors or errors:
+                        provider.field_errors = field_errors
                         provider.errors = errors
                         refused_new_providers.append(provider)
                 self.new_providers = refused_new_providers
@@ -250,11 +258,15 @@ class RouterPageState(AuthState):
                 self.save_providers_loading = False
 
     def _show_rejections(self, rejections: list[dict]):
-        """Show each refusal on its provider, and expand it."""
+        """Show each refusal under the field at fault, or on its provider when it names none, and expand the provider."""
         for rejection in rejections:
             for provider in self.providers:
-                if provider.id == rejection["provider_id"]:
-                    field = rejection.get("field")
-                    provider.errors = [*provider.errors, f"{field}: {rejection['message']}" if field else rejection["message"]]
+                if provider.id != rejection["provider_id"]:
+                    continue
+                # field: qos_limit, key, id (not a provider of the router) or null; only the first two are fields of the form
+                if rejection.get("field") in ("qos_limit", "key"):
+                    provider.field_errors = {**provider.field_errors, rejection["field"]: rejection["message"]}
+                else:
+                    provider.errors = [*provider.errors, rejection["message"]]
         rejected_ids = [rejection["provider_id"] for rejection in rejections]
         self.expanded_provider_ids = list(dict.fromkeys([*self.expanded_provider_ids, *rejected_ids]))

@@ -76,7 +76,9 @@ def provider_row(provider: Provider) -> rx.Component:
                     rx.text(provider.model_name, size=TEXT_SIZE_MEDIUM, weight="bold", color=rx.color("mauve", 12)),
                     rx.tooltip(rx.badge(provider.id.to(str), variant="soft", color_scheme="blue"), content="ID"),
                     rx.badge(provider.type, variant="soft", color_scheme="gray"),
-                    rx.cond(provider.errors.length() > 0, rx.badge("Refused", variant="soft", color_scheme="red")),
+                    rx.cond(
+                        (provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")
+                    ),
                     spacing=SPACING_SMALL,
                     align="center",
                 ),
@@ -126,7 +128,7 @@ def new_provider_row(provider: Provider, index: int) -> rx.Component:
         rx.hstack(
             rx.text(rx.cond(provider.model_name, provider.model_name, "New provider"), size=TEXT_SIZE_MEDIUM, weight="bold"),
             rx.badge("New", variant="soft", color_scheme="green"),
-            rx.cond(provider.errors.length() > 0, rx.badge("Refused", variant="soft", color_scheme="red")),
+            rx.cond((provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")),
             rx.spacer(),
             rx.tooltip(
                 rx.button(

@@ -6,6 +6,20 @@ import reflex as rx
 from app.core.variables import HEADING_SIZE_FORM, ICON_SIZE_TINY, SIZE_MEDIUM, SPACING_MEDIUM, SPACING_TINY, TEXT_SIZE_LABEL
 
 
+def _field_error(error: Any) -> rx.Component:
+    """The error of a field, under it: shown only when there is one."""
+    if error is None:
+        return rx.fragment()
+    return rx.cond(error, rx.text(error, size=TEXT_SIZE_LABEL, color=rx.color("red", 11)))
+
+
+def _error_border(error: Any) -> dict[str, Any]:
+    """A red border on a field in error. Radix draws the border of inputs and selects as an inset box-shadow."""
+    if error is None:
+        return {}
+    return {"box_shadow": rx.cond(error, f"inset 0 0 0 1px {rx.color('red', 8)}", "")}
+
+
 def entity_form_select_field(
     label: str,
     items: rx.var,
@@ -13,6 +27,7 @@ def entity_form_select_field(
     on_change: Callable | None = None,
     disabled: bool = False,
     tooltip: str | None = None,
+    error: Any = None,
     **kwargs,
 ) -> rx.Component:
     normalized_value: Any = ""
@@ -42,9 +57,11 @@ def entity_form_select_field(
             value=normalized_value,
             on_change=on_change,
             disabled=disabled,
+            **_error_border(error),
             **kwargs,
             width="100%",
         ),
+        _field_error(error),
         spacing=SPACING_TINY,
         width="100%",
     )
@@ -55,6 +72,7 @@ def entity_form_input_field(
     value: Any,
     on_change: Callable | None = None,
     tooltip: str | None = None,
+    error: Any = None,
     **kwargs: Any,
 ) -> rx.Component:
     normalized_value: Any = ""
@@ -83,8 +101,10 @@ def entity_form_input_field(
             value=normalized_value,
             on_change=on_change,
             width="100%",
+            **_error_border(error),
             **kwargs,
         ),
+        _field_error(error),
         spacing=SPACING_TINY,
         width="100%",
     )
