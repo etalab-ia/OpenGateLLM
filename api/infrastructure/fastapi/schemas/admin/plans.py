@@ -1,9 +1,22 @@
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from api.domain import BaseModel
 from api.infrastructure.fastapi.schemas import UnixTimestamp
+
+
+class PlanPolicyBody(BaseModel):
+    router_id: Annotated[int, Field(description="The router ID.")]
+    tpm: Annotated[int | None, Field(default=None, ge=0, description="Tokens per minute, unlimited when null.")]
+    tpd: Annotated[int | None, Field(default=None, ge=0, description="Tokens per day, unlimited when null.")]
+    rpm: Annotated[int | None, Field(default=None, ge=0, description="Requests per minute, unlimited when null.")]
+    rpd: Annotated[int | None, Field(default=None, ge=0, description="Requests per day, unlimited when null.")]
+
+
+class CreatePlanBody(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Name of the plan.", examples=["my-plan"])]
+    policies: Annotated[list[PlanPolicyBody], Field(default_factory=list, description="Limits of the plan, one policy per router.")]
 
 
 class PlanPolicyResponse(BaseModel):

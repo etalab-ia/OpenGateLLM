@@ -148,6 +148,14 @@ class ModelNotFoundHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=f"Model {name} not found.")
 
 
+class PlanAlreadyExistsHTTPException(HTTPException):
+    status_code = 409
+    detail = "Plan {name} already exists."
+
+    def __init__(self, name: str):
+        super().__init__(status_code=self.status_code, detail=f"Plan {name} already exists.")
+
+
 class PlanNotFoundHTTPException(HTTPException):
     status_code = 404
     detail = "Plan {plan_id} not found."
