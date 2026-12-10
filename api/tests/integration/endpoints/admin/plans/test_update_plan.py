@@ -1,12 +1,7 @@
-from unittest.mock import AsyncMock
-
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.dependencies import update_plan_use_case_factory
-from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError, UserCannotUpdatePlanError
-from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import PlanPolicySQLFactory, PlanSQLFactory, RouterSQLFactory, UserSQLFactory
@@ -21,7 +16,7 @@ class TestUpdatePlan:
         self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    async def test_should_return_the_plan_when_the_user_is_allowed_to_update_it(self, client: AsyncClient, db_session, grant_platform_admin):
+    async def test_happy_path(self, client: AsyncClient, db_session, grant_platform_admin):
         # Arrange
         router = RouterSQLFactory()
         plan = PlanSQLFactory(name="old-plan")
@@ -41,29 +36,51 @@ class TestUpdatePlan:
         assert data["name"] == "new-plan"
         assert data["policies"] == [{"router_id": router.id, "tpm": None, "tpd": None, "rpm": 50, "rpd": None}]
 
-    @pytest.mark.parametrize(
-        "use_case_result,expected_status,expected_detail",
-        [
-            (PlanNotFoundError(id=999), 404, "Plan 999 not found."),
-            (PlanAlreadyExistsError(name="existing"), 409, "Plan existing already exists."),
-            (RouterNotFoundError(id=5), 404, "Model router 5 not found."),
-            (UserCannotUpdatePlanError(user_id=7), 403, "User 7 is not allowed to perform this action."),
-        ],
-    )
-    async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
+    async def test_should_return_404_when_the_plan_does_not_exist(self, client: AsyncClient, grant_platform_admin):
         # Arrange
-        mock_use_case = AsyncMock()
-        mock_use_case.execute.return_value = use_case_result
-        app.dependency_overrides[update_plan_use_case_factory] = lambda: mock_use_case
+        await grant_platform_admin(self.admin_user.id)
 
         # Act
         response = await client.patch(
-            url=f"{URL}/999", headers={"Authorization": f"Bearer {self.key.token}"}, json={"name": "new-plan", "policies": []}
+            url=f"{URL}/999999", headers={"Authorization": f"Bearer {self.key.token}"}, json={"name": "new-plan", "policies": []}
         )
 
         # Assert
-        assert response.status_code == expected_status
-        assert response.json().get("detail") == expected_detail
+        assert response.status_code == 404, response.text
+        assert response.json().get("detail") == "Plan 999999 not found."
+
+    async def test_should_return_404_when_a_policy_router_does_not_exist(self, client: AsyncClient, db_session, grant_platform_admin):
+        # Arrange
+        plan = PlanSQLFactory()
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
+
+        # Act
+        response = await client.patch(
+            url=f"{URL}/{plan.id}",
+            headers={"Authorization": f"Bearer {self.key.token}"},
+            json={"name": "new-plan", "policies": [{"router_id": 999999, "tpm": 1}]},
+        )
+
+        # Assert
+        assert response.status_code == 404, response.text
+        assert response.json().get("detail") == "Model router 999999 not found."
+
+    async def test_should_return_409_when_the_name_is_already_used(self, client: AsyncClient, db_session, grant_platform_admin):
+        # Arrange
+        PlanSQLFactory(name="existing")
+        plan = PlanSQLFactory(name="to-update")
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
+
+        # Act
+        response = await client.patch(
+            url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json={"name": "existing", "policies": []}
+        )
+
+        # Assert
+        assert response.status_code == 409, response.text
+        assert response.json().get("detail") == "Plan existing already exists."
 
     @pytest.mark.usefixtures("openfga_client")
     async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):

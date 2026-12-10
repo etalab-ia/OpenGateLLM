@@ -20,7 +20,7 @@ class TestGetPlan:
         self.admin_user = UserSQLFactory()
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
-    async def test_should_return_the_plan_when_the_user_is_allowed_to_read_it(self, client: AsyncClient, db_session, grant_platform_admin):
+    async def test_happy_path(self, client: AsyncClient, db_session, grant_platform_admin):
         # Arrange
         router = RouterSQLFactory()
         plan = PlanSQLFactory(name="my-plan")
