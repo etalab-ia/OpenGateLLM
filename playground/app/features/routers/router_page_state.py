@@ -4,6 +4,7 @@ import reflex as rx
 from app.features.auth.state import AuthState
 from app.features.routers.models import PROVIDER_TYPES_BY_LABEL, Provider, Router
 from app.shared.components.toasts import httpx_error_toast
+from app.shared.utils.api_errors import creation_errors
 
 
 class RouterPageState(AuthState):
@@ -214,23 +215,6 @@ class RouterPageState(AuthState):
             "model_active_params": provider.model_active_params,
         }
 
-    @staticmethod
-    def _creation_errors(exception: Exception, response: httpx.Response | None) -> tuple[dict[str, str], list[str]]:
-        """Errors of a refused creation: under its field when the API names it (422), else about the whole provider."""
-        if not isinstance(exception, httpx.HTTPStatusError) or response is None:
-            return {}, [f"{type(exception).__name__}: {exception}"]
-        detail = response.json().get("detail", response.text)
-        if not isinstance(detail, list):
-            return {}, [str(detail)]
-        field_errors, errors = {}, []
-        for error in detail:
-            field = error["loc"][-1] if isinstance(error, dict) and error.get("loc") else None
-            if field in Provider.model_fields:
-                field_errors[field] = error["msg"]
-            else:
-                errors.append(error["msg"] if isinstance(error, dict) else str(error))
-        return field_errors, errors
-
     ############################################################
     # Save providers
     ############################################################
@@ -278,7 +262,7 @@ class RouterPageState(AuthState):
                         create_response.raise_for_status()
                         errors_by_new_provider.append(({}, []))
                     except Exception as e:
-                        errors_by_new_provider.append(self._creation_errors(e, create_response))
+                        errors_by_new_provider.append(creation_errors(e, create_response, Provider.model_fields))
 
                 # reloaded: creating the first provider sets the capabilities of the router
                 response = await client.get(url=router_url, headers=headers, timeout=timeout)

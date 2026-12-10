@@ -2,7 +2,6 @@ import reflex as rx
 
 from app.core.variables import HEADING_SIZE_FORM, ICON_SIZE_MEDIUM, PADDING_PAGE, SIZE_MEDIUM, SPACING_SMALL, SPACING_XL
 from app.features.routers.components.dialogs import provider_delete_dialog
-from app.features.routers.components.forms import router_create_form
 from app.features.routers.components.headers import routers_header
 from app.features.routers.components.lists import routers_list
 from app.features.routers.components.router_details import router_providers_card, router_settings_card
@@ -24,7 +23,7 @@ def _page(*children: rx.Component, max_width: str | None = None) -> rx.Component
 
 def routers_page() -> rx.Component:
     """Routers management page: the name of a router opens its page."""
-    return _page(routers_header(), router_create_form(), routers_list())
+    return _page(routers_header(), routers_list())
 
 
 def router_page() -> rx.Component:
