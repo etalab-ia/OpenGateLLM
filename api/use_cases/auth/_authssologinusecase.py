@@ -56,6 +56,7 @@ class AuthSsoLoginUseCase:
         auth_login_type: Literal["password", "oidc"],
         auth_sso_default_role_id: int,
         auth_sso_default_organization_id: int,
+        auth_sso_default_plan_id: int,
     ):
         self.key_repository = key_repository
         self.organization_repository = organization_repository
@@ -69,6 +70,7 @@ class AuthSsoLoginUseCase:
         self.auth_login_type = auth_login_type
         self.auth_sso_default_role_id = auth_sso_default_role_id
         self.auth_sso_default_organization_id = auth_sso_default_organization_id
+        self.auth_sso_default_plan_id = auth_sso_default_plan_id
 
     async def has_access(self, claims: dict[str, Any]) -> bool:
         """
@@ -98,6 +100,12 @@ class AuthSsoLoginUseCase:
         """
         return self.auth_sso_default_organization_id
 
+    async def get_plan_id(self, claims: dict[str, Any]) -> int:
+        """
+        Dummy function, override is file to implement your own plan resolution logic. Applied when the user is created; existing users keep their plan.
+        """
+        return self.auth_sso_default_plan_id
+
     async def execute(self, command: AuthSsoLoginCommand) -> AuthSsoLoginUseCaseResult:
         if self.auth_login_type != "oidc":
             return SsoInvalidSessionError()
@@ -116,6 +124,7 @@ class AuthSsoLoginUseCase:
             user_name = await self.get_user_name(claims=command.claims)
             organization_id = await self.get_organization_id(claims=command.claims)
             role_id = await self.get_role_id(claims=command.claims)
+            plan_id = await self.get_plan_id(claims=command.claims)
         except Exception as e:
             return SsoProviderNotAvailableError()
 
@@ -131,6 +140,7 @@ class AuthSsoLoginUseCase:
                     case UserNotFoundError():
                         result = await self.user_repository.create_user(
                             role_id=role_id,
+                            plan_id=plan_id,
                             email=email,
                             name=user_name,
                             organization_id=organization_id,
