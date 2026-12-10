@@ -204,6 +204,8 @@ Each layer tests **its** responsibility; do not replay use-case branches over HT
 | Model-forward pool     | `api/tests/integration/postgres/test_autocommitsession.py`        | one `ForwardScenario` per model-forward use case              |
 | HTTP adapter           | `api/tests/integration/http/test_<adapter>.py`                    | each distinct status / network branch (`respx`)               |
 
+An infrastructure adapter has no unit test: its integration test covers it, and a unit test asserting which relation or call it makes only repeats the code. Exception: a branch the integration test cannot reproduce (a race, a server error), and only that branch (`test_openfgabootstrapauthorization.py`).
+
 Mirror an existing test for the same verb (`test_get_roles.py`, `test_create_key.py`, `test_create_user.py`).
 
 - Every test directory has an empty `__init__.py` (same-named files collide otherwise).

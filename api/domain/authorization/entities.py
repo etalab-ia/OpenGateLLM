@@ -35,6 +35,11 @@ class PlatformRelation(StrEnum):
     CAN_UPDATE_ROLE = "can_update_role"
     CAN_DELETE_ROLE = "can_delete_role"
 
+    CAN_CREATE_PLAN = "can_create_plan"
+    CAN_READ_PLAN = "can_read_plan"
+    CAN_UPDATE_PLAN = "can_update_plan"
+    CAN_DELETE_PLAN = "can_delete_plan"
+
 
 class OrganizationRelation(StrEnum):
     PLATFORM = "platform"
