@@ -5,6 +5,7 @@ import pytest
 from api.domain.plan import PlanAuthorization, PlanRepository
 from api.domain.plan.entities import Plan, PlanPolicy
 from api.domain.plan.errors import PlanAlreadyExistsError, UserCannotCreatePlanError
+from api.domain.router.errors import RouterNotFoundError
 from api.use_cases.admin.plans import CreatePlanCommand, CreatePlanUseCase, CreatePlanUseCaseSuccess
 
 
@@ -66,3 +67,15 @@ class TestCreatePlanUseCase:
 
         # Assert
         assert result == PlanAlreadyExistsError(name="new")
+
+    @pytest.mark.asyncio
+    async def test_should_return_error_when_a_policy_router_does_not_exist(self, use_case, mock_plan_repository):
+        # Arrange
+        mock_plan_repository.create_plan.return_value = RouterNotFoundError(id=9)
+        command = CreatePlanCommand(authenticated_user_id=1, name="new", policies=[PlanPolicy(router_id=9)])
+
+        # Act
+        result = await use_case.execute(command)
+
+        # Assert
+        assert result == RouterNotFoundError(id=9)

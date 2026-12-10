@@ -10,6 +10,7 @@ from api.domain.plan.errors import (
     UserCannotReadPlanError,
     UserCannotReadPlansError,
 )
+from api.domain.router.errors import RouterNotFoundError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
@@ -18,6 +19,7 @@ from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import (
     PlanAlreadyExistsHTTPException,
     PlanNotFoundHTTPException,
+    RouterNotFoundHTTPException,
     UnauthorizedActionHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute
@@ -39,7 +41,7 @@ from api.use_cases.admin.plans import (
     path=EndpointRoute.ADMIN_PLANS,
     dependencies=[Security(dependency=AccessController())],
     status_code=201,
-    responses=get_documentation_responses([PlanAlreadyExistsHTTPException, UnauthorizedActionHTTPException]),
+    responses=get_documentation_responses([PlanAlreadyExistsHTTPException, RouterNotFoundHTTPException, UnauthorizedActionHTTPException]),
 )
 async def create_plan(
     body: CreatePlanBody = Body(description="The plan creation request."),
@@ -58,6 +60,8 @@ async def create_plan(
             return PlanResponse.model_validate(plan, from_attributes=True)
         case PlanAlreadyExistsError(name=name):
             raise PlanAlreadyExistsHTTPException(name)
+        case RouterNotFoundError(id=router_id):
+            raise RouterNotFoundHTTPException(router_id=router_id)
         case UserCannotCreatePlanError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 

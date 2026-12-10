@@ -7,6 +7,7 @@ import pytest_asyncio
 from api.dependencies import _get_plan_authorization, create_plan_use_case_factory
 from api.domain.plan import PlanAuthorization
 from api.domain.plan.errors import PlanAlreadyExistsError, UserCannotCreatePlanError
+from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import PlanSQLFactory, RouterSQLFactory, UserSQLFactory
@@ -56,7 +57,7 @@ class TestCreatePlan:
         assert isinstance(data["created"], int)
         assert isinstance(data["updated"], int)
 
-    async def test_should_remove_duplicate_policies_when_same_router(self, client: AsyncClient, db_session, mock_plan_authorization):
+    async def test_should_return_422_when_two_policies_target_the_same_router(self, client: AsyncClient, db_session, mock_plan_authorization):
         # Arrange
         router = RouterSQLFactory()
         await db_session.flush()
@@ -66,8 +67,33 @@ class TestCreatePlan:
         response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
 
         # Assert
-        assert response.status_code == 201, response.text
-        assert len(response.json()["policies"]) == 1
+        assert response.status_code == 422
+        mock_plan_authorization.can_create_plan.assert_not_awaited()
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            _valid_body(unknown="x"),
+            _valid_body(policies=[{"router_id": 1, "type": "tpm", "value": 10}]),
+            _valid_body(policies=[{"router_id": 1, "tpm": -1}]),
+        ],
+    )
+    async def test_should_return_422_when_the_body_has_unknown_fields_or_invalid_limits(self, client: AsyncClient, mock_plan_authorization, body):
+        # Act
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+
+        # Assert
+        assert response.status_code == 422
+
+    async def test_should_return_404_when_a_policy_router_does_not_exist(self, client: AsyncClient, mock_plan_authorization):
+        # Act
+        response = await client.post(
+            url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body(policies=[{"router_id": 999999, "tpm": 1}])
+        )
+
+        # Assert
+        assert response.status_code == 404
+        assert response.json().get("detail") == "Model router 999999 not found."
 
     async def test_should_create_plan_without_policies_when_policies_omitted(self, client: AsyncClient, mock_plan_authorization):
         # Act
@@ -103,6 +129,7 @@ class TestCreatePlan:
         [
             (UserCannotCreatePlanError(user_id=7), 403, "User 7 is not allowed to perform this action."),
             (PlanAlreadyExistsError(name="existing"), 409, "Plan existing already exists."),
+            (RouterNotFoundError(id=5), 404, "Model router 5 not found."),
         ],
     )
     async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):

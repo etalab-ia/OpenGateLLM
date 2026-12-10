@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from api.domain.plan import PlanAuthorization, PlanRepository
 from api.domain.plan.entities import Plan, PlanPolicy
 from api.domain.plan.errors import PlanAlreadyExistsError, UserCannotCreatePlanError
+from api.domain.router.errors import RouterNotFoundError
 
 
 @dataclass
@@ -17,7 +18,7 @@ class CreatePlanUseCaseSuccess:
     plan: Plan
 
 
-type CreatePlanUseCaseResult = CreatePlanUseCaseSuccess | PlanAlreadyExistsError | UserCannotCreatePlanError
+type CreatePlanUseCaseResult = CreatePlanUseCaseSuccess | PlanAlreadyExistsError | RouterNotFoundError | UserCannotCreatePlanError
 
 
 class CreatePlanUseCase:
@@ -33,5 +34,5 @@ class CreatePlanUseCase:
         match await self.plan_repository.create_plan(name=command.name, policies=command.policies):
             case Plan() as plan:
                 return CreatePlanUseCaseSuccess(plan=plan)
-            case PlanAlreadyExistsError() as error:
+            case PlanAlreadyExistsError() | RouterNotFoundError() as error:
                 return error

@@ -3,11 +3,12 @@ from abc import ABC, abstractmethod
 from api.domain import SortField, SortOrder
 from api.domain.plan.entities import Plan, PlanPage, PlanPolicy
 from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
+from api.domain.router.errors import RouterNotFoundError
 
 
 class PlanRepository(ABC):
     @abstractmethod
-    async def create_plan(self, name: str, policies: list[PlanPolicy]) -> Plan | PlanAlreadyExistsError:
+    async def create_plan(self, name: str, policies: list[PlanPolicy]) -> Plan | PlanAlreadyExistsError | RouterNotFoundError:
         pass
 
     @abstractmethod
