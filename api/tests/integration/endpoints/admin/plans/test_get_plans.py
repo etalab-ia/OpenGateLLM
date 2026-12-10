@@ -38,7 +38,7 @@ class TestGetPlans:
         assert {plan["name"] for plan in data["data"]} == {"plan-a", "plan-b"}
         assert all(plan["object"] == "plan" for plan in data["data"])
 
-    async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app):
+    async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app):
         # Arrange
         mock_use_case = AsyncMock()
         mock_use_case.execute.return_value = UserCannotReadPlansError(user_id=7)

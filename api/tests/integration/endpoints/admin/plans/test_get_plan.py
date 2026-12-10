@@ -46,7 +46,7 @@ class TestGetPlan:
             (UserCannotReadPlanError(user_id=7), 403, "User 7 is not allowed to perform this action."),
         ],
     )
-    async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
+    async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
         # Arrange
         mock_use_case = AsyncMock()
         mock_use_case.execute.return_value = use_case_result

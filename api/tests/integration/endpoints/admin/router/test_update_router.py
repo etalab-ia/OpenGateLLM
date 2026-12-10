@@ -109,7 +109,7 @@ class TestUpdateRouter:
             ),
         ],
     )
-    async def test_should_map_each_domain_error_to_its_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
+    async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
         mock_use_case = AsyncMock()
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[update_router_use_case_factory] = lambda: mock_use_case
