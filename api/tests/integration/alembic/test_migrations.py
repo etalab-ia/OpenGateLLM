@@ -77,6 +77,69 @@ def test_should_accept_the_edenai_provider_type_once_the_migrations_ran(alembic_
     assert label == "EDENAI"
 
 
+def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "80875d6c87ca")
+    with empty_database.begin() as connection:
+        connection.execute(text("INSERT INTO plan (name, created, updated) VALUES ('role_c', now(), now())"))
+        organization_id = connection.execute(text("INSERT INTO organization (name, created, updated) VALUES ('org', now(), now()) RETURNING id")).scalar()
+        role_a, role_b, role_c = (
+            connection.execute(text("INSERT INTO role (name, created, updated) VALUES (:name, now(), now()) RETURNING id"), {"name": name}).scalar()
+            for name in ("role_a", "role_b", "role_c")
+        )
+        user_id = connection.execute(
+            text(
+                'INSERT INTO "user" (email, role_id, organization_id, priority) VALUES (\'owner@test\', :role, :org, 0) RETURNING id'
+            ),
+            {"role": role_a, "org": organization_id},
+        ).scalar()
+        router_1, router_2 = (
+            connection.execute(
+                text("INSERT INTO router (user_id, name, type, cost_prompt_tokens, cost_completion_tokens, created, updated) VALUES (:user, :name, 'TEXT_GENERATION', 0, 0, now(), now()) RETURNING id"),
+                {"user": user_id, "name": name},
+            ).scalar()
+            for name in ("router_1", "router_2")
+        )
+        connection.execute(
+            text("INSERT INTO \"limit\" (role_id, router_id, type, value, created) VALUES (:role, :router, :type, :value, now())"),
+            [
+                {"role": role_a, "router": router_1, "type": "TPM", "value": 100},
+                {"role": role_a, "router": router_1, "type": "RPM", "value": 10},
+                {"role": role_a, "router": router_2, "type": "TPD", "value": 1000},
+            ],
+        )
+        for user_email, role in (("a1@test", role_a), ("a2@test", role_a), ("b@test", role_b), ("c@test", role_c)):
+            connection.execute(
+                text('INSERT INTO "user" (email, role_id, organization_id, priority) VALUES (:email, :role, :org, 0)'),
+                {"email": user_email, "role": role, "org": organization_id},
+            )
+
+    # Act
+    command.upgrade(alembic_config, "head")
+
+    # Assert
+    with empty_database.connect() as connection:
+        plan_names = connection.execute(text("SELECT name FROM plan ORDER BY name")).scalars().all()
+        policies = connection.execute(
+            text(
+                "SELECT plan.name, r.name, pp.tpm, pp.tpd, pp.rpm, pp.rpd FROM plan_policy pp "
+                "JOIN plan ON plan.id = pp.plan_id JOIN router r ON r.id = pp.router_id ORDER BY plan.name, r.name"
+            )
+        ).all()
+        user_plans = connection.execute(
+            text('SELECT u.email, plan.name, role.name FROM "user" u JOIN plan ON plan.id = u.plan_id JOIN role ON role.id = u.role_id ORDER BY u.email')
+        ).all()
+        is_nullable = connection.execute(
+            text("SELECT is_nullable FROM information_schema.columns WHERE table_name = 'user' AND column_name = 'plan_id'")
+        ).scalar()
+
+    assert plan_names == ["role_a", "role_b", "role_c"]
+    assert policies == [("role_a", "router_1", 100, None, 10, None), ("role_a", "router_2", None, 1000, None, None)]
+    assert all(plan_name == role_name for _, plan_name, role_name in user_plans)
+    assert len(user_plans) == 5
+    assert is_nullable == "NO"
+
+
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):
     command.upgrade(alembic_config, "head")
     command.check(alembic_config)
