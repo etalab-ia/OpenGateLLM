@@ -1,7 +1,7 @@
 import datetime as dt
 from typing import Any, Optional
 
-from sqlalchemy import DateTime, Enum, ForeignKey, MetaData, UniqueConstraint, false, func
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, MetaData, UniqueConstraint, false, func, text
 from sqlalchemy.orm import Mapped, declarative_base, mapped_column, relationship
 from sqlalchemy.types import JSON
 
@@ -196,10 +196,12 @@ class Organization(Base):
 
 class Project(Base):
     __tablename__ = "project"
+    __table_args__ = (Index("only_one_default_project_per_organization", "organization_id", unique=True, postgresql_where=text('"default"')),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
     organization_id: Mapped[int] = mapped_column(ForeignKey(column="organization.id", ondelete="CASCADE"), index=True)
+    default: Mapped[bool] = mapped_column(default=False, server_default=false())
     created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
     updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
 

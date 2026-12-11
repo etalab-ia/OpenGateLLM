@@ -77,6 +77,30 @@ def test_should_accept_the_edenai_provider_type_once_the_migrations_ran(alembic_
     assert label == "EDENAI"
 
 
+def test_should_mark_the_oldest_project_of_each_organization_as_default(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "80875d6c87ca")
+    with empty_database.begin() as connection:
+        connection.execute(text("INSERT INTO organization (name, created, updated) VALUES ('first', now(), now()), ('second', now(), now())"))
+        connection.execute(
+            text(
+                "INSERT INTO project (name, organization_id, created, updated) "
+                "SELECT project.name, organization.id, project.created, project.created FROM organization, (VALUES "
+                "('first', 'newer', timestamptz '2026-02-01'), ('first', 'oldest', timestamptz '2026-01-01'), "
+                "('second', 'only', timestamptz '2026-03-01')) AS project (organization, name, created) "
+                "WHERE organization.name = project.organization"
+            )
+        )
+
+    # Act
+    command.upgrade(alembic_config, "9e3c6a1d4b20")
+
+    # Assert
+    with empty_database.connect() as connection:
+        projects = connection.execute(text('SELECT name, "default" FROM project')).all()
+    assert sorted(projects) == [("newer", False), ("oldest", True), ("only", True)]
+
+
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):
     command.upgrade(alembic_config, "head")
     command.check(alembic_config)
