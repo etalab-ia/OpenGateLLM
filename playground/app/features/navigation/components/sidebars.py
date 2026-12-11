@@ -158,7 +158,6 @@ def navigation_sidebar() -> rx.Component:
                 padding_x=PADDING_MEDIUM,
             ),
             rx.vstack(
-                rx.divider(),
                 # Dark mode toggle
                 rx.box(
                     dark_mode_toggle(),
