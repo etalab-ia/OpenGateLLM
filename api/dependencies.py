@@ -70,6 +70,7 @@ from api.use_cases.admin.organizations import (
     UpdateOrganizationUseCase,
 )
 from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
+from api.use_cases.admin.projects import GetOneProjectUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -558,6 +559,13 @@ def get_my_project_use_case_factory(
     project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> GetMyProjectUseCase:
     return GetMyProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_one_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetOneProjectUseCase:
+    return GetOneProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
 
 
 def update_organization_use_case_factory(
