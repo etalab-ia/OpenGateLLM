@@ -30,6 +30,7 @@ def mock_project_repository():
         id=3,
         name=DEFAULT_PROJECT_NAME,
         organization_id=42,
+        default=True,
         created=datetime(2030, 1, 1, tzinfo=UTC),
         updated=datetime(2030, 1, 1, tzinfo=UTC),
     )
@@ -97,7 +98,7 @@ class TestCreateOrganizationUseCase:
 
         # Assert
         assert isinstance(result, CreateOrganizationUseCaseSuccess)
-        mock_project_repository.create_project.assert_awaited_once_with(organization_id=42, name=DEFAULT_PROJECT_NAME)
+        mock_project_repository.create_project.assert_awaited_once_with(organization_id=42, name=DEFAULT_PROJECT_NAME, default=True)
         mock_project_authorization.register_project.assert_awaited_once_with(project_id=3, organization_id=42)
 
     @pytest.mark.asyncio

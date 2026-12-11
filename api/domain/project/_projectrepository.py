@@ -6,7 +6,7 @@ from api.domain.project.entities import Project
 
 class ProjectRepository(ABC):
     @abstractmethod
-    async def create_project(self, organization_id: int, name: str) -> Project | OrganizationNotFoundError:
+    async def create_project(self, organization_id: int, name: str, default: bool) -> Project | OrganizationNotFoundError:
         pass
 
     @abstractmethod

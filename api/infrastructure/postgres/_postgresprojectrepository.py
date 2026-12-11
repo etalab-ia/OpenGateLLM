@@ -12,8 +12,8 @@ class PostgresProjectRepository(ProjectRepository):
     def __init__(self, postgres_session: AsyncSession):
         self.postgres_session = postgres_session
 
-    async def create_project(self, organization_id: int, name: str) -> Project | OrganizationNotFoundError:
-        statement = insert(ProjectTable).values(organization_id=organization_id, name=name).returning(ProjectTable)
+    async def create_project(self, organization_id: int, name: str, default: bool) -> Project | OrganizationNotFoundError:
+        statement = insert(ProjectTable).values(organization_id=organization_id, name=name, default=default).returning(ProjectTable)
         try:
             result = await self.postgres_session.execute(statement)
         except IntegrityError as e:
