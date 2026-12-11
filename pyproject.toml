@@ -37,7 +37,7 @@ api = [
     "psycopg2-binary==2.9.13",
     "pyjwt==2.15.1",
     "python-multipart==0.0.34",
-    "redis==7.2.1",
+    "redis==8.2.0",
     "sentry-sdk[fastapi]==2.75.0",
     "sqlalchemy-utils==0.43.0",
     "sqlalchemy[asyncio]==2.1.9",
