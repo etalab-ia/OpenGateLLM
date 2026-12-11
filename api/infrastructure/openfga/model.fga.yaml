@@ -17,6 +17,9 @@ tuples:
   - user: organization:1
     relation: organization
     object: project:1
+  - user: organization:2
+    relation: organization
+    object: project:2
 
 tests:
   - name: a platform admin has every platform permission
@@ -27,6 +30,7 @@ tests:
           admin: true
           can_create_organization: true
           can_read_organization: true
+          can_read_project: true
           can_create_user: true
           can_read_user: true
           can_update_user: true
@@ -52,6 +56,7 @@ tests:
           admin: false
           can_create_organization: false
           can_read_organization: false
+          can_read_project: false
           can_create_user: false
           can_read_user: false
           can_update_user: false
@@ -112,7 +117,29 @@ tests:
         assertions:
           organization:
             - project:1
-      - user: organization:2
+      - user: organization:3
         type: project
         assertions:
           organization: []
+
+  - name: an organization's user can read its projects
+    check:
+      - user: user:carol
+        object: project:1
+        assertions:
+          can_read: true
+
+  - name: a user who is not in the project's organization cannot read it
+    check:
+      - user: user:alice
+        object: project:1
+        assertions:
+          can_read: false
+      - user: user:bob
+        object: project:1
+        assertions:
+          can_read: false
+      - user: user:carol
+        object: project:2
+        assertions:
+          can_read: false
