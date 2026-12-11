@@ -3,11 +3,13 @@ from sqlalchemy import select
 
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.project.entities import Project
+from api.domain.project.errors import ProjectNotFoundError
 from api.infrastructure.postgres import PostgresProjectRepository
 from api.infrastructure.postgres.models import Project as ProjectTable
 from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory
 
 UNKNOWN_ORGANIZATION_ID = 999_999
+UNKNOWN_PROJECT_ID = 999_999
 
 
 @pytest.fixture
@@ -44,6 +46,30 @@ class TestCreateProject:
 
         # Assert
         assert result == OrganizationNotFoundError(id=UNKNOWN_ORGANIZATION_ID)
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestGetProjectById:
+    async def test_should_return_the_project_when_it_exists(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory(name="my-project")
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_project_by_id(project_id=project.id)
+
+        # Assert
+        assert result == Project(
+            id=project.id, name="my-project", organization_id=project.organization_id, created=project.created, updated=project.updated
+        )
+
+    @pytest.mark.usefixtures("db_session")
+    async def test_should_return_project_not_found_when_the_project_is_unknown(self, repository):
+        # Act
+        result = await repository.get_project_by_id(project_id=UNKNOWN_PROJECT_ID)
+
+        # Assert
+        assert result == ProjectNotFoundError(id=UNKNOWN_PROJECT_ID)
 
 
 @pytest.mark.asyncio(loop_scope="session")
