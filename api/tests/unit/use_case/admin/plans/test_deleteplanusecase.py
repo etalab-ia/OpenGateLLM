@@ -4,7 +4,7 @@ import pytest
 
 from api.domain.plan import PlanAuthorization, PlanRepository
 from api.domain.plan.entities import Plan, PlanPolicy
-from api.domain.plan.errors import PlanNotFoundError, UserCannotDeletePlanError
+from api.domain.plan.errors import PlanHasUsersError, PlanNotFoundError, UserCannotDeletePlanError
 from api.use_cases.admin.plans import DeletePlanCommand, DeletePlanUseCase, DeletePlanUseCaseSuccess
 
 
@@ -70,3 +70,15 @@ class TestDeletePlanUseCase:
 
         # Assert
         assert result == PlanNotFoundError(id=99)
+
+    @pytest.mark.asyncio
+    async def test_should_return_plan_has_users_error_when_users_still_hold_the_plan(self, use_case, mock_plan_repository):
+        # Arrange
+        mock_plan_repository.delete_plan.return_value = PlanHasUsersError(id=42)
+        command = DeletePlanCommand(authenticated_user_id=1, plan_id=42)
+
+        # Act
+        result = await use_case.execute(command)
+
+        # Assert
+        assert result == PlanHasUsersError(id=42)

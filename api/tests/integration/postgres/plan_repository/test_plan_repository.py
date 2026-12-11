@@ -1,10 +1,10 @@
 import pytest
 
 from api.domain.plan.entities import Plan, PlanPolicy
-from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
+from api.domain.plan.errors import PlanAlreadyExistsError, PlanHasUsersError, PlanNotFoundError
 from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.postgres import PostgresPlanRepository
-from api.tests.integration.factories.sql import PlanPolicySQLFactory, PlanSQLFactory, RouterSQLFactory
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, PlanSQLFactory, RouterSQLFactory, UserSQLFactory
 
 
 @pytest.fixture
@@ -234,6 +234,18 @@ class TestDeletePlan:
 
         # Assert
         assert result == PlanNotFoundError(id=999999)
+
+    async def test_should_return_plan_has_users_error_when_users_still_hold_the_plan(self, repository, db_session):
+        # Arrange
+        plan = PlanSQLFactory(name="plan-with-users")
+        UserSQLFactory(plan=plan)
+        await db_session.flush()
+
+        # Act
+        result = await repository.delete_plan(plan_id=plan.id)
+
+        # Assert
+        assert result == PlanHasUsersError(id=plan.id)
 
 
 @pytest.mark.asyncio(loop_scope="session")

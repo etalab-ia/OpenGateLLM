@@ -106,6 +106,7 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
                 {"role": role_a, "router": router_1, "type": "TPM", "value": 100},
                 {"role": role_a, "router": router_1, "type": "RPM", "value": 10},
                 {"role": role_a, "router": router_2, "type": "TPD", "value": 1000},
+                {"role": role_a, "router": router_2, "type": "RPM", "value": None},
             ],
         )
         for user_email, role in (("a1@test", role_a), ("a2@test", role_a), ("b@test", role_b), ("c@test", role_c)):
@@ -134,7 +135,7 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
         ).scalar()
 
     assert plan_names == ["role_a", "role_b", "role_c"]
-    assert policies == [("role_a", "router_1", 100, None, 10, None), ("role_a", "router_2", None, 1000, None, None)]
+    assert policies == [("role_a", "router_1", 100, None, 10, 0), ("role_a", "router_2", None, 1000, None, 0)]
     assert all(plan_name == role_name for _, plan_name, role_name in user_plans)
     assert len(user_plans) == 5
     assert is_nullable == "NO"

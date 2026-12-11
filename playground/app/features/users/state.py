@@ -338,6 +338,10 @@ class UsersState(EntityState):
     @rx.event
     async def edit_entity(self):
         """Update a user."""
+        if self.entity.plan not in self.plans_dict:
+            yield rx.toast.warning("Plan is required", position="bottom-right")
+            return
+
         self.edit_entity_loading = True
         yield
 

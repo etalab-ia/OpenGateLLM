@@ -11,6 +11,7 @@ from api.domain import SortField, SortOrder
 from api.domain.plan.entities import PlanPolicy
 from api.domain.plan.errors import (
     PlanAlreadyExistsError,
+    PlanHasUsersError,
     PlanNotFoundError,
     UserCannotCreatePlanError,
     UserCannotDeletePlanError,
@@ -26,6 +27,7 @@ from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import (
     PlanAlreadyExistsHTTPException,
+    PlanHasUsersHTTPException,
     PlanNotFoundHTTPException,
     RouterNotFoundHTTPException,
     UnauthorizedActionHTTPException,
@@ -177,7 +179,7 @@ async def update_plan(
     path=EndpointRoute.ADMIN_PLANS + "/{plan_id}",
     dependencies=[Security(dependency=AccessController())],
     status_code=200,
-    responses=get_documentation_responses([PlanNotFoundHTTPException, UnauthorizedActionHTTPException]),
+    responses=get_documentation_responses([PlanNotFoundHTTPException, PlanHasUsersHTTPException, UnauthorizedActionHTTPException]),
 )
 async def delete_plan(
     plan_id: int = Path(description="The ID of the plan to delete."),
@@ -190,6 +192,8 @@ async def delete_plan(
     match result:
         case DeletePlanUseCaseSuccess(plan=plan):
             return PlanResponse.model_validate(plan, from_attributes=True)
+        case PlanHasUsersError(id=plan_id):
+            raise PlanHasUsersHTTPException(plan_id=plan_id)
         case PlanNotFoundError(id=plan_id):
             raise PlanNotFoundHTTPException(plan_id)
         case UserCannotDeletePlanError(user_id=user_id):

@@ -17,6 +17,7 @@ from api.dependencies import (
 from api.domain.auth.errors import SSOAccessDeniedError, SsoInvalidSessionError, SsoProviderNotAvailableError
 from api.domain.key.entities import SYSTEM_PLAYGROUND_KEY_NAME
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
@@ -155,6 +156,11 @@ class TestAuthSsoLogin:
                 RoleNotFoundError(id=99),
                 404,
                 "Role 99 not found.",
+            ),
+            (
+                PlanNotFoundError(id=99),
+                404,
+                "Plan 99 not found.",
             ),
             (
                 OrganizationNotFoundError(id=99),

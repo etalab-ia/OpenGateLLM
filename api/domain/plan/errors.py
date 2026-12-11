@@ -7,6 +7,11 @@ class PlanAlreadyExistsError:
 
 
 @dataclass
+class PlanHasUsersError:
+    id: int
+
+
+@dataclass
 class PlanNotFoundError:
     id: int | None = None
     name: str | None = None
