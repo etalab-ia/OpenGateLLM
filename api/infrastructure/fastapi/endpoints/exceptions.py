@@ -165,6 +165,14 @@ class PlanNotFoundHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=detail)
 
 
+class ProjectNotFoundHTTPException(HTTPException):
+    status_code = 404
+    detail = "Project {project_id} not found."
+
+    def __init__(self, project_id: int) -> None:
+        super().__init__(status_code=self.status_code, detail=f"Project {project_id} not found.")
+
+
 class RoleNotFoundHTTPException(HTTPException):
     status_code = 404
     detail = "Role {role_id}|{name} not found."

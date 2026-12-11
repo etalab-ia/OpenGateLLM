@@ -70,6 +70,7 @@ from api.use_cases.admin.organizations import (
     UpdateOrganizationUseCase,
 )
 from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
+from api.use_cases.admin.projects import GetOneProjectUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -90,7 +91,7 @@ from api.use_cases.limits import GetLimitsUseCase
 from api.use_cases.me import GetMeUseCase, UpdateMeUseCase
 from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
-from api.use_cases.organizations import GetMyOrganizationUseCase
+from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectUseCase
 from api.use_cases.reranks import CreateRerankUseCase
 from api.use_cases.services import ProviderCapabilitiesProbe
 from api.use_cases.usage import GetUsagesUseCase
@@ -551,6 +552,20 @@ def get_my_organization_use_case_factory(
     return GetMyOrganizationUseCase(
         organization_repository=_organization_repository(session=postgres_session), organization_authorization=organization_authorization
     )
+
+
+def get_my_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetMyProjectUseCase:
+    return GetMyProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_one_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetOneProjectUseCase:
+    return GetOneProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
 
 
 def update_organization_use_case_factory(

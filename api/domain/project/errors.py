@@ -1,0 +1,11 @@
+from dataclasses import dataclass
+
+
+@dataclass
+class ProjectNotFoundError:
+    id: int
+
+
+@dataclass
+class UserCannotReadProjectError:
+    user_id: int

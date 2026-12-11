@@ -28,6 +28,7 @@ class RouterName(StrEnum):
 
 class EndpointRoute(StrEnum):
     ADMIN_ORGANIZATIONS = "/admin/organizations"
+    ADMIN_ORGANIZATION_PROJECTS = "/admin/organizations/{organization_id}/projects"
     ADMIN_PLANS = "/admin/plans"
     ADMIN_PROVIDERS = "/admin/providers"
     ADMIN_ROLES = "/admin/roles"
@@ -50,5 +51,6 @@ class EndpointRoute(StrEnum):
     MODELS = "/models"
     OCR = "/ocr"
     ORGANIZATIONS_ME = "/organizations/me"
+    ORGANIZATION_PROJECTS = "/organization/projects"
     RERANK = "/rerank"
     USAGE = "/usage"

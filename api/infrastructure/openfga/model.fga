@@ -10,6 +10,8 @@ type platform
     define can_create_organization: admin
     define can_read_organization: admin
 
+    define can_read_project: admin
+
     define can_create_user: admin
     define can_read_user: admin
     define can_update_user: admin
@@ -42,3 +44,4 @@ type organization
 type project
   relations
     define organization: [organization]
+    define can_read: user from organization
