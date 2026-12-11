@@ -250,10 +250,10 @@
 | api/infrastructure/redis/\_redisproviderconcurrencylimiter.py                                                   |      118 |        2 |       14 |        1 |     97.73% |   78, 176 |
 | api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      122 |       13 |       44 |        8 |     87.35% |33-\>exit, 52, 65-\>39, 68, 110-111, 115, 120-\>exit, 140, 152-155, 174, 180-183 |
 | api/infrastructure/tiktoken/\_tiktokenmodeltokenizer.py                                                         |       13 |        0 |        2 |        0 |    100.00% |           |
-| api/lifespan.py                                                                                                 |      178 |       60 |       68 |        8 |     59.35% |66-94, 98-104, 114-\>exit, 119, 123, 157-160, 161-\>exit, 199, 208-209, 243-255, 259-267, 288-289, 302, 306-\>299 |
+| api/lifespan.py                                                                                                 |      180 |       60 |       68 |        8 |     59.68% |69-97, 101-107, 117-\>exit, 122, 126, 163-166, 167-\>exit, 205, 214-215, 249-261, 265-273, 294-295, 308, 312-\>305 |
 | api/main.py                                                                                                     |        2 |        2 |        0 |        0 |      0.00% |       1-3 |
 | api/use\_cases/\_providerrequestforwardingusecase.py                                                            |      192 |        2 |       58 |        3 |     98.00% |225-\>231, 279-281, 340-\>exit |
-| api/use\_cases/admin/\_bootstrapadminusecase.py                                                                 |       76 |        0 |       30 |        7 |     93.40% |74-\>82, 79-\>82, 85-\>113, 87-\>113, 92-\>100, 97-\>100, 110-\>113 |
+| api/use\_cases/admin/\_bootstrapadminusecase.py                                                                 |       87 |        0 |       34 |        8 |     93.39% |82-\>90, 87-\>90, 93-\>128, 95-\>128, 100-\>115, 105-\>108, 112-\>115, 125-\>128 |
 | api/use\_cases/admin/keys/\_createkeyusecase.py                                                                 |       32 |        0 |       10 |        0 |    100.00% |           |
 | api/use\_cases/admin/keys/\_deletekeyusecase.py                                                                 |       20 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/admin/keys/\_getkeysusecase.py                                                                   |       16 |        0 |        0 |        0 |    100.00% |           |
@@ -308,7 +308,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **9504** |  **522** | **1784** |  **211** | **92.85%** |           |
+| **TOTAL**                                                                                                       | **9517** |  **522** | **1788** |  **212** | **92.85%** |           |
 
 
 ## Setup coverage badge
