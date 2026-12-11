@@ -93,7 +93,7 @@ class PlansState(EntityState):
     # Delete entity
     ############################################################
     entity_to_delete: Plan = Plan()
-    delete_limit_loading = False
+    delete_policy_loading = False
 
     @rx.event
     def set_entity_to_delete(self, entity: Plan):
@@ -137,9 +137,9 @@ class PlansState(EntityState):
             self.delete_entity_loading = False
             yield
 
-    async def delete_limit(self, plan: Plan, router_id: int):
-        """Delete a limit for a plan."""
-        self.delete_limit_loading = True
+    async def delete_policy(self, plan: Plan, router_id: int):
+        """Delete a policy of a plan."""
+        self.delete_policy_loading = True
         yield
 
         policies = remove_policy(plan.policies or [], router_id)
@@ -155,14 +155,14 @@ class PlansState(EntityState):
                 )
                 response.raise_for_status()
 
-                yield rx.toast.success("Limit deleted successfully", position="bottom-right")
+                yield rx.toast.success("Policy deleted successfully", position="bottom-right")
                 async for event in self.load_entities():
                     yield event
 
         except Exception as e:
             yield httpx_error_toast(exception=e, response=response)
         finally:
-            self.delete_limit_loading = False
+            self.delete_policy_loading = False
             yield
 
     ############################################################
@@ -183,34 +183,34 @@ class PlansState(EntityState):
 
     @rx.event
     def set_opened_plans(self, opened_plans: str | list[str]):
-        """Set the opened plans; a plan that just opened gets the limit form prefilled like its last limit."""
+        """Set the opened plans; a plan that just opened gets the policy form prefilled like its last policy."""
         opened_plans = [opened_plans] if isinstance(opened_plans, str) else opened_plans
         just_opened = [plan_id for plan_id in opened_plans if plan_id not in self.opened_plans]
         self.opened_plans = opened_plans
         if just_opened:
-            self._prefill_new_limit(plan_id=just_opened[-1])
+            self._prefill_new_policy(plan_id=just_opened[-1])
 
-    def _prefill_new_limit(self, plan_id: str):
+    def _prefill_new_policy(self, plan_id: str):
         """Reset the limit form, its values being those of the last limit of the plan (unlimited without limits)."""
         plan = next((plan for plan in self.entities if str(plan.id) == plan_id), None)
         last = plan.policies[-1] if plan and plan.policies else {}
-        self.new_limit = {"router": None, **{key: last.get(key) for key in ("rpm", "rpd", "tpm", "tpd")}}
+        self.new_policy = {"router": None, **{key: last.get(key) for key in ("rpm", "rpd", "tpm", "tpd")}}
 
-    new_limit: dict[str, int | str | None] = {"router": None, "rpm": None, "rpd": None, "tpm": None, "tpd": None}
-    create_limit_loading = False
-
-    @rx.event
-    def set_create_limit_loading(self, loading: bool):
-        """Set create limit loading."""
-        self.create_limit_loading = loading
+    new_policy: dict[str, int | str | None] = {"router": None, "rpm": None, "rpd": None, "tpm": None, "tpd": None}
+    create_policy_loading = False
 
     @rx.event
-    def set_new_limit_value(self, type: str, value: str | None):
-        """Set new limit value."""
+    def set_create_policy_loading(self, loading: bool):
+        """Set create policy loading."""
+        self.create_policy_loading = loading
+
+    @rx.event
+    def set_new_policy_value(self, type: str, value: str | None):
+        """Set new policy value."""
         if type == "router":
-            self.new_limit[type] = value
+            self.new_policy[type] = value
         else:
-            self.new_limit[type] = parse_limit(value)
+            self.new_policy[type] = parse_limit(value)
 
     @rx.event
     def set_new_entity_attribut(self, attribute: str, value: str | bool | None):
@@ -255,25 +255,25 @@ class PlansState(EntityState):
             yield
 
     @rx.event
-    async def create_limit(self, plan: Plan):
-        """Create limits for a plan."""
-        if not self.new_limit["router"]:
+    async def create_policy(self, plan: Plan):
+        """Create policies for a plan."""
+        if not self.new_policy["router"]:
             yield rx.toast.warning("Router is required", position="bottom-right")
             return
 
-        self.create_limit_loading = True
+        self.create_policy_loading = True
         yield
 
-        router_names = list(self.routers_dict) if self.new_limit["router"] == ALL_ROUTERS else [self.new_limit["router"]]
+        router_names = list(self.routers_dict) if self.new_policy["router"] == ALL_ROUTERS else [self.new_policy["router"]]
         policies = plan.policies or []
         for router_name in router_names:
             policy = {
                 "router_id": self.routers_dict[router_name],
                 "router": router_name,
-                "rpm": self.new_limit["rpm"],
-                "rpd": self.new_limit["rpd"],
-                "tpm": self.new_limit["tpm"],
-                "tpd": self.new_limit["tpd"],
+                "rpm": self.new_policy["rpm"],
+                "rpd": self.new_policy["rpd"],
+                "tpm": self.new_policy["tpm"],
+                "tpd": self.new_policy["tpd"],
             }
             policies = upsert_policy(policies, policy)
         payload = {"name": plan.name, "policies": policies_payload(policies)}
@@ -288,15 +288,15 @@ class PlansState(EntityState):
                 )
                 response.raise_for_status()
 
-                yield rx.toast.success("Limits added successfully", position="bottom-right")
+                yield rx.toast.success("Policies added successfully", position="bottom-right")
                 async for event in self.load_entities():
                     yield event
-                self._prefill_new_limit(plan_id=str(plan.id))
+                self._prefill_new_policy(plan_id=str(plan.id))
 
         except Exception as e:
             yield httpx_error_toast(exception=e, response=response)
         finally:
-            self.create_limit_loading = False
+            self.create_policy_loading = False
             yield
 
     ############################################################

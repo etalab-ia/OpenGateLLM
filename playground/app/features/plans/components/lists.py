@@ -17,7 +17,7 @@ from app.core.variables import (
     TEXT_SIZE_MEDIUM,
 )
 from app.features.plans.components.dialogs import plan_create_dialog, plan_delete_dialog, plan_settings_dialog
-from app.features.plans.components.forms import plan_create_limit_form
+from app.features.plans.components.forms import plan_create_policy_form
 from app.features.plans.models import Plan
 from app.features.plans.state import PlansState
 from app.shared.components.buttons import delete_button
@@ -55,8 +55,8 @@ def plan_row_description(plan: Plan) -> rx.Component:
             rx.text(
                 f"Created: {plan.created} • Updated: {plan.updated} • "
                 + plan.policies.length().to(str)
-                + " limit"
-                + rx.cond(plan.policies.length() != 1, "s", ""),
+                + " "
+                + rx.cond(plan.policies.length() != 1, "policies", "policy"),
                 size=TEXT_SIZE_LABEL,
                 color=rx.color("mauve", 9),
             ),
@@ -69,7 +69,7 @@ def plan_row_description(plan: Plan) -> rx.Component:
 
 
 def plan_policy_row(plan: Plan, policy: dict) -> rx.Component:
-    """Display a row with all limits for a router."""
+    """Display a row with all policies for a router."""
     return rx.table.row(
         rx.table.cell(
             rx.text(
@@ -108,15 +108,15 @@ def plan_policy_row(plan: Plan, policy: dict) -> rx.Component:
             ),
         ),
         rx.table.cell(
-            delete_button(on_click=lambda: PlansState.delete_limit(plan=plan, router_id=policy["router_id"])),
+            delete_button(on_click=lambda: PlansState.delete_policy(plan=plan, router_id=policy["router_id"])),
             justify="end",
         ),
         align="center",
     )
 
 
-def plan_limits_list(plan: Plan) -> rx.Component:
-    """Compact limits table for a specific plan."""
+def plan_policies_list(plan: Plan) -> rx.Component:
+    """Compact policies table for a specific plan."""
     return rx.table.root(
         rx.table.header(
             rx.table.row(
@@ -193,13 +193,13 @@ def plan_row(plan: Plan) -> rx.Component:
             width="100%",
         ),
         content=rx.vstack(
-            rx.heading("Limits", size=TEXT_SIZE_MEDIUM),
+            rx.heading("Policies", size=TEXT_SIZE_MEDIUM),
             rx.cond(
                 plan.policies.length() > 0,
-                plan_limits_list(plan=plan),
+                plan_policies_list(plan=plan),
                 rx.center(
                     rx.text(
-                        "No limits configured.",
+                        "No policies configured.",
                         size=TEXT_SIZE_LABEL,
                         color=rx.color("mauve", 9),
                     ),
@@ -207,7 +207,7 @@ def plan_row(plan: Plan) -> rx.Component:
                     padding="1em",
                 ),
             ),
-            plan_create_limit_form(plan=plan),
+            plan_create_policy_form(plan=plan),
             spacing=SPACING_SMALL,
             align_items="start",
             width="100%",

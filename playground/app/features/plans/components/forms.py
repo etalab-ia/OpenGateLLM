@@ -36,54 +36,54 @@ def plan_create_form_fields() -> rx.Component:
     )
 
 
-def plan_create_limit_form(plan: Plan) -> rx.Component:
-    """Form to add limits for a router (all 4 types)."""
+def plan_create_policy_form(plan: Plan) -> rx.Component:
+    """Form to add policies for a router (all 4 types)."""
     return rx.vstack(
         rx.hstack(
             entity_form_select_field(
                 label="Router*",
                 items=PlansState.routers_name_list,
                 bold_item=ALL_ROUTERS,
-                value=PlansState.new_limit["router"],
-                on_change=lambda value: PlansState.set_new_limit_value("router", value),
-                disabled=PlansState.create_limit_loading,
+                value=PlansState.new_policy["router"],
+                on_change=lambda value: PlansState.set_new_policy_value("router", value),
+                disabled=PlansState.create_policy_loading,
                 placeholder="Select router",
                 tooltip="Router",
             ),
             entity_form_input_field(
                 label="RPM",
-                value=PlansState.new_limit["rpm"],
-                on_change=lambda value: PlansState.set_new_limit_value("rpm", value),
-                disabled=PlansState.create_limit_loading,
+                value=PlansState.new_policy["rpm"],
+                on_change=lambda value: PlansState.set_new_policy_value("rpm", value),
+                disabled=PlansState.create_policy_loading,
                 tooltip="Requests Per Minute",
                 placeholder="Unlimited",
                 type="number",
             ),
             entity_form_input_field(
                 label="RPD",
-                value=PlansState.new_limit["rpd"],
-                on_change=lambda value: PlansState.set_new_limit_value("rpd", value),
-                disabled=PlansState.create_limit_loading,
+                value=PlansState.new_policy["rpd"],
+                on_change=lambda value: PlansState.set_new_policy_value("rpd", value),
+                disabled=PlansState.create_policy_loading,
                 tooltip="Requests Per Day",
                 placeholder="Unlimited",
                 type="number",
             ),
             entity_form_input_field(
                 label="TPM",
-                value=PlansState.new_limit["tpm"],
-                on_change=lambda value: PlansState.set_new_limit_value("tpm", value),
-                disabled=PlansState.create_limit_loading,
+                value=PlansState.new_policy["tpm"],
+                on_change=lambda value: PlansState.set_new_policy_value("tpm", value),
+                disabled=PlansState.create_policy_loading,
                 tooltip="Tokens Per Minute",
                 placeholder="Unlimited",
                 type="number",
             ),
             entity_form_input_field(
                 label="TPD",
-                value=PlansState.new_limit["tpd"],
+                value=PlansState.new_policy["tpd"],
                 tooltip="Tokens Per Day",
                 placeholder="Unlimited",
-                on_change=lambda value: PlansState.set_new_limit_value("tpd", value),
-                disabled=PlansState.create_limit_loading,
+                on_change=lambda value: PlansState.set_new_policy_value("tpd", value),
+                disabled=PlansState.create_policy_loading,
                 type="number",
             ),
             spacing=SPACING_SMALL,
@@ -93,12 +93,12 @@ def plan_create_limit_form(plan: Plan) -> rx.Component:
             rx.spacer(),
             rx.button(
                 rx.cond(
-                    PlansState.create_limit_loading,
+                    PlansState.create_policy_loading,
                     rx.spinner(size=SIZE_MEDIUM),
                     "Add",
                 ),
-                on_click=lambda: PlansState.create_limit(plan=plan),
-                disabled=PlansState.create_limit_loading,
+                on_click=lambda: PlansState.create_policy(plan=plan),
+                disabled=PlansState.create_policy_loading,
             ),
             width="100%",
         ),
