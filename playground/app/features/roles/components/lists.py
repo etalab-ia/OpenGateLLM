@@ -3,7 +3,6 @@ import reflex as rx
 from app.core.variables import (
     HEADING_SIZE_SECTION,
     ICON_SIZE_EMPTY_STATE,
-    ICON_SIZE_MEDIUM,
     ICON_SIZE_TINY,
     PADDING_MEDIUM,
     PADDING_PAGE,
@@ -20,6 +19,7 @@ from app.features.roles.components.dialogs import role_delete_dialog, role_setti
 from app.features.roles.components.forms import role_create_limit_form
 from app.features.roles.models import Role
 from app.features.roles.state import RolesState
+from app.shared.components.buttons import delete_button
 from app.shared.components.lists import entity_pagination, entity_row, entity_sorting
 
 
@@ -114,13 +114,7 @@ def role_limits_row(role: Role, limit: dict) -> rx.Component:
             ),
         ),
         rx.table.cell(
-            rx.button(
-                rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
-                on_click=lambda: RolesState.delete_limit(role=role, router=limit["router"]),
-                variant="soft",
-                color_scheme="red",
-                size=TEXT_SIZE_LABEL,
-            ),
+            delete_button(on_click=lambda: RolesState.delete_limit(role=role, router=limit["router"])),
             justify="end",
         ),
         align="center",

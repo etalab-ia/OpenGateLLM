@@ -33,6 +33,8 @@ def authenticated_page(content: rx.Component, margin_left: str | None = "250px",
                 width=f"calc(100% - {margin_left} - {margin_right})",
                 height="100vh",
                 overflow="auto",
+                # the pages are as tall as their content: the background must reach the bottom of the screen
+                background_color=rx.color("mauve", 1),
             ),
             display="flex",
         ),
