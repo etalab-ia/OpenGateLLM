@@ -1,9 +1,11 @@
 from dataclasses import dataclass
 import logging
 
-from api.domain.organization import OrganizationRepository
+from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.organization.entities import DEFAULT_ORGANIZATION_NAME, Organization
 from api.domain.organization.errors import OrganizationAlreadyExistsError, OrganizationNotFoundError
+from api.domain.project import ProjectAuthorization, ProjectRepository
+from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project
 from api.domain.role import LimitRepository, PermissionRepository, RoleRepository
 from api.domain.role.entities import PermissionType, Role
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
@@ -48,16 +50,22 @@ class BootstrapAdminUseCase:
         limit_repository: LimitRepository,
         user_repository: UserRepository,
         organization_repository: OrganizationRepository,
+        project_repository: ProjectRepository,
         user_password_encoder: UserPasswordEncoder,
         bootstrap_authorization: BootstrapAuthorization,
+        organization_authorization: OrganizationAuthorization,
+        project_authorization: ProjectAuthorization,
     ):
         self.role_repository = role_repository
         self.permission_repository = permission_repository
         self.limit_repository = limit_repository
         self.user_repository = user_repository
         self.organization_repository = organization_repository
+        self.project_repository = project_repository
         self.user_password_encoder = user_password_encoder
         self.bootstrap_authorization = bootstrap_authorization
+        self.organization_authorization = organization_authorization
+        self.project_authorization = project_authorization
 
     async def execute(self, command: BootstrapAdminCommand) -> BootstrapAdminUseCaseResult:
         result = await self.user_repository.get_first_admin_user()
@@ -93,8 +101,15 @@ class BootstrapAdminUseCase:
                         result = await self.organization_repository.create_organization(name=DEFAULT_ORGANIZATION_NAME)
                         match result:
                             case Organization() as organization:
-                                pass
+                                await self.organization_authorization.register_organization(organization_id=organization.id)
                             case OrganizationAlreadyExistsError():
+                                return BootstrapAdminUseCaseSkipped()
+
+                        result = await self.project_repository.create_project(organization_id=organization.id, name=DEFAULT_PROJECT_NAME)
+                        match result:
+                            case Project() as project:
+                                await self.project_authorization.register_project(project_id=project.id, organization_id=project.organization_id)
+                            case OrganizationNotFoundError():
                                 return BootstrapAdminUseCaseSkipped()
 
                 result = await self.user_repository.create_user(
