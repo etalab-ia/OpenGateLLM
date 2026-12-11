@@ -14,6 +14,7 @@ from api.use_cases.auth import AuthSsoLoginCommand, AuthSsoLoginUseCase, AuthSso
 
 DEFAULT_ROLE_ID = 10
 DEFAULT_ORGANIZATION_ID = 1
+DEFAULT_PLAN_ID = 20
 SESSION_COOKIE = "_oauth2_proxy_opengatellm=abc123"
 ISSUER_URL = "https://issuer.example.com"
 SUBJECT = "oidc-subject"
@@ -84,6 +85,7 @@ def use_case(
         auth_login_type="oidc",
         auth_sso_default_role_id=DEFAULT_ROLE_ID,
         auth_sso_default_organization_id=DEFAULT_ORGANIZATION_ID,
+        auth_sso_default_plan_id=DEFAULT_PLAN_ID,
     )
 
 
@@ -151,6 +153,7 @@ class TestAuthSsoLoginUseCase:
             auth_login_type="password",
             auth_sso_default_role_id=DEFAULT_ROLE_ID,
             auth_sso_default_organization_id=DEFAULT_ORGANIZATION_ID,
+            auth_sso_default_plan_id=DEFAULT_PLAN_ID,
         )
 
         # Act
@@ -226,6 +229,33 @@ class TestAuthSsoLoginUseCase:
         assert updated.claims == default_command.claims
         organization_authorization.remove_organization_user.assert_awaited_once_with(organization_id=DEFAULT_ORGANIZATION_ID, user_id=1)
         organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=5, user_id=1)
+
+    @pytest.mark.asyncio
+    async def test_should_keep_existing_plan_when_user_logs_in_again(
+        self,
+        use_case,
+        key_repository,
+        user_repository,
+        auth_sso_session_validator,
+        default_command,
+    ):
+        # Arrange
+        user = _existing_user(plan_id=7)
+        auth_sso_session_validator.validate_session.return_value = EMAIL
+        user_repository.get_user_by_iss_and_sub.return_value = user
+        user_repository.update_user.side_effect = lambda user: user
+        key_repository.upsert_key.return_value = _playground_key()
+        use_case.get_role_id = AsyncMock(return_value=20)
+
+        # Act
+        result = await use_case.execute(default_command)
+
+        # Assert
+        assert isinstance(result, AuthSsoLoginUseCaseSuccess)
+        user_repository.create_user.assert_not_awaited()
+        updated = user_repository.update_user.await_args.kwargs["user"]
+        assert updated.role_id == 20
+        assert updated.plan_id == 7
 
     @pytest.mark.asyncio
     async def test_should_update_email_when_session_email_changed_for_existing_user(
@@ -376,6 +406,7 @@ class TestAuthSsoLoginUseCase:
         assert isinstance(result, AuthSsoLoginUseCaseSuccess)
         user_repository.create_user.assert_awaited_once_with(
             role_id=DEFAULT_ROLE_ID,
+            plan_id=DEFAULT_PLAN_ID,
             email=EMAIL,
             name=None,
             organization_id=DEFAULT_ORGANIZATION_ID,

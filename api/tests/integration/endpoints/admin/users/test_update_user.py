@@ -9,6 +9,7 @@ import pytest_asyncio
 
 from api.dependencies import update_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
@@ -23,6 +24,7 @@ def _valid_body(**overrides) -> dict:
         "email": "updated@example.com",
         "name": "Updated Name",
         "role_id": 1,
+        "plan_id": 1,
         "organization_id": 1,
         "expires": None,
         "priority": 0,
@@ -48,7 +50,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=organization.id, priority=2),
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=organization.id, priority=2),
         )
 
         assert response.status_code == 200, response.text
@@ -69,7 +71,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=user.organization_id, name=None, expires=None),
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, name=None, expires=None),
         )
 
         assert response.status_code == 200, response.text
@@ -87,7 +89,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=user.organization_id, expires=expires),
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, expires=expires),
         )
 
         assert response.status_code == 200, response.text
@@ -101,7 +103,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=user.organization_id),
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id),
         )
 
         assert response.status_code == 200, response.text
@@ -190,6 +192,11 @@ class TestUpdateUser:
                 RoleNotFoundError(id=99),
                 404,
                 "Role 99 not found.",
+            ),
+            (
+                PlanNotFoundError(id=99),
+                404,
+                "Plan 99 not found.",
             ),
             (
                 OrganizationNotFoundError(id=99),

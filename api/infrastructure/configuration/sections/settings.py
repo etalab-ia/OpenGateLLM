@@ -89,3 +89,4 @@ class SettingsLoginOIDC(Settings):
     auth_playground_url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description="Playground URL. Used by oauth2-proxy for redirect whitelisting and by the API to validate SSO sessions via /oauth2/auth. Use an internal URL reachable from the API (for example http://playground:8501) for API configuration and a public URL reachable from the internet (for example https://playground.my-domain.com) for Playground configuration.")]  # fmt: off
     auth_sso_default_role_id: Annotated[int, Field(ge=1, description="Default role ID for SSO users.")]  # fmt: off
     auth_sso_default_organization_id: Annotated[int, Field(ge=1, description="Default organization ID for SSO users.")]  # fmt: off
+    auth_sso_default_plan_id: Annotated[int, Field(ge=1, description="Default plan ID for SSO users, applied when they are created.")]  # fmt: off

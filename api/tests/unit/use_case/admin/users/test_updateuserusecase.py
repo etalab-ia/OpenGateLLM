@@ -6,6 +6,7 @@ import pytest
 
 from api.domain.organization import OrganizationAuthorization
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
@@ -71,6 +72,7 @@ def full_command(user, **overrides) -> UpdateUserCommand:
         email=user.email,
         name=user.name,
         role_id=user.role_id,
+        plan_id=user.plan_id,
         organization_id=user.organization_id,
         expires=user.expires,
         priority=user.priority,
@@ -96,6 +98,26 @@ class TestUpdateUserUseCase:
         assert result.user.role_id == 3
         mock_user_repository.get_user_by_id.assert_called_once_with(user_id=sample_user.id)
         mock_user_repository.update_user.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_should_not_touch_platform_admin_when_only_the_plan_changes(
+        self, use_case, mock_user_repository, mock_role_repository, mock_user_authorization, sample_user
+    ):
+        # Arrange
+        mock_role_repository.get_role_with_permissions_and_limits_by_id.side_effect = lambda role_id: RoleFactory(
+            id=role_id, permissions=[PermissionType.ADMIN]
+        )
+        mock_user_repository.get_user_by_id.return_value = sample_user
+        mock_user_repository.update_user.side_effect = lambda user: user
+
+        # Act
+        result = await use_case.execute(full_command(sample_user, plan_id=sample_user.plan_id + 1))
+
+        # Assert
+        assert isinstance(result, UpdateUserUseCaseSuccess)
+        assert result.user.plan_id == sample_user.plan_id + 1
+        mock_user_authorization.grant_platform_admin.assert_not_awaited()
+        mock_user_authorization.revoke_platform_admin.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_clear_nullable_fields_when_command_fields_are_none(self, use_case, mock_user_repository, sample_user):
@@ -130,6 +152,7 @@ class TestUpdateUserUseCase:
                 email="new@example.com",
                 name="New Name",
                 role_id=3,
+                plan_id=4,
                 organization_id=8,
                 expires=datetime(2030, 1, 1, tzinfo=UTC),
                 priority=5,
@@ -141,6 +164,7 @@ class TestUpdateUserUseCase:
         assert result.user.email == "new@example.com"
         assert result.user.name == "New Name"
         assert result.user.role_id == 3
+        assert result.user.plan_id == 4
         assert result.user.organization_id == 8
         assert result.user.expires == datetime(2030, 1, 1, tzinfo=UTC)
         assert result.user.priority == 5
@@ -300,6 +324,19 @@ class TestUpdateUserUseCase:
         # Assert
         assert isinstance(result, RoleNotFoundError)
         assert result.id == 3
+
+    @pytest.mark.asyncio
+    async def test_should_return_plan_not_found_error_when_repository_reports_unknown_plan(self, use_case, mock_user_repository, sample_user):
+        # Arrange
+        mock_user_repository.get_user_by_id.return_value = sample_user
+        mock_user_repository.update_user.return_value = PlanNotFoundError(id=9)
+
+        # Act
+        result = await use_case.execute(full_command(sample_user, plan_id=9))
+
+        # Assert
+        assert isinstance(result, PlanNotFoundError)
+        assert result.id == 9
 
     @pytest.mark.asyncio
     async def test_should_return_organization_not_found_error_when_repository_reports_unknown_organization(
