@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
 
+from api.domain.organization import OrganizationAuthorization
 from api.domain.organization.entities import DEFAULT_ORGANIZATION_NAME
 from api.domain.organization.errors import OrganizationAlreadyExistsError, OrganizationNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository
@@ -67,6 +68,11 @@ def mock_project_repository():
 
 
 @pytest.fixture
+def mock_organization_authorization():
+    return create_autospec(OrganizationAuthorization, instance=True, spec_set=True)
+
+
+@pytest.fixture
 def mock_project_authorization():
     return create_autospec(ProjectAuthorization, instance=True, spec_set=True)
 
@@ -81,6 +87,7 @@ def use_case(
     mock_project_repository,
     user_password_encoder,
     bootstrap_authorization,
+    mock_organization_authorization,
     mock_project_authorization,
 ):
     return BootstrapAdminUseCase(
@@ -92,6 +99,7 @@ def use_case(
         project_repository=mock_project_repository,
         user_password_encoder=user_password_encoder,
         bootstrap_authorization=bootstrap_authorization,
+        organization_authorization=mock_organization_authorization,
         project_authorization=mock_project_authorization,
     )
 
@@ -265,8 +273,16 @@ class TestBootstrapAdminUserUseCase:
         bootstrap_authorization.grant_platform_admin.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_should_create_the_default_organization_and_its_project_when_it_does_not_exist(
-        self, use_case, user_repository, role_repository, organization_repository, mock_project_repository, mock_project_authorization, command
+    async def test_should_create_and_register_the_default_organization_and_its_project_when_it_does_not_exist(
+        self,
+        use_case,
+        user_repository,
+        role_repository,
+        organization_repository,
+        mock_organization_authorization,
+        mock_project_repository,
+        mock_project_authorization,
+        command,
     ):
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
@@ -283,6 +299,7 @@ class TestBootstrapAdminUserUseCase:
         # Assert
         assert result == BootstrapAdminUseCaseSuccess(user_id=11, email=command.email, role_id=5)
         organization_repository.create_organization.assert_awaited_once_with(name=DEFAULT_ORGANIZATION_NAME)
+        mock_organization_authorization.register_organization.assert_awaited_once_with(organization_id=3)
         mock_project_repository.create_project.assert_awaited_once_with(organization_id=3, name=DEFAULT_PROJECT_NAME)
         mock_project_authorization.register_project.assert_awaited_once_with(project_id=4, organization_id=3)
         assert user_repository.create_user.await_args.kwargs["organization_id"] == 3
@@ -309,8 +326,8 @@ class TestBootstrapAdminUserUseCase:
         user_repository.create_user.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_should_reuse_the_default_organization_without_creating_a_project_when_it_already_exists(
-        self, use_case, user_repository, role_repository, organization_repository, mock_project_repository, command
+    async def test_should_reuse_the_default_organization_without_registering_it_or_creating_a_project_when_it_already_exists(
+        self, use_case, user_repository, role_repository, organization_repository, mock_organization_authorization, mock_project_repository, command
     ):
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
@@ -327,6 +344,7 @@ class TestBootstrapAdminUserUseCase:
         assert result == BootstrapAdminUseCaseSuccess(user_id=11, email=command.email, role_id=5)
         organization_repository.get_organization_by_name.assert_awaited_once_with(name=DEFAULT_ORGANIZATION_NAME)
         organization_repository.create_organization.assert_not_awaited()
+        mock_organization_authorization.register_organization.assert_not_awaited()
         mock_project_repository.create_project.assert_not_awaited()
         assert user_repository.create_user.await_args.kwargs["organization_id"] == 8
 

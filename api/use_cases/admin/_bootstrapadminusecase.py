@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import logging
 
-from api.domain.organization import OrganizationRepository
+from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.organization.entities import DEFAULT_ORGANIZATION_NAME, Organization
 from api.domain.organization.errors import OrganizationAlreadyExistsError, OrganizationNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository
@@ -53,6 +53,7 @@ class BootstrapAdminUseCase:
         project_repository: ProjectRepository,
         user_password_encoder: UserPasswordEncoder,
         bootstrap_authorization: BootstrapAuthorization,
+        organization_authorization: OrganizationAuthorization,
         project_authorization: ProjectAuthorization,
     ):
         self.role_repository = role_repository
@@ -63,6 +64,7 @@ class BootstrapAdminUseCase:
         self.project_repository = project_repository
         self.user_password_encoder = user_password_encoder
         self.bootstrap_authorization = bootstrap_authorization
+        self.organization_authorization = organization_authorization
         self.project_authorization = project_authorization
 
     async def execute(self, command: BootstrapAdminCommand) -> BootstrapAdminUseCaseResult:
@@ -99,7 +101,7 @@ class BootstrapAdminUseCase:
                         result = await self.organization_repository.create_organization(name=DEFAULT_ORGANIZATION_NAME)
                         match result:
                             case Organization() as organization:
-                                pass
+                                await self.organization_authorization.register_organization(organization_id=organization.id)
                             case OrganizationAlreadyExistsError():
                                 return BootstrapAdminUseCaseSkipped()
 

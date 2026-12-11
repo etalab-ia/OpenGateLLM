@@ -28,6 +28,7 @@ from api.infrastructure.configuration import Model as ModelConfiguration
 from api.infrastructure.context import global_context
 from api.infrastructure.http import HttpProviderAdapterBuilder, HttpProviderClient
 from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaBootstrapAuthorization
+from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFgaOrganizationAuthorization
 from api.infrastructure.openfga._openfgaprojectauthorization import OpenFgaProjectAuthorization
 from api.infrastructure.postgres import (
     AutocommitSession,
@@ -146,6 +147,7 @@ async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_s
         project_repository=PostgresProjectRepository(postgres_session=postgres_session),
         user_password_encoder=BcryptUserPasswordEncoder(),
         bootstrap_authorization=OpenFgaBootstrapAuthorization(openfga_client=openfga_client),
+        organization_authorization=OpenFgaOrganizationAuthorization(openfga_client=openfga_client),
         project_authorization=OpenFgaProjectAuthorization(openfga_client=openfga_client),
     ).execute(
         BootstrapAdminCommand(email=configuration.settings.auth_bootsrap_admin_username, password=configuration.settings.auth_bootsrap_admin_password)
