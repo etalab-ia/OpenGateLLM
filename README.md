@@ -254,7 +254,7 @@
 | api/lifespan.py                                                                                                 |      180 |       60 |       68 |        8 |     59.68% |69-97, 101-107, 117-\>exit, 122, 126, 163-166, 167-\>exit, 205, 214-215, 249-261, 265-273, 294-295, 308, 312-\>305 |
 | api/main.py                                                                                                     |        2 |        2 |        0 |        0 |      0.00% |       1-3 |
 | api/use\_cases/\_providerrequestforwardingusecase.py                                                            |      192 |        2 |       58 |        3 |     98.00% |225-\>231, 279-281, 340-\>exit |
-| api/use\_cases/admin/\_bootstrapadminusecase.py                                                                 |       87 |        0 |       34 |        8 |     93.39% |82-\>90, 87-\>90, 93-\>128, 95-\>128, 100-\>115, 105-\>108, 112-\>115, 125-\>128 |
+| api/use\_cases/admin/\_bootstrapadminusecase.py                                                                 |       87 |        0 |       34 |        8 |     93.39% |82-\>90, 87-\>90, 93-\>130, 95-\>130, 100-\>117, 105-\>108, 114-\>117, 127-\>130 |
 | api/use\_cases/admin/keys/\_createkeyusecase.py                                                                 |       32 |        0 |       10 |        0 |    100.00% |           |
 | api/use\_cases/admin/keys/\_deletekeyusecase.py                                                                 |       20 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/admin/keys/\_getkeysusecase.py                                                                   |       16 |        0 |        0 |        0 |    100.00% |           |
