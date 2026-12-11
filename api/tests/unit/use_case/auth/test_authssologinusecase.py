@@ -1,11 +1,12 @@
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, create_autospec
 
 import pytest
 
 from api.domain.auth.errors import SSOAccessDeniedError, SsoInvalidSessionError, SsoProviderNotAvailableError
 from api.domain.key.entities import Key
 from api.domain.organization import OrganizationAuthorization
+from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 from api.tests.unit.use_case.factories import UserFactory
@@ -51,6 +52,16 @@ def organization_authorization():
 
 
 @pytest.fixture
+def mock_project_repository():
+    return create_autospec(ProjectRepository, instance=True, spec_set=True)
+
+
+@pytest.fixture
+def mock_project_authorization():
+    return create_autospec(ProjectAuthorization, instance=True, spec_set=True)
+
+
+@pytest.fixture
 def use_case(
     key_repository,
     organization_repository,
@@ -58,6 +69,8 @@ def use_case(
     role_repository,
     auth_sso_session_validator,
     organization_authorization,
+    mock_project_repository,
+    mock_project_authorization,
 ):
     return AuthSsoLoginUseCase(
         key_repository=key_repository,
@@ -66,6 +79,8 @@ def use_case(
         role_repository=role_repository,
         auth_sso_session_validator=auth_sso_session_validator,
         organization_authorization=organization_authorization,
+        project_repository=mock_project_repository,
+        project_authorization=mock_project_authorization,
         auth_login_type="oidc",
         auth_sso_default_role_id=DEFAULT_ROLE_ID,
         auth_sso_default_organization_id=DEFAULT_ORGANIZATION_ID,
@@ -119,6 +134,8 @@ class TestAuthSsoLoginUseCase:
         role_repository,
         auth_sso_session_validator,
         organization_authorization,
+        mock_project_repository,
+        mock_project_authorization,
         default_command,
     ):
         # Arrange
@@ -129,6 +146,8 @@ class TestAuthSsoLoginUseCase:
             role_repository=role_repository,
             auth_sso_session_validator=auth_sso_session_validator,
             organization_authorization=organization_authorization,
+            project_repository=mock_project_repository,
+            project_authorization=mock_project_authorization,
             auth_login_type="password",
             auth_sso_default_role_id=DEFAULT_ROLE_ID,
             auth_sso_default_organization_id=DEFAULT_ORGANIZATION_ID,

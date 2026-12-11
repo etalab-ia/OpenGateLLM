@@ -63,6 +63,7 @@ services:
 ```
 <Aside type="caution">
 You must keep the same module layout and class name `AuthSsoLoginUseCase` so dependency injection continues to load it.
+Your `__init__` must accept every argument of the built-in one: dependency injection passes them all.
 </Aside>
 
 ## How it works

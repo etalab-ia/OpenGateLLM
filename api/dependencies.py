@@ -356,6 +356,7 @@ def auth_sso_login_use_case_factory(
     key_encoder: KeyEncoder = Depends(_key_encoder),
     auth_sso_session_validator: AuthSsoSessionValidator = Depends(_auth_sso_session_validator),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
     configuration: Configuration = Depends(get_app_configuration),
 ) -> AuthSsoLoginUseCase:
     return AuthSsoLoginUseCase(
@@ -365,6 +366,8 @@ def auth_sso_login_use_case_factory(
         role_repository=_role_repository(session=postgres_session),
         auth_sso_session_validator=auth_sso_session_validator,
         organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_authorization=project_authorization,
         auth_login_type=configuration.settings.auth_login_type,
         auth_sso_default_role_id=configuration.settings.auth_sso_default_role_id,
         auth_sso_default_organization_id=configuration.settings.auth_sso_default_organization_id,

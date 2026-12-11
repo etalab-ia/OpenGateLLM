@@ -8,6 +8,7 @@ from api.domain.key import KeyRepository
 from api.domain.key.entities import SYSTEM_PLAYGROUND_KEY_NAME, Key
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.role import RoleRepository
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserRepository
@@ -50,6 +51,8 @@ class AuthSsoLoginUseCase:
         role_repository: RoleRepository,
         auth_sso_session_validator: AuthSsoSessionValidator,
         organization_authorization: OrganizationAuthorization,
+        project_repository: ProjectRepository,
+        project_authorization: ProjectAuthorization,
         auth_login_type: Literal["password", "oidc"],
         auth_sso_default_role_id: int,
         auth_sso_default_organization_id: int,
@@ -60,6 +63,8 @@ class AuthSsoLoginUseCase:
         self.role_repository = role_repository
         self.auth_sso_session_validator = auth_sso_session_validator
         self.organization_authorization = organization_authorization
+        self.project_repository = project_repository
+        self.project_authorization = project_authorization
 
         self.auth_login_type = auth_login_type
         self.auth_sso_default_role_id = auth_sso_default_role_id
