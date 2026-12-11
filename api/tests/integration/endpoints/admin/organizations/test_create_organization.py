@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import create_organization_use_case_factory
-from api.domain.organization.errors import OrganizationAlreadyExistsError
+from api.domain.organization.errors import OrganizationAlreadyExistsError, OrganizationNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import UserSQLFactory
@@ -52,6 +52,11 @@ class TestCreateOrganization:
                 OrganizationAlreadyExistsError(name="existing-organization"),
                 409,
                 "Organization existing-organization already exists.",
+            ),
+            (
+                OrganizationNotFoundError(id=42),
+                404,
+                "Organization 42 not found.",
             ),
         ],
     )
