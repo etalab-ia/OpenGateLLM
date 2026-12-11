@@ -68,7 +68,7 @@ class Router(Entity):
     providers: list[Provider] = []
     created: str | None = None
     updated: str | None = None
-    # errors of the last save of a new router: under the field they are about, or about the whole router
+    copied_from: str | None = None
     field_errors: dict[str, str] = {}
     errors: list[str] = []
 

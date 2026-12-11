@@ -59,7 +59,11 @@ def new_router_row(router: Router, index: int) -> rx.Component:
     """A router added to the list, created by its own button."""
     return rx.box(
         rx.hstack(
-            rx.text(rx.cond(router.name, router.name, "New router"), size=TEXT_SIZE_LARGE, weight="bold"),
+            rx.text(
+                rx.cond(router.name, router.name, rx.cond(router.copied_from, "Copy of " + router.copied_from.to(str), "New router")),
+                size=TEXT_SIZE_LARGE,
+                weight="bold",
+            ),
             rx.badge("New", variant="soft", color_scheme="green"),
             rx.cond((router.errors.length() > 0) | (router.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")),
             rx.spacer(),

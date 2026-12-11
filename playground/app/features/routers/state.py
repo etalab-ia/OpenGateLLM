@@ -157,6 +157,7 @@ class RoutersState(EntityState):
         for router in self.entities:
             if router.id == router_id:
                 duplicate = Router(
+                    copied_from=router.name,
                     type=router.type,
                     qos_retries_before_reject=router.qos_retries_before_reject,
                     cost_prompt_tokens=router.cost_prompt_tokens,
