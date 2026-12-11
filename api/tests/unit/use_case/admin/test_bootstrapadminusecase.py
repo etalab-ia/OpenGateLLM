@@ -61,6 +61,7 @@ def mock_project_repository():
         id=4,
         name=DEFAULT_PROJECT_NAME,
         organization_id=3,
+        default=True,
         created=datetime(2030, 1, 1, tzinfo=UTC),
         updated=datetime(2030, 1, 1, tzinfo=UTC),
     )
@@ -300,7 +301,7 @@ class TestBootstrapAdminUserUseCase:
         assert result == BootstrapAdminUseCaseSuccess(user_id=11, email=command.email, role_id=5)
         organization_repository.create_organization.assert_awaited_once_with(name=DEFAULT_ORGANIZATION_NAME)
         mock_organization_authorization.register_organization.assert_awaited_once_with(organization_id=3)
-        mock_project_repository.create_project.assert_awaited_once_with(organization_id=3, name=DEFAULT_PROJECT_NAME)
+        mock_project_repository.create_project.assert_awaited_once_with(organization_id=3, name=DEFAULT_PROJECT_NAME, default=True)
         mock_project_authorization.register_project.assert_awaited_once_with(project_id=4, organization_id=3)
         assert user_repository.create_user.await_args.kwargs["organization_id"] == 3
 

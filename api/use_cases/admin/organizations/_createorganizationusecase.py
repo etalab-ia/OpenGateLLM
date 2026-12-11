@@ -50,7 +50,7 @@ class CreateOrganizationUseCase:
             case error:
                 return error
 
-        result = await self.project_repository.create_project(organization_id=organization.id, name=DEFAULT_PROJECT_NAME)
+        result = await self.project_repository.create_project(organization_id=organization.id, name=DEFAULT_PROJECT_NAME, default=True)
 
         match result:
             case Project() as project:

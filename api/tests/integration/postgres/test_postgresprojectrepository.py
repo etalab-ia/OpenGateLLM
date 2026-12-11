@@ -17,23 +17,30 @@ def repository(db_session) -> PostgresProjectRepository:
 
 @pytest.mark.asyncio(loop_scope="session")
 class TestCreateProject:
-    async def test_should_persist_and_return_the_project_when_the_organization_exists(self, repository, db_session):
+    @pytest.mark.parametrize("default", [True, False])
+    async def test_should_persist_and_return_the_project_when_the_organization_exists(self, repository, db_session, default):
         # Arrange
         organization = OrganizationSQLFactory()
         await db_session.flush()
 
         # Act
-        result = await repository.create_project(organization_id=organization.id, name="Default project")
+        result = await repository.create_project(organization_id=organization.id, name="Default project", default=default)
 
         # Assert
         stored = await db_session.scalar(select(ProjectTable).where(ProjectTable.id == result.id))
+        assert stored.default is default
         assert result == Project(
-            id=stored.id, name="Default project", organization_id=organization.id, created=stored.created, updated=stored.updated
+            id=stored.id,
+            name="Default project",
+            organization_id=organization.id,
+            default=default,
+            created=stored.created,
+            updated=stored.updated,
         )
 
     async def test_should_return_organization_not_found_when_the_organization_is_unknown(self, repository):
         # Act
-        result = await repository.create_project(organization_id=UNKNOWN_ORGANIZATION_ID, name="Default project")
+        result = await repository.create_project(organization_id=UNKNOWN_ORGANIZATION_ID, name="Default project", default=True)
 
         # Assert
         assert result == OrganizationNotFoundError(id=UNKNOWN_ORGANIZATION_ID)
