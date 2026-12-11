@@ -57,7 +57,7 @@
 | api/alembic/versions/2026\_12\_09\_1200-c3f1a7d2e9b4\_create\_project\_table.py                                 |       13 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_09\_1517-80875d6c87ca\_add\_plan\_tables.py                                      |       15 |        0 |        0 |        0 |    100.00% |           |
 | api/app.py                                                                                                      |       63 |        5 |       12 |        4 |     88.00% |28, 58-59, 88, 95 |
-| api/dependencies.py                                                                                             |      245 |      103 |        4 |        0 |     57.03% |102-111, 115-117, 121-123, 128, 132, 137, 141, 145, 149, 153, 157, 161, 165, 169, 173, 177, 187, 191, 195, 199, 203, 207, 211, 219, 223, 227, 231, 235, 239, 243, 247, 251, 255, 259, 263-274, 289, 314, 334, 350, 369, 387, 405, 415, 422, 426, 430, 434, 439, 443, 448, 453, 457, 465, 479, 497, 506, 515, 524, 533, 542, 553, 566, 573, 581, 593, 613, 631, 643, 655, 667, 674, 682, 689, 696, 703, 710, 718, 728, 738, 745, 752, 761, 774, 787, 799, 809, 819 |
+| api/dependencies.py                                                                                             |      251 |      105 |        4 |        0 |     57.25% |105-114, 118-120, 124-126, 131, 135, 140, 144, 148, 152, 156, 160, 164, 168, 172, 176, 180, 190, 194, 198, 202, 206, 210, 214, 218, 226, 230, 234, 238, 242, 246, 250, 254, 258, 262, 266, 270, 274-285, 300, 325, 345, 361, 380, 398, 416, 426, 433, 437, 441, 445, 450, 454, 459, 464, 468, 476, 490, 509, 521, 530, 539, 548, 557, 568, 581, 588, 596, 608, 628, 646, 658, 670, 682, 689, 697, 704, 711, 718, 725, 733, 743, 753, 760, 767, 776, 789, 802, 814, 824, 834 |
 | api/domain/audio/entities.py                                                                                    |       31 |        1 |        0 |        0 |     96.77% |       186 |
 | api/domain/audio/errors.py                                                                                      |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/auth/\_authssosessionvalidator.py                                                                    |        6 |        1 |        0 |        0 |     83.33% |        12 |
@@ -87,7 +87,7 @@
 | api/domain/plan/errors.py                                                                                       |       15 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/project/\_projectauthorization.py                                                                    |        5 |        1 |        0 |        0 |     80.00% |         7 |
 | api/domain/project/\_projectrepository.py                                                                       |       10 |        2 |        0 |        0 |     80.00% |    10, 14 |
-| api/domain/project/entities.py                                                                                  |        2 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/project/entities.py                                                                                  |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/provider/\_providerauthorization.py                                                                  |        8 |        2 |        0 |        0 |     75.00% |     7, 11 |
 | api/domain/provider/\_providerclient.py                                                                         |       16 |        2 |        0 |        0 |     87.50% |    29, 33 |
 | api/domain/provider/\_providerconcurrencylimiter.py                                                             |       23 |        2 |        0 |        0 |     91.30% |    29, 42 |
@@ -137,7 +137,7 @@
 | api/infrastructure/fastapi/dependencies.py                                                                      |       11 |        3 |        0 |        0 |     72.73% |11, 15, 19 |
 | api/infrastructure/fastapi/documentation.py                                                                     |       15 |        0 |        6 |        0 |    100.00% |           |
 | api/infrastructure/fastapi/endpoints/admin/keys.py                                                              |       51 |        0 |       18 |        4 |     94.20% |60-\>exit, 80-\>exit, 103-\>exit, 132-\>exit |
-| api/infrastructure/fastapi/endpoints/admin/organizations.py                                                     |       71 |        0 |       32 |        5 |     95.15% |78-\>exit, 110-\>exit, 133-\>exit, 158-\>exit, 186-\>exit |
+| api/infrastructure/fastapi/endpoints/admin/organizations.py                                                     |       73 |        0 |       34 |        5 |     95.33% |82-\>exit, 114-\>exit, 137-\>exit, 162-\>exit, 190-\>exit |
 | api/infrastructure/fastapi/endpoints/admin/plans.py                                                             |       74 |        0 |       34 |        5 |     95.37% |79-\>exit, 114-\>exit, 137-\>exit, 172-\>exit, 195-\>exit |
 | api/infrastructure/fastapi/endpoints/admin/providers.py                                                         |       97 |        2 |       56 |        7 |     94.12% |130, 147-\>exit, 176-\>exit, 235, 246-\>exit, 274-\>exit, 311-\>exit |
 | api/infrastructure/fastapi/endpoints/admin/roles.py                                                             |       73 |        1 |       34 |        6 |     93.46% |80-\>exit, 115, 116-\>exit, 150-\>exit, 173-\>exit, 198-\>exit |
@@ -259,7 +259,7 @@
 | api/use\_cases/admin/keys/\_getkeysusecase.py                                                                   |       16 |        0 |        0 |        0 |    100.00% |           |
 | api/use\_cases/admin/keys/\_getonekeyusecase.py                                                                 |       20 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/admin/keys/\_updatekeyusecase.py                                                                 |       31 |        0 |       10 |        1 |     97.56% |   32-\>35 |
-| api/use\_cases/admin/organizations/\_createorganizationusecase.py                                               |       24 |        0 |        4 |        0 |    100.00% |           |
+| api/use\_cases/admin/organizations/\_createorganizationusecase.py                                               |       34 |        0 |        8 |        1 |     97.62% |   58-\>61 |
 | api/use\_cases/admin/organizations/\_deleteorganizationusecase.py                                               |       33 |        0 |       14 |        2 |     95.74% |42-\>45, 52-\>exit |
 | api/use\_cases/admin/organizations/\_getoneorganizationusecase.py                                               |       23 |        0 |        6 |        1 |     96.55% | 38-\>exit |
 | api/use\_cases/admin/organizations/\_getorganizationsusecase.py                                                 |       25 |        0 |        2 |        0 |    100.00% |           |
@@ -308,7 +308,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **9482** |  **520** | **1778** |  **210** | **92.86%** |           |
+| **TOTAL**                                                                                                       | **9501** |  **522** | **1784** |  **211** | **92.85%** |           |
 
 
 ## Setup coverage badge
