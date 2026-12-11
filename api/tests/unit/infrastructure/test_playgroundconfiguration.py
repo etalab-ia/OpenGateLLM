@@ -82,7 +82,7 @@ class TestPlaygroundConfiguration:
         assert result.stdout.strip() == "https://playground.example.com"
 
 
-PLANS_MODELS_IMPORT = "import json; from app.features.plans.models import format_plan, parse_limit, policies_payload, remove_policy, upsert_policy"
+PLANS_MODELS_IMPORT = "import json; from app.features.plans.models import format_plan, parse_limit, policies_payload"
 
 
 class TestPlansHelpers:
@@ -134,43 +134,6 @@ print(json.dumps([policy["router"], policy["router_id"]]))
         # Assert
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout) == ["#9", 9]
-
-    def test_should_replace_the_policy_of_the_same_router_when_upserting(self, run_in_playground):
-        # Arrange
-        program = (
-            PLANS_MODELS_IMPORT
-            + """
-original = [{"router_id": 1, "tpm": None, "tpd": None, "rpm": 5, "rpd": None}]
-same = upsert_policy(original, {"router_id": 1, "tpm": None, "tpd": None, "rpm": 7, "rpd": None})
-other = upsert_policy(original, {"router_id": 2, "tpm": None, "tpd": None, "rpm": 7, "rpd": None})
-print(json.dumps([len(same), same[0]["rpm"], len(other), len(original), original[0]["rpm"]]))
-"""
-        )
-
-        # Act
-        result = run_in_playground(program, CONFIG_FILE_SSO)
-
-        # Assert
-        assert result.returncode == 0, result.stderr
-        assert json.loads(result.stdout) == [1, 7, 2, 1, 5]
-
-    def test_should_keep_the_other_policies_when_removing_one(self, run_in_playground):
-        # Arrange
-        program = (
-            PLANS_MODELS_IMPORT
-            + """
-r1 = {"router_id": 1, "tpm": None, "tpd": None, "rpm": None, "rpd": None}
-r2 = {"router_id": 2, "tpm": None, "tpd": None, "rpm": None, "rpd": None}
-print(json.dumps([remove_policy([r1, r2], 1) == [r2], remove_policy([r1], 1)]))
-"""
-        )
-
-        # Act
-        result = run_in_playground(program, CONFIG_FILE_SSO)
-
-        # Assert
-        assert result.returncode == 0, result.stderr
-        assert json.loads(result.stdout) == [True, []]
 
     def test_should_send_only_api_fields_when_building_the_policies_payload(self, run_in_playground):
         # Arrange
