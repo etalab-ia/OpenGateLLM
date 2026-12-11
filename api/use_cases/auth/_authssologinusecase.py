@@ -8,6 +8,7 @@ from api.domain.key import KeyRepository
 from api.domain.key.entities import SYSTEM_PLAYGROUND_KEY_NAME, Key
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.role import RoleRepository
 from api.domain.role.errors import RoleNotFoundError
@@ -35,6 +36,7 @@ type AuthSsoLoginUseCaseResult = (
     | SsoInvalidSessionError
     | SsoProviderNotAvailableError
     | RoleNotFoundError
+    | PlanNotFoundError
     | OrganizationNotFoundError
     | UserAlreadyExistsError
     | UserNotFoundError
@@ -100,12 +102,6 @@ class AuthSsoLoginUseCase:
         """
         return self.auth_sso_default_organization_id
 
-    async def get_plan_id(self, claims: dict[str, Any]) -> int:
-        """
-        Dummy function, override is file to implement your own plan resolution logic. Applied when the user is created; existing users keep their plan.
-        """
-        return self.auth_sso_default_plan_id
-
     async def execute(self, command: AuthSsoLoginCommand) -> AuthSsoLoginUseCaseResult:
         if self.auth_login_type != "oidc":
             return SsoInvalidSessionError()
@@ -124,7 +120,6 @@ class AuthSsoLoginUseCase:
             user_name = await self.get_user_name(claims=command.claims)
             organization_id = await self.get_organization_id(claims=command.claims)
             role_id = await self.get_role_id(claims=command.claims)
-            plan_id = await self.get_plan_id(claims=command.claims)
         except Exception as e:
             return SsoProviderNotAvailableError()
 
@@ -140,7 +135,7 @@ class AuthSsoLoginUseCase:
                     case UserNotFoundError():
                         result = await self.user_repository.create_user(
                             role_id=role_id,
-                            plan_id=plan_id,
+                            plan_id=self.auth_sso_default_plan_id,
                             email=email,
                             name=user_name,
                             organization_id=organization_id,

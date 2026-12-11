@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from api.domain import SortField, SortOrder
 from api.domain.plan.entities import Plan, PlanPage, PlanPolicy
-from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
+from api.domain.plan.errors import PlanAlreadyExistsError, PlanHasUsersError, PlanNotFoundError
 from api.domain.router.errors import RouterNotFoundError
 
 
@@ -24,7 +24,7 @@ class PlanRepository(ABC):
         pass
 
     @abstractmethod
-    async def delete_plan(self, plan_id: int) -> Plan | PlanNotFoundError:
+    async def delete_plan(self, plan_id: int) -> Plan | PlanHasUsersError | PlanNotFoundError:
         pass
 
     @abstractmethod

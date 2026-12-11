@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import delete_plan_use_case_factory
-from api.domain.plan.errors import PlanNotFoundError, UserCannotDeletePlanError
+from api.domain.plan.errors import PlanHasUsersError, PlanNotFoundError, UserCannotDeletePlanError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import PlanSQLFactory, UserSQLFactory
@@ -40,6 +40,7 @@ class TestDeletePlan:
         "use_case_result,expected_status,expected_detail",
         [
             (PlanNotFoundError(id=999), 404, "Plan 999 not found."),
+            (PlanHasUsersError(id=999), 409, "Plan 999 still has users and cannot be removed."),
             (UserCannotDeletePlanError(user_id=7), 403, "User 7 is not allowed to perform this action."),
         ],
     )

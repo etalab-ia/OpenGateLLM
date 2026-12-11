@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 from api.domain import SortField, SortOrder
 from api.domain.plan import PlanRepository
 from api.domain.plan.entities import Plan, PlanPage, PlanPolicy
-from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
+from api.domain.plan.errors import PlanAlreadyExistsError, PlanHasUsersError, PlanNotFoundError
 from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
 from api.infrastructure.postgres.decorators import with_lock
@@ -121,7 +121,7 @@ class PostgresPlanRepository(PlanRepository):
         return self._row_to_plan(row, policies=saved_policies)
 
     @with_lock(namespace="plan", key="plan_id")
-    async def delete_plan(self, plan_id: int) -> Plan | PlanNotFoundError:
+    async def delete_plan(self, plan_id: int) -> Plan | PlanHasUsersError | PlanNotFoundError:
         # retrieve the plan first to return its policies, the database cascade removes them with the plan
         result = await self.get_plan_by_id(plan_id=plan_id)
         match result:
@@ -130,7 +130,12 @@ class PostgresPlanRepository(PlanRepository):
             case Plan() as plan:
                 pass
 
-        await self.postgres_session.execute(delete(PlanTable).where(PlanTable.id == plan_id))
+        try:
+            await self.postgres_session.execute(delete(PlanTable).where(PlanTable.id == plan_id))
+        except IntegrityError as e:
+            if "user_plan_id_fkey" in str(e.orig):
+                return PlanHasUsersError(id=plan_id)
+            raise
 
         return plan
 
