@@ -35,7 +35,7 @@ class TestCreatePlan:
         body = _valid_body(policies=[{"router_id": router.id, "tpm": 100}])
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 201, response.text
@@ -60,7 +60,7 @@ class TestCreatePlan:
         app.dependency_overrides[create_plan_use_case_factory] = lambda: mock_use_case
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == expected_status
@@ -73,7 +73,7 @@ class TestCreatePlan:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text
@@ -83,7 +83,7 @@ class TestCreatePlan:
         "headers,expected_status,expected_detail",
         [
             ({}, 401, "Not authenticated"),
-            ({"Authorization": "Bearer malformed-token"}, 401, "Invalid API key."),
+            ({"Authorization": "Bearer malformed-key"}, 401, "Invalid API key."),
             ({"Authorization": f"Bearer {INVALID_API_KEY}"}, 401, "Invalid API key."),
         ],
     )

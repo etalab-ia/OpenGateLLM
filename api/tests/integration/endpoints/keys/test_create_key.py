@@ -25,12 +25,12 @@ class TestCreateMeKey:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
         self.user = UserSQLFactory(regular_user=True)
-        self.token = await create_key(db_session, name="user_token", user=self.user)
+        self.key = await create_key(db_session, name="user_key", user=self.user)
 
     async def test_happy_path(self, client: AsyncClient):
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -72,7 +72,7 @@ class TestCreateMeKey:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 

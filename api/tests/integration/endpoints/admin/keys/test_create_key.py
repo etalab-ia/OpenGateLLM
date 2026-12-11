@@ -29,12 +29,12 @@ class TestCreateKey:
     async def setup(self, db_session):
         self.admin_user = UserSQLFactory(admin_user=True)
         self.target_user = UserSQLFactory()
-        self.token = await create_key(db_session, name="admin_token", user=self.admin_user)
+        self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
     async def test_happy_path(self, client: AsyncClient):
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(user_id=self.target_user.id),
         )
 
@@ -76,7 +76,7 @@ class TestCreateKey:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(user_id=self.target_user.id),
         )
 
@@ -89,7 +89,7 @@ class TestCreateKey:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
             json=_valid_body(user_id=self.target_user.id),
         )
 

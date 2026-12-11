@@ -83,7 +83,7 @@ class TestCreateOCR:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             json=_valid_body(),
         )
 
@@ -133,7 +133,7 @@ class TestCreateOCR:
         )
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
         await PostgresUsageRepository.wait_for_pending_saves(timeout=5)
 
         # Assert
@@ -143,7 +143,7 @@ class TestCreateOCR:
         assert row.endpoint == URL
         assert row.user_id == self.user.id
         assert row.user_email == self.user.email
-        assert row.token_id == self.key.id
+        assert row.key_id == self.key.id
         assert row.router_id == router.id
         assert row.router_name == DEFAULT_MODEL_NAME
         assert row.status == 200
@@ -163,7 +163,7 @@ class TestCreateOCR:
         )
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 200, response.text
@@ -187,12 +187,12 @@ class TestCreateOCR:
             body=MistralOcrResponseFactory(page_count=1),
             status_code=MistralOcrResponseFactory._status_code,
         )
-        allowed_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        allowed_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
         assert allowed_response.status_code == 200, allowed_response.text
         total_tokens = allowed_response.json()["usage"]["total_tokens"]
 
         # Act
-        rate_limited_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        rate_limited_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         # Assert: only the allowed request is counted
         assert rate_limited_response.status_code == 429, rate_limited_response.text
@@ -265,7 +265,7 @@ class TestCreateOCR:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -288,7 +288,7 @@ class TestCreateOCR:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 

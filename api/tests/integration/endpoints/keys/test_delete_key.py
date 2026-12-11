@@ -8,7 +8,7 @@ from sqlalchemy import select
 from api.dependencies import delete_key_use_case_factory
 from api.domain.key.errors import KeyNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
-from api.infrastructure.postgres.models import Token as KeyTable
+from api.infrastructure.postgres.models import Key as KeyTable
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import KeySQLFactory, UserSQLFactory
 
@@ -28,7 +28,7 @@ class TestDeleteMeKey:
 
         response = await client.delete(
             url=f"{URL}/{own_key.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -49,7 +49,7 @@ class TestDeleteMeKey:
 
         response = await client.delete(
             url=f"{URL}/{other_key.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 404, response.text
@@ -72,7 +72,7 @@ class TestDeleteMeKey:
 
         response = await client.delete(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status

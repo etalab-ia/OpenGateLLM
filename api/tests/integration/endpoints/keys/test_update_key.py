@@ -8,7 +8,7 @@ from sqlalchemy import select
 from api.dependencies import update_key_use_case_factory
 from api.domain.key.errors import KeyNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
-from api.infrastructure.postgres.models import Token as KeyTable
+from api.infrastructure.postgres.models import Key as KeyTable
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import KeySQLFactory, UserSQLFactory
 
@@ -28,7 +28,7 @@ class TestUpdateMeKey:
 
         response = await client.patch(
             url=f"{URL}/{own_key.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "new-name"},
         )
 
@@ -51,7 +51,7 @@ class TestUpdateMeKey:
 
         response = await client.patch(
             url=f"{URL}/{other_key.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "new-name"},
         )
 
@@ -75,7 +75,7 @@ class TestUpdateMeKey:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "new-name"},
         )
 

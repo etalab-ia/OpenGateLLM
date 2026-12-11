@@ -35,8 +35,8 @@ class PostgresUsageRepository(UsageRepository):
                 endpoint=record.endpoint,
                 user_id=record.user_id,
                 user_email=record.user_email,
-                token_id=record.key_id,
-                token_name=record.key_name,
+                key_id=record.key_id,
+                key_name=record.key_name,
                 router_id=record.router_id,
                 router_name=record.router_name,
                 provider_id=record.provider_id,
@@ -97,7 +97,7 @@ class PostgresUsageRepository(UsageRepository):
         if model is not None:
             filters.append(UsageTable.router_name == model)
         if key_id is not None:
-            filters.append(UsageTable.token_id == key_id)
+            filters.append(UsageTable.key_id == key_id)
 
         buckets_query = (
             select(

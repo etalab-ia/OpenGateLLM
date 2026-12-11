@@ -22,7 +22,7 @@ class TestGetMe:
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
 
     async def test_happy_path(self, client: AsyncClient):
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 200, response.text
         data = response.json()
@@ -43,7 +43,7 @@ class TestGetMe:
         expires = datetime.now(tz=UTC) + timedelta(days=1)
         user = UserSQLFactory(role=self.user.role, expires=expires)
         key = await create_key(db_session, name="not_expired_user_key", user=user, never_expires=True)
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.value}"})
 
         assert response.status_code == 200, response.text
         assert response.json()["id"] == user.id
@@ -52,7 +52,7 @@ class TestGetMe:
     async def test_rejects_expired_user(self, client: AsyncClient, db_session):
         expired_user = UserSQLFactory(role=self.user.role, expires=datetime.now(tz=UTC) - timedelta(days=1))
         key = await create_key(db_session, name="expired_user_key", user=expired_user, never_expires=True)
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.value}"})
 
         assert response.status_code == 403, response.text
         assert response.json()["detail"] == AccountExpiredHTTPException.detail

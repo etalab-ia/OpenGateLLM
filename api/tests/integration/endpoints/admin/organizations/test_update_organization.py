@@ -35,7 +35,7 @@ class TestUpdateOrganization:
 
         response = await client.patch(
             url=f"{URL}/{organization.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "renamed"},
         )
 
@@ -67,7 +67,7 @@ class TestUpdateOrganization:
 
         response = await client.patch(
             url=f"{URL}/999",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "whatever"},
         )
 
@@ -82,7 +82,7 @@ class TestUpdateOrganization:
         await openfga_client.write_tuples([ClientTuple(user="platform:api", relation="platform", object=f"organization:{organization.id}")])
 
         # Act
-        response = await client.patch(url=f"{URL}/{organization.id}", headers={"Authorization": f"Bearer {key.token}"}, json={"name": "renamed"})
+        response = await client.patch(url=f"{URL}/{organization.id}", headers={"Authorization": f"Bearer {key.value}"}, json={"name": "renamed"})
 
         # Assert
         assert response.status_code == 403, response.text

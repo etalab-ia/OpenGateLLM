@@ -79,7 +79,7 @@ class TestUpdateRouterProviders:
         # Act
         response = await client.patch(
             url=_url(router.id),
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             json={"providers": [_item(first_provider.id, timeout=60), _item(second_provider.id, timeout=90)]},
         )
 
@@ -102,7 +102,7 @@ class TestUpdateRouterProviders:
 
         # Act
         response = await client.patch(
-            url=_url(provider.router.id), headers={"Authorization": f"Bearer {key.token}"}, json={"providers": [_item(provider.id)]}
+            url=_url(provider.router.id), headers={"Authorization": f"Bearer {key.value}"}, json={"providers": [_item(provider.id)]}
         )
 
         # Assert
@@ -111,7 +111,7 @@ class TestUpdateRouterProviders:
 
     async def test_should_reject_the_body_when_a_provider_is_given_twice(self, client: AsyncClient, admin_key, mock_update_router_providers_use_case):
         # Act
-        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.token}"}, json={"providers": [_item(1), _item(1)]})
+        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.value}"}, json={"providers": [_item(1), _item(1)]})
 
         # Assert
         assert response.status_code == 422
@@ -145,7 +145,7 @@ class TestUpdateRouterProvidersKeyChange:
         # Act
         response = await client.patch(
             url=_url(1),
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             json={"providers": [_item(1), _item(2, key=None), _item(3, key="new-key")]},
         )
 
@@ -174,7 +174,7 @@ class TestUpdateRouterProvidersErrorMapping:
         mock_update_router_providers_use_case.execute.return_value = use_case_result
 
         # Act
-        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.token}"}, json={"providers": [_item(1)]})
+        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.value}"}, json={"providers": [_item(1)]})
 
         # Assert
         assert response.status_code == expected_status
@@ -226,7 +226,7 @@ class TestUpdateRouterProvidersErrorMapping:
         )
 
         # Act
-        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.token}"}, json={"providers": [_item(12)]})
+        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.value}"}, json={"providers": [_item(12)]})
 
         # Assert
         assert response.status_code == 400
@@ -242,7 +242,7 @@ class TestUpdateRouterProvidersErrorMapping:
         )
 
         # Act
-        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.token}"}, json={"providers": [_item(12), _item(13)]})
+        response = await client.patch(url=_url(1), headers={"Authorization": f"Bearer {admin_key.value}"}, json={"providers": [_item(12), _item(13)]})
 
         # Assert
         assert response.status_code == 400

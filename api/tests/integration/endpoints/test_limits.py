@@ -30,7 +30,7 @@ class TestGetLimits:
         await db_session.flush()
 
         # Act
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text

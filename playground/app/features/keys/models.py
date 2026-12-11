@@ -6,7 +6,7 @@ class Key(Entity):
 
     id: int | None = None
     name: str | None = None
-    token: str | None = None
+    value: str | None = None
     expires: str | None = None
     created: str | None = None
     is_expired: bool = False

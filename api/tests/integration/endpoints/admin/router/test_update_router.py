@@ -48,7 +48,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/{router.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(aliases=["alias-1"], cost_prompt_tokens=0.5, cost_completion_tokens=1.5),
         )
 
@@ -70,7 +70,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/{router.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(aliases=[]),
         )
 
@@ -83,7 +83,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/{router.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "updated-name"},
         )
 
@@ -116,7 +116,7 @@ class TestUpdateRouter:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -131,7 +131,7 @@ class TestUpdateRouter:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.patch(url=f"{URL}/{router.id}", headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.patch(url=f"{URL}/{router.id}", headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text

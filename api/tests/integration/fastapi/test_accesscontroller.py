@@ -26,15 +26,15 @@ def _encode_api_key(
     *,
     secret_key: str,
     user_id: int | None,
-    token_id: int | None,
+    key_id: int | None,
     expires: int | None,
     missing_expires: bool = False,
 ) -> str:
     claims = {}
     if user_id is not None:
         claims["user_id"] = user_id
-    if token_id is not None:
-        claims["token_id"] = token_id
+    if key_id is not None:
+        claims["token_id"] = key_id
     if not missing_expires:
         claims["expires"] = expires
     return "sk-" + jwt.encode(payload=claims, key=secret_key, algorithm="HS256")
@@ -181,7 +181,7 @@ class TestAccessController:
         db_session,
     ):
 
-        credentials = _encode_api_key(secret_key=secret_key, user_id=None, token_id=1, expires=None)
+        credentials = _encode_api_key(secret_key=secret_key, user_id=None, key_id=1, expires=None)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
 
         # Act / Assert
@@ -205,7 +205,7 @@ class TestAccessController:
         db_session,
     ):
         # Arrange
-        credentials = _encode_api_key(secret_key=secret_key, user_id=1, token_id=None, expires=None)
+        credentials = _encode_api_key(secret_key=secret_key, user_id=1, key_id=None, expires=None)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
 
         # Act / Assert
@@ -228,7 +228,7 @@ class TestAccessController:
         secret_key: str,
     ):
         # Arrange
-        credentials = _encode_api_key(secret_key=secret_key, user_id=1, token_id=1, expires=None, missing_expires=True)
+        credentials = _encode_api_key(secret_key=secret_key, user_id=1, key_id=1, expires=None, missing_expires=True)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
 
         # Act / Assert
@@ -254,7 +254,7 @@ class TestAccessController:
         credentials = _encode_api_key(
             secret_key=secret_key,
             user_id=1,
-            token_id=1,
+            key_id=1,
             expires=int((datetime.now() - timedelta(days=1)).timestamp()),
         )
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
@@ -282,7 +282,7 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory()
         await db_session.flush()
-        credentials = _encode_api_key(secret_key=secret_key, user_id=user.id, token_id=999999, expires=None)
+        credentials = _encode_api_key(secret_key=secret_key, user_id=user.id, key_id=999999, expires=None)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
 
         # Act / Assert
@@ -308,13 +308,13 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory()
         user_2 = UserSQLFactory()
-        token = KeySQLFactory(user=user, never_expires=True)
+        key = KeySQLFactory(user=user, never_expires=True)
         await db_session.flush()
 
         credentials = _encode_api_key(
             secret_key=secret_key,
             user_id=user_2.id,
-            token_id=token.id,
+            key_id=key.id,
             expires=None,
         )
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
@@ -346,13 +346,13 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory()
         stored_expires = datetime.now() + timedelta(days=1)
-        token = KeySQLFactory(user=user, expires=stored_expires)
+        key = KeySQLFactory(user=user, expires=stored_expires)
         await db_session.flush()
 
         credentials = _encode_api_key(
             secret_key=secret_key,
             user_id=user.id,
-            token_id=token.id,
+            key_id=key.id,
             expires=int((datetime.now() + timedelta(days=2)).timestamp()),
         )
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
@@ -381,7 +381,7 @@ class TestAccessController:
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
         key.revoked = True
         await db_session.flush()
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         with pytest.raises(InvalidAPIKeyHTTPException):
             await access_controller(
@@ -405,7 +405,7 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory(expires=datetime.now() - timedelta(days=1))
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act / Assert
         with pytest.raises(AccountExpiredHTTPException):
@@ -432,7 +432,7 @@ class TestAccessController:
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         user = UserSQLFactory(role=role)
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act / Assert
         with pytest.raises(NotAdminUserHTTPException):
@@ -457,7 +457,7 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory()
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act
         await access_controller(
@@ -491,7 +491,7 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory(admin_user=True)
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
-        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act
         await admin_access_controller(
@@ -526,11 +526,11 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory()
         stored_expires = datetime.now(tz=UTC) + timedelta(days=1)
-        token = KeySQLFactory(user=user, expires=stored_expires)
+        key = KeySQLFactory(user=user, expires=stored_expires)
         await db_session.flush()
 
         credentials = "sk-" + jwt.encode(
-            payload={"user_id": user.id, "token_id": token.id, "expires_at": int(stored_expires.timestamp())},
+            payload={"user_id": user.id, "token_id": key.id, "expires_at": int(stored_expires.timestamp())},
             key=secret_key,
             algorithm="HS256",
         )
@@ -548,7 +548,7 @@ class TestAccessController:
         # Assert
         context = reset_request_context.get()
         assert context.key is not None
-        assert context.key.id == token.id
+        assert context.key.id == key.id
         assert context.key.user_id == user.id
         assert int(context.key.expires.timestamp()) == int(stored_expires.timestamp())
 
@@ -568,12 +568,12 @@ class TestAccessController:
         # Arrange
         user = UserSQLFactory()
         database_stored_expires = datetime.now(tz=UTC) + timedelta(days=1)
-        token = KeySQLFactory(user=user, expires=database_stored_expires)
+        key = KeySQLFactory(user=user, expires=database_stored_expires)
         await db_session.flush()
 
         key_stored_expires = int((datetime.now(tz=UTC) - timedelta(hours=1)).timestamp())
         credentials = "sk-" + jwt.encode(
-            payload={"user_id": user.id, "token_id": token.id, "expires": key_stored_expires},
+            payload={"user_id": user.id, "token_id": key.id, "expires": key_stored_expires},
             key=secret_key,
             algorithm="HS256",
         )
@@ -591,6 +591,6 @@ class TestAccessController:
         # Assert
         context = reset_request_context.get()
         assert context.key is not None
-        assert context.key.id == token.id
+        assert context.key.id == key.id
         assert context.key.user_id == user.id
         assert context.key.expires == database_stored_expires

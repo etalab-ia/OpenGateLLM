@@ -24,7 +24,7 @@ class TestGetMeKeys:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -48,7 +48,7 @@ class TestGetMeKeys:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -65,7 +65,7 @@ class TestGetMeKeys:
         response = await client.get(
             url=URL,
             params={"status": "active"},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -82,7 +82,7 @@ class TestGetMeKeys:
         response = await client.get(
             url=URL,
             params={"status": "expired"},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -98,7 +98,7 @@ class TestGetMeKeys:
         response = await client.get(
             url=URL,
             params={"status": "revoked"},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
