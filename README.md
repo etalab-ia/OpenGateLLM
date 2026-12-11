@@ -56,6 +56,7 @@
 | api/alembic/versions/2026\_12\_02\_1216-a837d4b78bd9\_add\_edenai\_type.py                                      |       10 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_09\_1200-c3f1a7d2e9b4\_create\_project\_table.py                                 |       13 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_09\_1517-80875d6c87ca\_add\_plan\_tables.py                                      |       15 |        0 |        0 |        0 |    100.00% |           |
+| api/alembic/versions/2026\_12\_11\_1100-9e3c6a1d4b20\_add\_project\_default.py                                  |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/app.py                                                                                                      |       63 |        5 |       12 |        4 |     88.00% |28, 58-59, 88, 95 |
 | api/dependencies.py                                                                                             |      251 |      105 |        4 |        0 |     57.25% |105-114, 118-120, 124-126, 131, 135, 140, 144, 148, 152, 156, 160, 164, 168, 172, 176, 180, 190, 194, 198, 202, 206, 210, 214, 218, 226, 230, 234, 238, 242, 246, 250, 254, 258, 262, 266, 270, 274-285, 300, 325, 345, 362, 383, 401, 419, 429, 436, 440, 444, 448, 453, 457, 462, 467, 471, 479, 493, 512, 524, 533, 542, 551, 560, 571, 584, 591, 599, 611, 631, 649, 661, 673, 685, 692, 700, 707, 714, 721, 728, 736, 746, 756, 763, 770, 779, 792, 805, 817, 827, 837 |
 | api/domain/audio/entities.py                                                                                    |       31 |        1 |        0 |        0 |     96.77% |       186 |
@@ -245,7 +246,7 @@
 | api/infrastructure/postgres/\_postgresusersrepository.py                                                        |      118 |        8 |       40 |        3 |     91.77% |107, 125-129, 212, 226 |
 | api/infrastructure/postgres/\_providermapping.py                                                                |        4 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/postgres/decorators.py                                                                       |       25 |        1 |        6 |        1 |     93.55% |        36 |
-| api/infrastructure/postgres/models.py                                                                           |      143 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/postgres/models.py                                                                           |      145 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_keys.py                                                                              |        2 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_redisproviderconcurrencylimiter.py                                                   |      118 |        2 |       14 |        1 |     97.73% |   78, 176 |
 | api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      122 |       13 |       44 |        8 |     87.35% |33-\>exit, 52, 65-\>39, 68, 110-111, 115, 120-\>exit, 140, 152-155, 174, 180-183 |
@@ -308,7 +309,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **9517** |  **522** | **1788** |  **212** | **92.85%** |           |
+| **TOTAL**                                                                                                       | **9533** |  **522** | **1788** |  **212** | **92.86%** |           |
 
 
 ## Setup coverage badge
