@@ -26,6 +26,7 @@ def entity_row(
     with_settings: bool = False,
     show_delete: bool | rx.Var[bool] = True,
     delete_label: str = "Delete",
+    actions: rx.Component | None = None,
 ) -> rx.Component:
     """Display a single entity item with update and delete buttons."""
     return rx.box(
@@ -38,6 +39,7 @@ def entity_row(
                 flex="1",
             ),
             rx.hstack(
+                actions if actions else rx.fragment(),
                 rx.cond(
                     with_settings,
                     rx.button(
@@ -130,6 +132,8 @@ def entity_list(
     filters: rx.Component | None = None,
     sorting: bool = False,
     pagination: bool = False,
+    actions: rx.Component | None = None,
+    new_rows: rx.Component | None = None,
 ) -> rx.Component:
     """Display list of entities with sorting and pagination."""
     return rx.vstack(
@@ -140,11 +144,13 @@ def entity_list(
                     rx.spacer(),
                     filters if filters else rx.fragment(),
                     entity_sorting(state) if sorting else rx.fragment(),
+                    actions if actions else rx.fragment(),
                     align="center",
                     spacing=SPACING_SMALL,
                     width="100%",
                 ),
                 rx.divider(),
+                new_rows if new_rows else rx.fragment(),
                 rx.cond(
                     state.entities_loading,
                     rx.center(

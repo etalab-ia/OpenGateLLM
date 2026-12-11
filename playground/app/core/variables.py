@@ -6,6 +6,7 @@ DEFAULT_APP_NAME = "OpenGateLLM"
 
 # Component widths
 MAX_DIALOG_WIDTH = "600px"  # Dialogs and modals width
+MAX_PAGE_WIDTH = "1200px"  # Pages holding forms
 SELECT_SMALL_WIDTH = "150px"  # Small select components
 SELECT_MEDIUM_WIDTH = "200px"  # Medium select components
 SELECT_LARGE_WIDTH = "300px"  # Large select components

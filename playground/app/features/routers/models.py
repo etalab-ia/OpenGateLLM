@@ -68,6 +68,9 @@ class Router(Entity):
     providers: list[Provider] = []
     created: str | None = None
     updated: str | None = None
+    copied_from: str | None = None
+    field_errors: dict[str, str] = {}
+    errors: list[str] = []
 
     @classmethod
     def from_api(cls, router: dict, user: str | None = None) -> "Router":
