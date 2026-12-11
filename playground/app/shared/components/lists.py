@@ -6,7 +6,6 @@ import reflex as rx
 from app.core.variables import (
     HEADING_SIZE_SECTION,
     ICON_SIZE_EMPTY_STATE,
-    ICON_SIZE_MEDIUM,
     PADDING_PAGE,
     SIZE_MEDIUM,
     SPACING_LARGE,
@@ -16,6 +15,7 @@ from app.core.variables import (
     TEXT_SIZE_LABEL,
     TEXT_SIZE_LARGE,
 )
+from app.shared.components.buttons import delete_button, settings_button
 
 
 def entity_row(
@@ -42,28 +42,17 @@ def entity_row(
                 actions if actions else rx.fragment(),
                 rx.cond(
                     with_settings,
-                    rx.button(
-                        rx.icon("settings", size=ICON_SIZE_MEDIUM),
+                    settings_button(
                         on_click=lambda: state.set_entity_settings(entity=entity).stop_propagation,
-                        variant="soft",
-                        color_scheme="blue",
-                        size=TEXT_SIZE_LABEL,
                     ),
                 ),
                 rx.cond(
                     show_delete,
-                    rx.tooltip(
-                        rx.button(
-                            rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
-                            on_click=lambda: state.set_entity_to_delete(entity=entity).stop_propagation,
-                            variant="soft",
-                            color_scheme="red",
-                            size=TEXT_SIZE_LABEL,
-                            disabled=state.delete_entity_loading,
-                            loading=state.delete_entity_loading,
-                            aria_label=delete_label,
-                        ),
-                        content=delete_label,
+                    delete_button(
+                        on_click=lambda: state.set_entity_to_delete(entity=entity).stop_propagation,
+                        label=delete_label,
+                        disabled=state.delete_entity_loading,
+                        loading=state.delete_entity_loading,
                     ),
                 ),
                 spacing=SPACING_SMALL,

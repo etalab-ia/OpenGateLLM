@@ -20,6 +20,7 @@ from app.features.plans.components.dialogs import plan_create_dialog, plan_delet
 from app.features.plans.components.forms import plan_create_limit_form
 from app.features.plans.models import Plan
 from app.features.plans.state import PlansState
+from app.shared.components.buttons import delete_button
 from app.shared.components.lists import entity_pagination, entity_row, entity_sorting
 
 
@@ -107,13 +108,7 @@ def plan_policy_row(plan: Plan, policy: dict) -> rx.Component:
             ),
         ),
         rx.table.cell(
-            rx.button(
-                rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
-                on_click=lambda: PlansState.delete_limit(plan=plan, router_id=policy["router_id"]),
-                variant="soft",
-                color_scheme="red",
-                size=TEXT_SIZE_LABEL,
-            ),
+            delete_button(on_click=lambda: PlansState.delete_limit(plan=plan, router_id=policy["router_id"])),
             justify="end",
         ),
         align="center",

@@ -15,6 +15,7 @@ from app.features.routers.components.provider_forms import new_provider_form_fie
 from app.features.routers.models import Provider
 from app.features.routers.providers_state import RouterProvidersState
 from app.features.routers.router_page_state import RouterPageState
+from app.shared.components.buttons import delete_button, icon_button
 
 
 def _save_button(label: str, on_click: rx.EventHandler, loading: rx.Var[bool], disabled: rx.Var[bool] | bool = False) -> rx.Component:
@@ -98,28 +99,12 @@ def provider_row(provider: Provider) -> rx.Component:
                 align_items="start",
                 flex="1",
             ),
-            rx.tooltip(
-                rx.button(
-                    rx.icon("copy", size=ICON_SIZE_MEDIUM),
-                    on_click=RouterPageState.duplicate_provider(provider.id).stop_propagation,
-                    variant="soft",
-                    color_scheme="gray",
-                    size=TEXT_SIZE_LABEL,
-                    aria_label="Duplicate",
-                ),
-                content="Add a new provider with these settings: give it its key, and another url or model",
+            icon_button(
+                "copy",
+                "Add a new provider with these settings: give it its key, and another url or model",
+                on_click=RouterPageState.duplicate_provider(provider.id).stop_propagation,
             ),
-            rx.tooltip(
-                rx.button(
-                    rx.icon("trash-2", size=ICON_SIZE_MEDIUM),
-                    on_click=RouterProvidersState.set_entity_to_delete(provider).stop_propagation,
-                    variant="soft",
-                    color_scheme="red",
-                    size=TEXT_SIZE_LABEL,
-                    aria_label="Delete",
-                ),
-                content="Delete",
-            ),
+            delete_button(on_click=RouterProvidersState.set_entity_to_delete(provider).stop_propagation),
             on_click=RouterPageState.toggle_provider(provider.id),
             cursor="pointer",
             width="100%",
@@ -154,17 +139,7 @@ def new_provider_row(provider: Provider, index: int) -> rx.Component:
             rx.badge("New", variant="soft", color_scheme="green"),
             rx.cond((provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")),
             rx.spacer(),
-            rx.tooltip(
-                rx.button(
-                    rx.icon("x", size=ICON_SIZE_MEDIUM),
-                    on_click=RouterPageState.remove_new_provider(index),
-                    variant="soft",
-                    color_scheme="gray",
-                    size=TEXT_SIZE_LABEL,
-                    aria_label="Remove the new provider",
-                ),
-                content="Remove",
-            ),
+            icon_button("x", "Remove", on_click=RouterPageState.remove_new_provider(index)),
             width="100%",
             align="center",
             padding_y="0.75em",
