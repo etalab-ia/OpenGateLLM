@@ -38,7 +38,7 @@ api = [
     "pyjwt==2.15.1",
     "python-multipart==0.0.34",
     "redis==7.2.1",
-    "sentry-sdk[fastapi]==2.75.0",
+    "sentry-sdk[fastapi]==3.0.1",
     "sqlalchemy-utils==0.43.0",
     "sqlalchemy[asyncio]==2.1.9",
     "tiktoken==0.14.0",
