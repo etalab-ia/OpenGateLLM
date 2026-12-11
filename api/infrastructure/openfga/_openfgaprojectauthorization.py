@@ -1,4 +1,4 @@
-from api.domain.authorization.entities import AuthorizationObject, ProjectRelation, RelationTuple
+from api.domain.authorization.entities import AuthorizationObject, PlatformRelation, ProjectRelation, RelationTuple
 from api.domain.project import ProjectAuthorization
 from api.infrastructure.openfga._openfgaauthorizationclient import OpenFgaAuthorizationClient
 
@@ -6,6 +6,18 @@ from api.infrastructure.openfga._openfgaauthorizationclient import OpenFgaAuthor
 class OpenFgaProjectAuthorization(ProjectAuthorization):
     def __init__(self, openfga_client: OpenFgaAuthorizationClient):
         self.openfga_client = openfga_client
+
+    async def can_read_project(self, user_id: int) -> bool:
+        user_subject = AuthorizationObject.user(user_id)
+        platform_object = AuthorizationObject.platform()
+
+        return await self.openfga_client.check(subject=user_subject, relation=PlatformRelation.CAN_READ_PROJECT, object=platform_object)
+
+    async def can_read_my_project(self, user_id: int, project_id: int) -> bool:
+        user_subject = AuthorizationObject.user(user_id)
+        project_object = AuthorizationObject.project(project_id)
+
+        return await self.openfga_client.check(subject=user_subject, relation=ProjectRelation.CAN_READ, object=project_object)
 
     async def register_project(self, project_id: int, organization_id: int) -> None:
         organization_subject = AuthorizationObject.organization(organization_id)

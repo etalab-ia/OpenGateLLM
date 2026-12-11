@@ -4,4 +4,4 @@ from api.infrastructure.fastapi.routes import RouterName
 
 router = APIRouter(prefix="/v1", tags=[RouterName.ADMIN.title()])
 
-from . import keys, organizations, plans, providers, roles, routerproviders, routers, users  # noqa: F401 E402
+from . import keys, organizationprojects, organizations, plans, providers, roles, routerproviders, routers, users  # noqa: F401 E402
