@@ -2,8 +2,7 @@ import reflex as rx
 
 from app.core.variables import (
     HEADING_SIZE_FORM,
-    ICON_SIZE_MEDIUM,
-    SIZE_MEDIUM,
+    HEADING_SIZE_SECTION,
     SPACING_MEDIUM,
     SPACING_NONE,
     SPACING_SMALL,
@@ -15,11 +14,8 @@ from app.features.routers.components.provider_forms import new_provider_form_fie
 from app.features.routers.models import Provider
 from app.features.routers.providers_state import RouterProvidersState
 from app.features.routers.router_page_state import RouterPageState
-from app.shared.components.buttons import delete_button, icon_button
-
-
-def _save_button(label: str, on_click: rx.EventHandler, loading: rx.Var[bool], disabled: rx.Var[bool] | bool = False) -> rx.Component:
-    return rx.button(rx.cond(loading, rx.spinner(size=SIZE_MEDIUM), label), on_click=on_click, disabled=loading | disabled)
+from app.shared.components.buttons import action_buttons, add_button, delete_button, icon_button, save_button
+from app.shared.components.lists import entity_accordion
 
 
 def router_settings_card() -> rx.Component:
@@ -31,7 +27,7 @@ def router_settings_card() -> rx.Component:
             router_settings_form_fields(),
             rx.hstack(
                 rx.spacer(),
-                _save_button("Save settings", RouterPageState.save_router, RouterPageState.save_router_loading),
+                save_button("Save settings", RouterPageState.save_router, RouterPageState.save_router_loading),
                 width="100%",
             ),
             spacing=SPACING_MEDIUM,
@@ -58,10 +54,6 @@ def router_capabilities() -> rx.Component:
     )
 
 
-def _is_expanded(provider: Provider) -> rx.Var[bool]:
-    return RouterPageState.expanded_provider_ids.contains(provider.id)
-
-
 def _qos_limit_summary(provider: Provider) -> rx.Var[str]:
     # the field holds "" once cleared in the form, and 0 closes the provider
     qos_limit = provider.qos_limit.to(str)
@@ -69,10 +61,9 @@ def _qos_limit_summary(provider: Provider) -> rx.Var[str]:
 
 
 def provider_row(provider: Provider) -> rx.Component:
-    """A provider of the router: a click on its line shows its fields, and the refusals of the last save."""
-    return rx.box(
-        rx.hstack(
-            rx.cond(_is_expanded(provider), rx.icon("chevron-down", size=ICON_SIZE_MEDIUM), rx.icon("chevron-right", size=ICON_SIZE_MEDIUM)),
+    """A provider of the router, an accordion item: opened, it shows its fields, and the refusals of the last save."""
+    return rx.accordion.item(
+        header=rx.hstack(
             rx.vstack(
                 rx.hstack(
                     rx.text(provider.model_name, size=TEXT_SIZE_MEDIUM, weight="bold", color=rx.color("mauve", 12)),
@@ -99,31 +90,26 @@ def provider_row(provider: Provider) -> rx.Component:
                 align_items="start",
                 flex="1",
             ),
-            icon_button(
-                "copy",
-                "Add a new provider with these settings: give it its key, and another url or model",
-                on_click=RouterPageState.duplicate_provider(provider.id).stop_propagation,
+            action_buttons(
+                icon_button(
+                    "copy",
+                    "Add a new provider with these settings: give it its key, and another url or model",
+                    on_click=RouterPageState.duplicate_provider(provider.id).stop_propagation,
+                ),
+                delete_button(on_click=RouterProvidersState.set_entity_to_delete(provider).stop_propagation),
             ),
-            delete_button(on_click=RouterProvidersState.set_entity_to_delete(provider).stop_propagation),
-            on_click=RouterPageState.toggle_provider(provider.id),
-            cursor="pointer",
             width="100%",
             align="center",
             padding_y="0.75em",
         ),
-        rx.cond(
-            _is_expanded(provider),
-            rx.vstack(
-                _errors(provider.errors),
-                provider_edit_form_fields(provider),
-                spacing=SPACING_SMALL,
-                width="100%",
-                padding_left="2.5em",
-                padding_bottom="0.75em",
-            ),
+        content=rx.vstack(
+            _errors(provider.errors),
+            provider_edit_form_fields(provider),
+            spacing=SPACING_SMALL,
+            width="100%",
+            padding_bottom="0.75em",
         ),
-        rx.divider(),
-        width="100%",
+        value=provider.id.to_string(use_json=False),
     )
 
 
@@ -161,15 +147,10 @@ def router_providers_card() -> rx.Component:
     return rx.card(
         rx.vstack(
             rx.hstack(
-                rx.heading("Providers", size=HEADING_SIZE_FORM),
+                rx.heading("Providers", size=HEADING_SIZE_SECTION),
                 router_capabilities(),
                 rx.spacer(),
-                rx.button(
-                    rx.icon("plus", size=ICON_SIZE_MEDIUM),
-                    "Add provider",
-                    on_click=RouterPageState.add_new_provider,
-                    variant="soft",
-                ),
+                add_button("Add provider", on_click=RouterPageState.add_new_provider),
                 align="center",
                 width="100%",
             ),
@@ -177,7 +158,11 @@ def router_providers_card() -> rx.Component:
             rx.cond(
                 (RouterPageState.providers.length() > 0) | (RouterPageState.new_providers.length() > 0),
                 rx.vstack(
-                    rx.foreach(RouterPageState.providers, provider_row),
+                    entity_accordion(
+                        rx.foreach(RouterPageState.providers, provider_row),
+                        value=RouterPageState.expanded_provider_values,
+                        on_value_change=RouterPageState.set_expanded_providers,
+                    ),
                     rx.foreach(RouterPageState.new_providers, new_provider_row),
                     spacing=SPACING_NONE,
                     width="100%",
@@ -191,7 +176,7 @@ def router_providers_card() -> rx.Component:
                     color=rx.color("mauve", 10),
                 ),
                 rx.spacer(),
-                _save_button(
+                save_button(
                     "Save providers",
                     RouterPageState.save_providers,
                     RouterPageState.save_providers_loading,

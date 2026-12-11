@@ -103,13 +103,16 @@ class RouterPageState(AuthState):
     ############################################################
     # Providers
     ############################################################
+    @rx.var
+    def expanded_provider_values(self) -> list[str]:
+        """The opened providers as the accordion holds them: strings."""
+        return [str(provider_id) for provider_id in self.expanded_provider_ids]
+
     @rx.event
-    def toggle_provider(self, provider_id: int):
-        """Show or hide the settings of a provider."""
-        if provider_id in self.expanded_provider_ids:
-            self.expanded_provider_ids = [expanded_id for expanded_id in self.expanded_provider_ids if expanded_id != provider_id]
-        else:
-            self.expanded_provider_ids = [*self.expanded_provider_ids, provider_id]
+    def set_expanded_providers(self, values: str | list[str]):
+        """Show the settings of the providers the accordion opened, hide the others."""
+        values = [values] if isinstance(values, str) else values
+        self.expanded_provider_ids = [int(value) for value in values]
 
     @rx.event
     def set_provider_attribute(self, provider_id: int, attribute: str, value: str | bool):

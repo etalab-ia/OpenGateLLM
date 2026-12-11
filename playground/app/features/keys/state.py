@@ -143,8 +143,16 @@ class KeysState(EntityState):
     # Create entity
     ############################################################
     entity_to_create: Key = Key()
+    is_create_entity_dialog_open: bool = False
     is_created_dialog_open: bool = False
     created_key: str = ""  # Store the created key to show once
+
+    @rx.event
+    def handle_create_entity_dialog_change(self, is_open: bool):
+        """Handle create dialog open/close state change; it opens on an empty form with the default expiry."""
+        self.is_create_entity_dialog_open = is_open
+        if is_open:
+            self.entity_to_create = Key(expires=self._default_expiry_date())
 
     @rx.event
     def clear_created_key(self):
@@ -210,8 +218,7 @@ class KeysState(EntityState):
                 self.created_key = data.get("value", "")
                 self.is_created_dialog_open = True
 
-                # Reset the create form, keeping the default 1-year expiry
-                self.entity_to_create = Key(expires=self._default_expiry_date())
+                self.is_create_entity_dialog_open = False
 
                 yield rx.toast.success("Key created successfully", position="bottom-right")
                 async for event in self.load_entities():

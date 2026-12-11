@@ -14,9 +14,9 @@ from app.core.variables import (
     SPACING_TINY,
     TEXT_SIZE_LABEL,
 )
-from app.features.keys.components.forms import keys_settings_form_fields
+from app.features.keys.components.forms import keys_create_form_fields, keys_settings_form_fields
 from app.features.keys.state import KeysState
-from app.shared.components.dialogs import entity_delete_dialog, entity_settings_dialog
+from app.shared.components.dialogs import entity_create_dialog, entity_delete_dialog, entity_settings_dialog
 
 
 def keys_created_dialog() -> rx.Component:
@@ -112,4 +112,12 @@ def keys_delete_dialog() -> rx.Component:
         title="Revoke key",
         description="Are you sure you want to revoke this key? It will no longer be usable.",
         confirm_label="Revoke",
+    )
+
+
+def keys_create_dialog() -> rx.Component:
+    return entity_create_dialog(
+        state=KeysState,
+        title="Create new API key",
+        fields=keys_create_form_fields(),
     )

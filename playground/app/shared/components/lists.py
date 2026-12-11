@@ -15,7 +15,7 @@ from app.core.variables import (
     TEXT_SIZE_LABEL,
     TEXT_SIZE_LARGE,
 )
-from app.shared.components.buttons import delete_button, settings_button
+from app.shared.components.buttons import action_buttons, delete_button, settings_button
 
 
 def entity_row(
@@ -39,7 +39,7 @@ def entity_row(
                 align_items="start",
                 flex="1",
             ),
-            rx.hstack(
+            action_buttons(
                 actions if actions else rx.fragment(),
                 rx.cond(
                     with_settings,
@@ -47,16 +47,14 @@ def entity_row(
                         on_click=lambda: state.set_entity_settings(entity=entity).stop_propagation,
                     ),
                 ),
-                rx.cond(
-                    show_delete,
-                    delete_button(
-                        on_click=lambda: state.set_entity_to_delete(entity=entity).stop_propagation,
-                        label=delete_label,
-                        disabled=state.delete_entity_loading,
-                        loading=state.delete_entity_loading,
-                    ),
+                # hidden, not removed: the other buttons of the row stay aligned with those of the rows that have it
+                delete_button(
+                    on_click=lambda: state.set_entity_to_delete(entity=entity).stop_propagation,
+                    label=delete_label,
+                    disabled=state.delete_entity_loading,
+                    loading=state.delete_entity_loading,
+                    visibility=rx.cond(show_delete, "visible", "hidden"),
                 ),
-                spacing=SPACING_SMALL,
             ),
             width="100%",
             align="center",
@@ -124,8 +122,11 @@ def entity_list(
     pagination: bool = False,
     actions: rx.Component | None = None,
     new_rows: rx.Component | None = None,
+    opened: rx.Var[list[str]] | None = None,
+    on_opened_change: rx.EventHandler | None = None,
 ) -> rx.Component:
-    """Display list of entities with sorting and pagination."""
+    """Display list of entities with sorting and pagination; with `opened`, the rows are the items of an accordion."""
+    rows = rx.foreach(iterable=entities, render_fn=lambda entity: renderer_entity_row(entity, bool(settings_dialog)))
     return rx.vstack(
         rx.card(
             rx.vstack(
@@ -150,11 +151,9 @@ def entity_list(
                     ),
                     rx.cond(
                         entities.length() > 0,
-                        rx.vstack(
-                            rx.foreach(iterable=entities, render_fn=lambda entity: renderer_entity_row(entity, bool(settings_dialog))),
-                            spacing=SPACING_NONE,
-                            width="100%",
-                        ),
+                        rx.vstack(rows, spacing=SPACING_NONE, width="100%")
+                        if opened is None
+                        else entity_accordion(rows, value=opened, on_value_change=on_opened_change),
                         rx.center(
                             rx.vstack(
                                 rx.icon("traffic-cone", size=ICON_SIZE_EMPTY_STATE, color=rx.color("mauve", 8)),
@@ -191,4 +190,22 @@ def entity_list(
         delete_dialog,
         spacing=SPACING_LARGE,
         width="100%",
+    )
+
+
+def entity_accordion(*items: rx.Component, value: rx.Var[list[str]], on_value_change: rx.EventHandler) -> rx.Component:
+    """Accordion of entities: no chevron, a rule above each item but the first, several items open at once."""
+    return rx.accordion.root(
+        *items,
+        type="multiple",
+        value=value,
+        on_value_change=on_value_change,
+        width="100%",
+        variant="ghost",
+        style={
+            # the chevron of the trigger, not the icons of the buttons in it
+            "& button[aria-expanded] > svg": {"display": "none"},
+            # the first item is topped by the rule of the header of the list
+            "& > *:not(:first-child)": {"border_top": f"1px solid {rx.color('mauve', 6)}"},
+        },
     )

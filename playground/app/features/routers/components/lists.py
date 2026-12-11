@@ -1,10 +1,11 @@
 import reflex as rx
 
-from app.core.variables import ICON_SIZE_MEDIUM, SIZE_MEDIUM, SPACING_NONE, SPACING_SMALL, TEXT_SIZE_LABEL, TEXT_SIZE_LARGE
+from app.core.variables import SIZE_MEDIUM, SPACING_NONE, SPACING_SMALL, TEXT_SIZE_LABEL, TEXT_SIZE_LARGE
 from app.features.routers.components.dialogs import router_delete_dialog
 from app.features.routers.components.forms import new_router_form_fields
 from app.features.routers.models import Router
 from app.features.routers.state import RoutersState
+from app.shared.components.buttons import add_button, icon_button
 from app.shared.components.lists import entity_list, entity_row
 
 
@@ -41,16 +42,10 @@ def router_renderer_row(router: Router, with_settings: bool = False) -> rx.Compo
         row_content=router_row_content(router),
         row_description=router_row_description(router),
         with_settings=with_settings,
-        actions=rx.tooltip(
-            rx.button(
-                rx.icon("copy", size=ICON_SIZE_MEDIUM),
-                on_click=RoutersState.duplicate_router(router.id).stop_propagation,
-                variant="soft",
-                color_scheme="gray",
-                size=TEXT_SIZE_LABEL,
-                aria_label="Duplicate",
-            ),
-            content="Add a new router with these settings: give it another name",
+        actions=icon_button(
+            "copy",
+            "Add a new router with these settings: give it another name",
+            on_click=RoutersState.duplicate_router(router.id).stop_propagation,
         ),
     )
 
@@ -67,17 +62,7 @@ def new_router_row(router: Router, index: int) -> rx.Component:
             rx.badge("New", variant="soft", color_scheme="green"),
             rx.cond((router.errors.length() > 0) | (router.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")),
             rx.spacer(),
-            rx.tooltip(
-                rx.button(
-                    rx.icon("x", size=ICON_SIZE_MEDIUM),
-                    on_click=RoutersState.remove_new_router(index),
-                    variant="soft",
-                    color_scheme="gray",
-                    size=TEXT_SIZE_LABEL,
-                    aria_label="Remove the new router",
-                ),
-                content="Remove",
-            ),
+            icon_button("x", "Remove", on_click=RoutersState.remove_new_router(index)),
             rx.button(
                 rx.cond(RoutersState.creating_new_router_index == index, rx.spinner(size=SIZE_MEDIUM), "Create"),
                 on_click=RoutersState.create_new_router(index),
@@ -111,6 +96,6 @@ def routers_list() -> rx.Component:
         delete_dialog=router_delete_dialog(),
         pagination=True,
         sorting=True,
-        actions=rx.button(rx.icon("plus", size=ICON_SIZE_MEDIUM), "Add router", on_click=RoutersState.add_new_router),
+        actions=add_button("Add router", on_click=RoutersState.add_new_router),
         new_rows=rx.vstack(rx.foreach(RoutersState.new_routers, new_router_row), spacing=SPACING_NONE, width="100%"),
     )

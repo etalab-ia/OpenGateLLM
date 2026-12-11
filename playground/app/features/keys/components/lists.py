@@ -1,9 +1,10 @@
 import reflex as rx
 
 from app.core.variables import SELECT_MEDIUM_WIDTH, SPACING_SMALL, TEXT_SIZE_LABEL, TEXT_SIZE_LARGE
-from app.features.keys.components.dialogs import keys_delete_dialog, keys_settings_dialog
+from app.features.keys.components.dialogs import keys_create_dialog, keys_delete_dialog, keys_settings_dialog
 from app.features.keys.models import Key
 from app.features.keys.state import KeysState
+from app.shared.components.buttons import add_button
 from app.shared.components.lists import entity_list, entity_row
 
 
@@ -118,16 +119,20 @@ def key_filters() -> rx.Component:
 
 def keys_list() -> rx.Component:
     """Keys list."""
-    return entity_list(
-        state=KeysState,
-        title="Keys",
-        entities=KeysState.keys,
-        renderer_entity_row=key_renderer_row,
-        no_entities_message="No keys yet",
-        no_entities_description="Create your first key to get started",
-        delete_dialog=keys_delete_dialog(),
-        settings_dialog=keys_settings_dialog(),
-        filters=key_filters(),
-        pagination=True,
-        sorting=True,
+    return rx.fragment(
+        entity_list(
+            state=KeysState,
+            title="Keys",
+            entities=KeysState.keys,
+            renderer_entity_row=key_renderer_row,
+            no_entities_message="No keys yet",
+            no_entities_description="Create your first key to get started",
+            delete_dialog=keys_delete_dialog(),
+            settings_dialog=keys_settings_dialog(),
+            filters=key_filters(),
+            pagination=True,
+            sorting=True,
+            actions=add_button("Create key", on_click=lambda: KeysState.handle_create_entity_dialog_change(is_open=True)),
+        ),
+        keys_create_dialog(),
     )

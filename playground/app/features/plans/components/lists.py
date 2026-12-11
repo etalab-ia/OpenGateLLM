@@ -1,15 +1,8 @@
 import reflex as rx
 
 from app.core.variables import (
-    HEADING_SIZE_SECTION,
-    ICON_SIZE_EMPTY_STATE,
-    ICON_SIZE_MEDIUM,
     ICON_SIZE_TINY,
-    PADDING_MEDIUM,
-    PADDING_PAGE,
     SIZE_MEDIUM,
-    SPACING_LARGE,
-    SPACING_NONE,
     SPACING_SMALL,
     SPACING_TINY,
     TEXT_SIZE_LABEL,
@@ -19,8 +12,8 @@ from app.core.variables import (
 from app.features.plans.components.dialogs import plan_create_dialog, plan_delete_dialog, plan_settings_dialog
 from app.features.plans.models import Plan
 from app.features.plans.state import POLICY_FIELDS, PlansState
-from app.shared.components.buttons import delete_button, icon_button
-from app.shared.components.lists import entity_pagination, entity_row, entity_sorting
+from app.shared.components.buttons import action_buttons, add_button, delete_button, icon_button
+from app.shared.components.lists import entity_list, entity_row
 
 
 def plan_row_content(plan: Plan) -> rx.Component:
@@ -119,15 +112,13 @@ def plan_policy_row(plan: Plan, policy: dict, index: int) -> rx.Component:
         ),
         *[policy_value_cell(plan=plan, policy=policy, index=index, field=field) for field in POLICY_FIELDS],
         rx.table.cell(
-            rx.hstack(
+            action_buttons(
                 icon_button(
                     "copy",
                     "Duplicate for another router",
                     on_click=PlansState.duplicate_policy_row(plan_id=plan.id.to_string(use_json=False), index=index),
                 ),
                 delete_button(on_click=lambda: PlansState.remove_policy_row(plan_id=plan.id.to_string(use_json=False), index=index)),
-                spacing=SPACING_SMALL,
-                justify="end",
             ),
             justify="end",
         ),
@@ -252,108 +243,22 @@ def plan_row(plan: Plan) -> rx.Component:
 
 
 def plans_list() -> rx.Component:
-    """Plans list."""
-
-    state = PlansState
-    title = "Plans"
-    entities = PlansState.plans
-    settings_dialog = plan_settings_dialog()
-    delete_dialog = plan_delete_dialog()
-    no_entities_message = "No plans yet"
-    no_entities_description = "Create your first plan to get started"
-    filters = None
-    sorting = True
-    pagination = True
-
-    return rx.vstack(
-        rx.card(
-            rx.vstack(
-                rx.hstack(
-                    rx.heading(title, size=HEADING_SIZE_SECTION),
-                    rx.badge(
-                        entities.length(),
-                        variant="soft",
-                        color_scheme="purple",
-                    ),
-                    rx.spacer(),
-                    filters if filters else rx.fragment(),
-                    entity_sorting(state) if sorting else rx.fragment(),
-                    rx.button(
-                        rx.icon("plus", size=ICON_SIZE_MEDIUM),
-                        "Create plan",
-                        on_click=lambda: state.handle_create_entity_dialog_change(is_open=True),
-                        variant="soft",
-                    ),
-                    align="center",
-                    spacing=SPACING_SMALL,
-                    width="100%",
-                    padding=PADDING_MEDIUM,
-                ),
-                rx.divider(),
-                rx.cond(
-                    state.entities_loading,
-                    rx.center(
-                        rx.spinner(size=SIZE_MEDIUM),
-                        width="100%",
-                        padding=PADDING_PAGE,
-                    ),
-                    rx.cond(
-                        entities.length() > 0,
-                        # Custom change from entity_list to accordion
-                        rx.accordion.root(
-                            rx.foreach(iterable=entities, render_fn=plan_row),
-                            type="multiple",
-                            value=state.opened_plans,
-                            on_value_change=state.set_opened_plans,
-                            width="100%",
-                            variant="ghost",
-                            style={
-                                "& button[aria-expanded] > svg": {
-                                    "display": "none",
-                                },
-                                # a rule above each plan but the first, which the header rule already tops
-                                "& > *:not(:first-child)": {
-                                    "border_top": f"1px solid {rx.color('mauve', 6)}",
-                                },
-                            },
-                        ),
-                        rx.center(
-                            rx.vstack(
-                                rx.icon("traffic-cone", size=ICON_SIZE_EMPTY_STATE, color=rx.color("mauve", 8)),
-                                rx.text(
-                                    no_entities_message,
-                                    size=TEXT_SIZE_LARGE,
-                                    color=rx.color("mauve", 10),
-                                ),
-                                rx.text(
-                                    no_entities_description,
-                                    size=TEXT_SIZE_LABEL,
-                                    color=rx.color("mauve", 9),
-                                ),
-                                spacing=SPACING_SMALL,
-                            ),
-                            width="100%",
-                            padding=PADDING_PAGE,
-                        ),
-                    ),
-                ),
-                rx.hstack(
-                    entity_pagination(state),
-                    width="100%",
-                    justify="end",
-                    padding=PADDING_MEDIUM,
-                )
-                if pagination
-                else rx.spacer(),
-                spacing=SPACING_NONE,
-                width="100%",
-            ),
-            width="100%",
-            padding=SPACING_NONE,
+    """Plans list: each plan is an accordion item holding its policies table."""
+    return rx.fragment(
+        entity_list(
+            state=PlansState,
+            title="Plans",
+            entities=PlansState.plans,
+            renderer_entity_row=lambda plan, with_settings: plan_row(plan),
+            no_entities_message="No plans yet",
+            no_entities_description="Create your first plan to get started",
+            delete_dialog=plan_delete_dialog(),
+            settings_dialog=plan_settings_dialog(),
+            sorting=True,
+            pagination=True,
+            actions=add_button("Create plan", on_click=lambda: PlansState.handle_create_entity_dialog_change(is_open=True)),
+            opened=PlansState.opened_plans,
+            on_opened_change=PlansState.set_opened_plans,
         ),
         plan_create_dialog(),
-        settings_dialog if settings_dialog else rx.fragment(),
-        delete_dialog,
-        spacing=SPACING_LARGE,
-        width="100%",
     )
