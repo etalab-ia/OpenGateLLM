@@ -154,30 +154,38 @@ class RedisRouterRateLimiter(RouterRateLimiter):
 
         return None
 
-    async def _hit(self, user_id: int, router_id: int, type: LimitType, value: int | None = None, cost: int = 1) -> bool:
+    async def _hit(self, user_id: int, router_id: int, type: LimitType, value: int | None = None, cost: int = 1) -> None:
         """
-        Check if the user has reached the limit for the given type and router.
+        Charge a cost on the limit of the given type and router, or what is left of it when the cost exceeds it.
+        A Redis error is logged, never raised.
 
         Args:
-            user_id(int): The user ID to check the limit for.
-            router_id (int): The router ID to check the limit for.
-            type(LimitType): The type of limit to check.
-            value(Optional[int]): The value of the limit. If not provided, the limit will be hit.
-            cost(int): The cost of the limit, defaults to 1.
-
-        Returns:
-            bool: True if the limit has been hit, False otherwise.
+            user_id(int): The user ID to charge.
+            router_id (int): The router ID to charge.
+            type(LimitType): The type of limit to charge.
+            value(Optional[int]): The value of the limit. If not provided, nothing is charged.
+            cost(int): The cost to charge, defaults to 1.
         """
 
         limit = await self._get_limit(type=type, value=value)
         if limit is None:
-            return True
+            return
 
         try:
             key = f"{PREFIX__REDIS_RATE_LIMIT}:{type.value}:{user_id}:{router_id}"
-            return await self.strategy.hit(limit, key, cost=cost)
+            if await self.strategy.hit(limit, key, cost=cost):
+                return
+
+            # Nothing is left to charge when the hit fails with a cost of 1 or on a zero limit, nor on a fixed window,
+            # which increments its counter by the full cost even when the hit fails.
+            if cost == 1 or limit.amount == 0 or isinstance(self.strategy, strategies.FixedWindowRateLimiter):
+                return
+
+            # The moving and sliding windows refuse a cost larger than what is left and then record nothing, so a
+            # request that consumed more tokens than the window had left would be free: charge what is left instead.
+            window = await self.strategy.get_window_stats(limit, key)
+            if window.remaining > 0:
+                await self.strategy.hit(limit, key, cost=min(cost, window.remaining))
 
         except Exception:
             logger.error(msg=f"Error during rate limit hit on key {key}.", exc_info=True)
-
-        return True

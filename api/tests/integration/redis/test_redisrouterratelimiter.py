@@ -325,6 +325,35 @@ class TestRedisRouterRateLimiter:
         assert LimitType.TPM.value in result.exceeded_limits(prompt_tokens=25)
         assert LimitType.RPM.value not in result.exceeded_limits(prompt_tokens=25)
 
+    @pytest.mark.parametrize("strategy", list(LimitingStrategy))
+    async def test_should_exhaust_tpm_and_tpd_when_charged_tokens_exceed_remaining(
+        self, test_redis_pool, background_tasks: BackgroundTasks, strategy: LimitingStrategy
+    ):
+        # Arrange
+        rate_limiter = RedisRouterRateLimiter(
+            background_tasks=background_tasks, redis_pool=test_redis_pool, strategy=strategy, cached_tokens_discount=0.8
+        )
+        user_id = 1013
+        router_id = 2013
+        limits = limits_factory(router_id=router_id, rpm=10, tpm=50, tpd=200)
+        rate_limiter.update_rate_limit_state(
+            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=30, completion_tokens=0, cached_tokens=0
+        )
+        await background_tasks()
+
+        # Act
+        rate_limiter.update_rate_limit_state(
+            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=10, completion_tokens=290, cached_tokens=0
+        )
+        await background_tasks()
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+
+        # Assert
+        assert result.tpm.remaining == 0
+        assert result.tpd.remaining == 0
+        assert LimitType.TPM.value in result.exceeded_limits(prompt_tokens=1)
+        assert LimitType.TPD.value in result.exceeded_limits(prompt_tokens=1)
+
     async def test_reset_clears_rate_limit_state(
         self, rate_limiter: RedisRouterRateLimiter, background_tasks: BackgroundTasks, redis_client: AsyncRedis
     ):
