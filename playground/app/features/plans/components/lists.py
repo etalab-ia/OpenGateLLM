@@ -17,10 +17,9 @@ from app.core.variables import (
     TEXT_SIZE_MEDIUM,
 )
 from app.features.plans.components.dialogs import plan_create_dialog, plan_delete_dialog, plan_settings_dialog
-from app.features.plans.components.forms import plan_create_policy_form
 from app.features.plans.models import Plan
-from app.features.plans.state import PlansState
-from app.shared.components.buttons import delete_button
+from app.features.plans.state import POLICY_FIELDS, PlansState
+from app.shared.components.buttons import delete_button, icon_button
 from app.shared.components.lists import entity_pagination, entity_row, entity_sorting
 
 
@@ -35,7 +34,7 @@ def plan_row_content(plan: Plan) -> rx.Component:
             ),
             rx.tooltip(
                 rx.badge(
-                    plan.id.to(str),
+                    plan.id.to_string(use_json=False),
                     variant="soft",
                     color_scheme="blue",
                 ),
@@ -68,49 +67,87 @@ def plan_row_description(plan: Plan) -> rx.Component:
     )
 
 
-def plan_policy_row(plan: Plan, policy: dict) -> rx.Component:
-    """Display a row with all policies for a router."""
+def policy_router_select(plan: Plan, value: str, on_change, placeholder: str | None = None, disabled: bool | rx.Var[bool] = False) -> rx.Component:
+    """Router select of a policy row: the routers that already have a row are not offered, but the one of the row."""
+    return rx.select.root(
+        rx.select.trigger(placeholder=placeholder, width="100%", variant="soft"),
+        rx.select.content(
+            rx.cond(value != "", rx.select.item(value, value=value)),
+            rx.foreach(PlansState.free_routers[plan.id.to_string(use_json=False)], lambda name: rx.select.item(name, value=name)),
+        ),
+        value=value,
+        on_change=on_change,
+        disabled=disabled,
+        size="1",
+    )
+
+
+def policy_value_cell(plan: Plan, policy: dict, index: int, field: str) -> rx.Component:
+    """Editable value of a policy of the draft, empty means unlimited."""
+    return rx.table.cell(
+        rx.input(
+            # the key remounts the input when its value changes elsewhere (row removed, router changed)
+            key=plan.id.to_string(use_json=False)
+            + "-"
+            + index.to_string(use_json=False)
+            + "-"
+            + policy["router"].to_string(use_json=False)
+            + "-"
+            + field
+            + "-"
+            + policy[field].to_string(use_json=False),
+            default_value=rx.cond(policy[field] != None, policy[field].to(str), ""),  # noqa: E711
+            on_blur=lambda value: PlansState.set_policy_value(plan_id=plan.id.to_string(use_json=False), index=index, field=field, value=value),
+            placeholder="Unlimited",
+            type="number",
+            min="0",
+            size="1",
+            variant="soft",
+        ),
+    )
+
+
+def plan_policy_row(plan: Plan, policy: dict, index: int) -> rx.Component:
+    """Editable row of the policies table."""
     return rx.table.row(
         rx.table.cell(
-            rx.text(
-                policy["router"],
-                size=TEXT_SIZE_LABEL,
-                weight="medium",
-                color=rx.color("mauve", 12),
+            policy_router_select(
+                plan=plan,
+                value=policy["router"],
+                on_change=lambda router: PlansState.set_policy_router(plan_id=plan.id.to_string(use_json=False), index=index, router=router),
             ),
         ),
+        *[policy_value_cell(plan=plan, policy=policy, index=index, field=field) for field in POLICY_FIELDS],
         rx.table.cell(
-            rx.cond(
-                policy["rpm"] != None,  # noqa: E711
-                rx.text(policy["rpm"].to(str), weight="medium", size=TEXT_SIZE_LABEL),
-                rx.text("Unlimited", size=TEXT_SIZE_LABEL, color=rx.color("mauve", 11)),
+            rx.hstack(
+                icon_button(
+                    "copy",
+                    "Duplicate for another router",
+                    on_click=PlansState.duplicate_policy_row(plan_id=plan.id.to_string(use_json=False), index=index),
+                ),
+                delete_button(on_click=lambda: PlansState.remove_policy_row(plan_id=plan.id.to_string(use_json=False), index=index)),
+                spacing=SPACING_SMALL,
+                justify="end",
             ),
-        ),
-        rx.table.cell(
-            rx.cond(
-                policy["rpd"] != None,  # noqa: E711
-                rx.text(policy["rpd"].to(str), weight="medium", size=TEXT_SIZE_LABEL),
-                rx.text("Unlimited", size=TEXT_SIZE_LABEL, color=rx.color("mauve", 11)),
-            ),
-        ),
-        rx.table.cell(
-            rx.cond(
-                policy["tpm"] != None,  # noqa: E711
-                rx.text(policy["tpm"].to(str), weight="medium", size=TEXT_SIZE_LABEL),
-                rx.text("Unlimited", size=TEXT_SIZE_LABEL, color=rx.color("mauve", 11)),
-            ),
-        ),
-        rx.table.cell(
-            rx.cond(
-                policy["tpd"] != None,  # noqa: E711
-                rx.text(policy["tpd"].to(str), weight="medium", size=TEXT_SIZE_LABEL),
-                rx.text("Unlimited", size=TEXT_SIZE_LABEL, color=rx.color("mauve", 11)),
-            ),
-        ),
-        rx.table.cell(
-            delete_button(on_click=lambda: PlansState.delete_policy(plan=plan, router_id=policy["router_id"])),
             justify="end",
         ),
+        align="center",
+    )
+
+
+def plan_new_policy_row(plan: Plan) -> rx.Component:
+    """Last row of the table: choosing a router adds a row."""
+    return rx.table.row(
+        rx.table.cell(
+            policy_router_select(
+                plan=plan,
+                value="",
+                on_change=lambda router: PlansState.add_policy(plan_id=plan.id.to_string(use_json=False), router=router),
+                placeholder="Add a router...",
+                disabled=PlansState.free_routers[plan.id.to_string(use_json=False)].length() == 0,
+            ),
+        ),
+        rx.table.cell(col_span=5),
         align="center",
     )
 
@@ -170,9 +207,10 @@ def plan_policies_list(plan: Plan) -> rx.Component:
         ),
         rx.table.body(
             rx.foreach(
-                iterable=plan.policies,
-                render_fn=lambda policy: plan_policy_row(plan=plan, policy=policy),
+                iterable=PlansState.policy_drafts[plan.id.to_string(use_json=False)],
+                render_fn=lambda policy, index: plan_policy_row(plan=plan, policy=policy, index=index),
             ),
+            plan_new_policy_row(plan=plan),
         ),
         variant="surface",
         width="100%",
@@ -189,30 +227,27 @@ def plan_row(plan: Plan) -> rx.Component:
                 row_content=plan_row_content(plan=plan),
                 row_description=plan_row_description(plan=plan),
                 with_settings=True,
+                with_divider=False,
             ),
             width="100%",
         ),
         content=rx.vstack(
             rx.heading("Policies", size=TEXT_SIZE_MEDIUM),
-            rx.cond(
-                plan.policies.length() > 0,
-                plan_policies_list(plan=plan),
-                rx.center(
-                    rx.text(
-                        "No policies configured.",
-                        size=TEXT_SIZE_LABEL,
-                        color=rx.color("mauve", 9),
-                    ),
-                    width="100%",
-                    padding="1em",
+            plan_policies_list(plan=plan),
+            rx.hstack(
+                rx.spacer(),
+                rx.button(
+                    rx.cond(PlansState.save_policies_loading, rx.spinner(size=SIZE_MEDIUM), "Save"),
+                    on_click=PlansState.save_policies(plan=plan),
+                    disabled=PlansState.save_policies_loading | ~PlansState.dirty_plans.contains(plan.id.to_string(use_json=False)),
                 ),
+                width="100%",
             ),
-            plan_create_policy_form(plan=plan),
             spacing=SPACING_SMALL,
             align_items="start",
             width="100%",
         ),
-        value=plan.id.to(str),
+        value=plan.id.to_string(use_json=False),
     )
 
 
@@ -275,6 +310,10 @@ def plans_list() -> rx.Component:
                             style={
                                 "& button[aria-expanded] > svg": {
                                     "display": "none",
+                                },
+                                # a rule above each plan but the first, which the header rule already tops
+                                "& > *:not(:first-child)": {
+                                    "border_top": f"1px solid {rx.color('mauve', 6)}",
                                 },
                             },
                         ),

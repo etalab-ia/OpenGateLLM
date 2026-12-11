@@ -3,11 +3,11 @@ import math
 import httpx
 import reflex as rx
 
-from app.features.plans.models import Plan, format_plan, parse_limit, policies_payload, remove_policy, upsert_policy
+from app.features.plans.models import Plan, format_plan, parse_limit, policies_payload
 from app.shared.components.toasts import httpx_error_toast
 from app.shared.states.entity_state import EntityState
 
-ALL_ROUTERS = "All routers"
+POLICY_FIELDS = ("rpm", "rpd", "tpm", "tpd")
 
 
 class PlansState(EntityState):
@@ -80,6 +80,7 @@ class PlansState(EntityState):
                 router_names = {router["id"]: router["name"] for router in routers_list}
                 for plan in data.get("data", []):
                     self.entities.append(format_plan(plan, router_names))
+                self.policy_drafts = {str(plan.id): [dict(policy) for policy in plan.policies] for plan in self.entities}
 
             self.total = data.get("total", 0)
 
@@ -90,10 +91,98 @@ class PlansState(EntityState):
             yield
 
     ############################################################
+    # Policies tables: edited in a draft per plan, saved by the Save button
+    ############################################################
+    policy_drafts: dict[str, list[dict]] = {}
+    save_policies_loading = False
+
+    @rx.var
+    def dirty_plans(self) -> list[str]:
+        """Ids of the plans whose policies table has unsaved changes."""
+        saved = {str(plan.id): plan.policies for plan in self.entities}
+        return [plan_id for plan_id, draft in self.policy_drafts.items() if draft != saved.get(plan_id)]
+
+    @rx.var
+    def free_routers(self) -> dict[str, list[str]]:
+        """Names of the routers that have no row in the draft of each plan."""
+        return {
+            plan_id: [name for name in self.routers_name_list if name not in {policy["router"] for policy in draft}]
+            for plan_id, draft in self.policy_drafts.items()
+        }
+
+    @rx.event
+    def set_policy_value(self, plan_id: str, index: int, field: str, value: str):
+        """Edit a value of the draft; empty means unlimited."""
+        try:
+            self.policy_drafts[plan_id][index][field] = parse_limit(value)
+        except ValueError:
+            return
+
+    @rx.event
+    def set_policy_router(self, plan_id: str, index: int, router: str):
+        """Change the router of a row of the draft."""
+        self.policy_drafts[plan_id][index].update(router=router, router_id=self.routers_dict[router])
+
+    @rx.event
+    def add_policy(self, plan_id: str, router: str):
+        """Add a row to the draft, with the values of its last row."""
+        draft = self.policy_drafts[plan_id]
+        last = draft[-1] if draft else {}
+        draft.append({"router": router, "router_id": self.routers_dict[router], **{key: last.get(key) for key in POLICY_FIELDS}})
+
+    @rx.event
+    def duplicate_policy_row(self, plan_id: str, index: int):
+        """Add, under a row of the draft, a copy of it for the first router that has no row yet."""
+        draft = self.policy_drafts[plan_id]
+        taken = {policy["router"] for policy in draft}
+        free = next((name for name in sorted(self.routers_dict) if name not in taken), None)
+        if free is None:
+            return rx.toast.warning("Every router already has a row", position="bottom-right")
+        draft.insert(index + 1, {**draft[index], "router": free, "router_id": self.routers_dict[free]})
+
+    @rx.event
+    def remove_policy_row(self, plan_id: str, index: int):
+        """Remove a row of the draft."""
+        del self.policy_drafts[plan_id][index]
+
+    @rx.event
+    async def save_policies(self, plan: Plan):
+        """Replace the policies of the plan by its draft."""
+        draft = self.policy_drafts[str(plan.id)]
+        router_ids = [policy["router_id"] for policy in draft]
+        if len(set(router_ids)) != len(router_ids):
+            yield rx.toast.warning("A router can only have one row", position="bottom-right")
+            return
+
+        self.save_policies_loading = True
+        yield
+
+        payload = {"name": plan.name, "policies": policies_payload(draft)}
+        response = None
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.patch(
+                    url=f"{self.opengatellm_url}/v1/admin/plans/{plan.id}",
+                    json=payload,
+                    headers={"Authorization": f"Bearer {self._api_key}"},
+                    timeout=self.opengatellm_timeout,
+                )
+                response.raise_for_status()
+
+                yield rx.toast.success("Policies saved successfully", position="bottom-right")
+                async for event in self.load_entities():
+                    yield event
+
+        except Exception as e:
+            yield httpx_error_toast(exception=e, response=response)
+        finally:
+            self.save_policies_loading = False
+            yield
+
+    ############################################################
     # Delete entity
     ############################################################
     entity_to_delete: Plan = Plan()
-    delete_policy_loading = False
 
     @rx.event
     def set_entity_to_delete(self, entity: Plan):
@@ -137,34 +226,6 @@ class PlansState(EntityState):
             self.delete_entity_loading = False
             yield
 
-    async def delete_policy(self, plan: Plan, router_id: int):
-        """Delete a policy of a plan."""
-        self.delete_policy_loading = True
-        yield
-
-        policies = remove_policy(plan.policies or [], router_id)
-        payload = {"name": plan.name, "policies": policies_payload(policies)}
-        response = None
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.patch(
-                    url=f"{self.opengatellm_url}/v1/admin/plans/{plan.id}",
-                    json=payload,
-                    headers={"Authorization": f"Bearer {self._api_key}"},
-                    timeout=self.opengatellm_timeout,
-                )
-                response.raise_for_status()
-
-                yield rx.toast.success("Policy deleted successfully", position="bottom-right")
-                async for event in self.load_entities():
-                    yield event
-
-        except Exception as e:
-            yield httpx_error_toast(exception=e, response=response)
-        finally:
-            self.delete_policy_loading = False
-            yield
-
     ############################################################
     # Create entity
     ############################################################
@@ -183,34 +244,9 @@ class PlansState(EntityState):
 
     @rx.event
     def set_opened_plans(self, opened_plans: str | list[str]):
-        """Set the opened plans; a plan that just opened gets the policy form prefilled like its last policy."""
+        """Set the opened plans."""
         opened_plans = [opened_plans] if isinstance(opened_plans, str) else opened_plans
-        just_opened = [plan_id for plan_id in opened_plans if plan_id not in self.opened_plans]
         self.opened_plans = opened_plans
-        if just_opened:
-            self._prefill_new_policy(plan_id=just_opened[-1])
-
-    def _prefill_new_policy(self, plan_id: str):
-        """Reset the limit form, its values being those of the last limit of the plan (unlimited without limits)."""
-        plan = next((plan for plan in self.entities if str(plan.id) == plan_id), None)
-        last = plan.policies[-1] if plan and plan.policies else {}
-        self.new_policy = {"router": None, **{key: last.get(key) for key in ("rpm", "rpd", "tpm", "tpd")}}
-
-    new_policy: dict[str, int | str | None] = {"router": None, "rpm": None, "rpd": None, "tpm": None, "tpd": None}
-    create_policy_loading = False
-
-    @rx.event
-    def set_create_policy_loading(self, loading: bool):
-        """Set create policy loading."""
-        self.create_policy_loading = loading
-
-    @rx.event
-    def set_new_policy_value(self, type: str, value: str | None):
-        """Set new policy value."""
-        if type == "router":
-            self.new_policy[type] = value
-        else:
-            self.new_policy[type] = parse_limit(value)
 
     @rx.event
     def set_new_entity_attribut(self, attribute: str, value: str | bool | None):
@@ -252,51 +288,6 @@ class PlansState(EntityState):
             yield httpx_error_toast(exception=e, response=response)
         finally:
             self.create_entity_loading = False
-            yield
-
-    @rx.event
-    async def create_policy(self, plan: Plan):
-        """Create policies for a plan."""
-        if not self.new_policy["router"]:
-            yield rx.toast.warning("Router is required", position="bottom-right")
-            return
-
-        self.create_policy_loading = True
-        yield
-
-        router_names = list(self.routers_dict) if self.new_policy["router"] == ALL_ROUTERS else [self.new_policy["router"]]
-        policies = plan.policies or []
-        for router_name in router_names:
-            policy = {
-                "router_id": self.routers_dict[router_name],
-                "router": router_name,
-                "rpm": self.new_policy["rpm"],
-                "rpd": self.new_policy["rpd"],
-                "tpm": self.new_policy["tpm"],
-                "tpd": self.new_policy["tpd"],
-            }
-            policies = upsert_policy(policies, policy)
-        payload = {"name": plan.name, "policies": policies_payload(policies)}
-        response = None
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.patch(
-                    f"{self.opengatellm_url}/v1/admin/plans/{plan.id}",
-                    json=payload,
-                    headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
-                    timeout=self.opengatellm_timeout,
-                )
-                response.raise_for_status()
-
-                yield rx.toast.success("Policies added successfully", position="bottom-right")
-                async for event in self.load_entities():
-                    yield event
-                self._prefill_new_policy(plan_id=str(plan.id))
-
-        except Exception as e:
-            yield httpx_error_toast(exception=e, response=response)
-        finally:
-            self.create_policy_loading = False
             yield
 
     ############################################################

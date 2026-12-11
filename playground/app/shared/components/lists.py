@@ -27,6 +27,7 @@ def entity_row(
     show_delete: bool | rx.Var[bool] = True,
     delete_label: str = "Delete",
     actions: rx.Component | None = None,
+    with_divider: bool = True,
 ) -> rx.Component:
     """Display a single entity item with update and delete buttons."""
     return rx.box(
@@ -62,7 +63,7 @@ def entity_row(
             justify="between",
             padding_y="0.75em",
         ),
-        rx.divider(),
+        rx.divider() if with_divider else rx.fragment(),
         width="100%",
     )
 

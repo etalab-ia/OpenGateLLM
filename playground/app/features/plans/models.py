@@ -45,14 +45,3 @@ def format_plan(plan: dict, router_names: dict[int, str]) -> Plan:
 def policies_payload(policies: list[dict]) -> list[dict]:
     """Format policies from Playground format to OpenGateLLM format."""
     return [{key: policy[key] for key in ("router_id", "tpm", "tpd", "rpm", "rpd")} for policy in policies]
-
-
-def upsert_policy(policies: list[dict], policy: dict) -> list[dict]:
-    """Return the policies with the one of the same router replaced, or the new one appended."""
-    others = [existing for existing in policies if existing["router_id"] != policy["router_id"]]
-    return [*others, policy]
-
-
-def remove_policy(policies: list[dict], router_id: int) -> list[dict]:
-    """Return the policies without the one of the given router."""
-    return [policy for policy in policies if policy["router_id"] != router_id]
