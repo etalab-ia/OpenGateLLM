@@ -13,6 +13,7 @@ from api.domain.key import KeyEncoder, KeyRepository
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelQuery, ModelTokenizer
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.plan import PlanAuthorization
+from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.provider import (
     ProviderAuthorization,
     ProviderClient,
@@ -40,6 +41,7 @@ from api.infrastructure.openfga import (
     OpenFgaUserAuthorization,
 )
 from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFgaOrganizationAuthorization
+from api.infrastructure.openfga._openfgaprojectauthorization import OpenFgaProjectAuthorization
 from api.infrastructure.openfga._openfgarouterauthorization import OpenFgaRouterAuthorization
 from api.infrastructure.postgres import (
     AutocommitSession,
@@ -50,6 +52,7 @@ from api.infrastructure.postgres import (
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
     PostgresPlanRepository,
+    PostgresProjectRepository,
     PostgresProviderRepository,
     PostgresRolesRepository,
     PostgresRouterRepository,
@@ -191,6 +194,10 @@ def _get_organization_authorization(openfga_client: OpenFgaAuthorizationClient =
     return OpenFgaOrganizationAuthorization(openfga_client=openfga_client)
 
 
+def _get_project_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> ProjectAuthorization:
+    return OpenFgaProjectAuthorization(openfga_client=openfga_client)
+
+
 def _get_user_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> UserAuthorization:
     return OpenFgaUserAuthorization(openfga_client=openfga_client)
 
@@ -225,6 +232,10 @@ def _key_repository(key_encoder: KeyEncoder = Depends(_key_encoder), session: As
 
 def _organization_repository(session: AsyncSession) -> OrganizationRepository:
     return PostgresOrganizationRepository(postgres_session=session)
+
+
+def _project_repository(session: AsyncSession) -> ProjectRepository:
+    return PostgresProjectRepository(postgres_session=session)
 
 
 def _user_repository(session: AsyncSession) -> PostgresUserRepository:
@@ -493,9 +504,13 @@ def create_ocr_use_case_factory(
 def create_organization_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> CreateOrganizationUseCase:
     return CreateOrganizationUseCase(
-        organization_repository=_organization_repository(postgres_session), organization_authorization=organization_authorization
+        organization_repository=_organization_repository(postgres_session),
+        organization_authorization=organization_authorization,
+        project_repository=_project_repository(postgres_session),
+        project_authorization=project_authorization,
     )
 
 
