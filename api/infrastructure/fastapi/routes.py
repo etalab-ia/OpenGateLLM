@@ -50,5 +50,6 @@ class EndpointRoute(StrEnum):
     MODELS = "/models"
     OCR = "/ocr"
     ORGANIZATIONS_ME = "/organizations/me"
+    ORGANIZATION_PROJECTS = "/organization/projects"
     RERANK = "/rerank"
     USAGE = "/usage"
