@@ -1,8 +1,8 @@
 import reflex as rx
 
-from app.features.plans.components.forms import plan_settings_form_fields
+from app.features.plans.components.forms import plan_create_form_fields, plan_settings_form_fields
 from app.features.plans.state import PlansState
-from app.shared.components.dialogs import entity_delete_dialog, entity_settings_dialog
+from app.shared.components.dialogs import entity_create_dialog, entity_delete_dialog, entity_settings_dialog
 
 
 def plan_settings_dialog() -> rx.Component:
@@ -10,6 +10,14 @@ def plan_settings_dialog() -> rx.Component:
         state=PlansState,
         title="Settings",
         fields=plan_settings_form_fields(),
+    )
+
+
+def plan_create_dialog() -> rx.Component:
+    return entity_create_dialog(
+        state=PlansState,
+        title="Create new plan",
+        fields=plan_create_form_fields(),
     )
 
 

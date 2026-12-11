@@ -16,7 +16,7 @@ from app.core.variables import (
     TEXT_SIZE_LARGE,
     TEXT_SIZE_MEDIUM,
 )
-from app.features.plans.components.dialogs import plan_delete_dialog, plan_settings_dialog
+from app.features.plans.components.dialogs import plan_create_dialog, plan_delete_dialog, plan_settings_dialog
 from app.features.plans.components.forms import plan_create_limit_form
 from app.features.plans.models import Plan
 from app.features.plans.state import PlansState
@@ -248,6 +248,12 @@ def plans_list() -> rx.Component:
                     rx.spacer(),
                     filters if filters else rx.fragment(),
                     entity_sorting(state) if sorting else rx.fragment(),
+                    rx.button(
+                        rx.icon("plus", size=ICON_SIZE_MEDIUM),
+                        "Create plan",
+                        on_click=lambda: state.handle_create_entity_dialog_change(is_open=True),
+                        variant="soft",
+                    ),
                     align="center",
                     spacing=SPACING_SMALL,
                     width="100%",
@@ -266,11 +272,13 @@ def plans_list() -> rx.Component:
                         # Custom change from entity_list to accordion
                         rx.accordion.root(
                             rx.foreach(iterable=entities, render_fn=plan_row),
-                            collapsible=True,
+                            type="multiple",
+                            value=state.opened_plans,
+                            on_value_change=state.set_opened_plans,
                             width="100%",
                             variant="ghost",
                             style={
-                                "& button[data-state] > svg": {
+                                "& button[aria-expanded] > svg": {
                                     "display": "none",
                                 },
                             },
@@ -309,6 +317,7 @@ def plans_list() -> rx.Component:
             width="100%",
             padding=SPACING_NONE,
         ),
+        plan_create_dialog(),
         settings_dialog if settings_dialog else rx.fragment(),
         delete_dialog,
         spacing=SPACING_LARGE,

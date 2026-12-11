@@ -2,8 +2,8 @@ import reflex as rx
 
 from app.core.variables import SIZE_MEDIUM, SPACING_MEDIUM, SPACING_SMALL
 from app.features.plans.models import Plan
-from app.features.plans.state import PlansState
-from app.shared.components.forms import entity_create_form, entity_form_input_field, entity_form_select_field
+from app.features.plans.state import ALL_ROUTERS, PlansState
+from app.shared.components.forms import entity_form_input_field, entity_form_select_field
 
 
 def plan_settings_form_fields() -> rx.Component:
@@ -36,15 +36,6 @@ def plan_create_form_fields() -> rx.Component:
     )
 
 
-def plan_create_form() -> rx.Component:
-    """Form to create a new plan."""
-    return entity_create_form(
-        state=PlansState,
-        title="Create new plan",
-        fields=plan_create_form_fields(),
-    )
-
-
 def plan_create_limit_form(plan: Plan) -> rx.Component:
     """Form to add limits for a router (all 4 types)."""
     return rx.vstack(
@@ -52,6 +43,7 @@ def plan_create_limit_form(plan: Plan) -> rx.Component:
             entity_form_select_field(
                 label="Router*",
                 items=PlansState.routers_name_list,
+                bold_item=ALL_ROUTERS,
                 value=PlansState.new_limit["router"],
                 on_change=lambda value: PlansState.set_new_limit_value("router", value),
                 disabled=PlansState.create_limit_loading,

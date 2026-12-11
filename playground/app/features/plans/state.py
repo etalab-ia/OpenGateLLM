@@ -7,13 +7,15 @@ from app.features.plans.models import Plan, format_plan, parse_limit, policies_p
 from app.shared.components.toasts import httpx_error_toast
 from app.shared.states.entity_state import EntityState
 
+ALL_ROUTERS = "All routers"
+
 
 class PlansState(EntityState):
     """Plans management state."""
 
     @rx.var
     def routers_name_list(self) -> list[str]:
-        return sorted([router["name"] for router in self.routers_list])
+        return sorted(router["name"] for router in self.routers_list)
 
     ############################################################
     # Load entities
@@ -167,6 +169,32 @@ class PlansState(EntityState):
     # Create entity
     ############################################################
     entity_to_create: Plan = Plan()
+    is_create_entity_dialog_open = False
+
+    @rx.event
+    def handle_create_entity_dialog_change(self, is_open: bool):
+        """Handle create dialog open/close state change."""
+        self.is_create_entity_dialog_open = is_open
+        if is_open:
+            self.entity_to_create = Plan()
+
+    # kept in the state: reloading the plans unmounts the accordion, which would close every opened plan
+    opened_plans: list[str] = []
+
+    @rx.event
+    def set_opened_plans(self, opened_plans: str | list[str]):
+        """Set the opened plans; a plan that just opened gets the limit form prefilled like its last limit."""
+        opened_plans = [opened_plans] if isinstance(opened_plans, str) else opened_plans
+        just_opened = [plan_id for plan_id in opened_plans if plan_id not in self.opened_plans]
+        self.opened_plans = opened_plans
+        if just_opened:
+            self._prefill_new_limit(plan_id=just_opened[-1])
+
+    def _prefill_new_limit(self, plan_id: str):
+        """Reset the limit form, its values being those of the last limit of the plan (unlimited without limits)."""
+        plan = next((plan for plan in self.entities if str(plan.id) == plan_id), None)
+        last = plan.policies[-1] if plan and plan.policies else {}
+        self.new_limit = {"router": None, **{key: last.get(key) for key in ("rpm", "rpd", "tpm", "tpd")}}
 
     new_limit: dict[str, int | str | None] = {"router": None, "rpm": None, "rpd": None, "tpm": None, "tpd": None}
     create_limit_loading = False
@@ -215,6 +243,7 @@ class PlansState(EntityState):
                 )
                 response.raise_for_status()
 
+                self.is_create_entity_dialog_open = False
                 yield rx.toast.success("Plan created successfully", position="bottom-right")
                 async for event in self.load_entities():
                     yield event
@@ -235,16 +264,18 @@ class PlansState(EntityState):
         self.create_limit_loading = True
         yield
 
-        router_id = self.routers_dict[self.new_limit["router"]]
-        policy = {
-            "router_id": router_id,
-            "router": self.new_limit["router"],
-            "rpm": self.new_limit["rpm"],
-            "rpd": self.new_limit["rpd"],
-            "tpm": self.new_limit["tpm"],
-            "tpd": self.new_limit["tpd"],
-        }
-        policies = upsert_policy(plan.policies or [], policy)
+        router_names = list(self.routers_dict) if self.new_limit["router"] == ALL_ROUTERS else [self.new_limit["router"]]
+        policies = plan.policies or []
+        for router_name in router_names:
+            policy = {
+                "router_id": self.routers_dict[router_name],
+                "router": router_name,
+                "rpm": self.new_limit["rpm"],
+                "rpd": self.new_limit["rpd"],
+                "tpm": self.new_limit["tpm"],
+                "tpd": self.new_limit["tpd"],
+            }
+            policies = upsert_policy(policies, policy)
         payload = {"name": plan.name, "policies": policies_payload(policies)}
         response = None
         try:
@@ -257,10 +288,10 @@ class PlansState(EntityState):
                 )
                 response.raise_for_status()
 
-                self.new_limit = {"router": None, "rpm": None, "rpd": None, "tpm": None, "tpd": None}
                 yield rx.toast.success("Limits added successfully", position="bottom-right")
                 async for event in self.load_entities():
                     yield event
+                self._prefill_new_limit(plan_id=str(plan.id))
 
         except Exception as e:
             yield httpx_error_toast(exception=e, response=response)
