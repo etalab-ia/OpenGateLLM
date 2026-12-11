@@ -107,6 +107,6 @@ def routers_list() -> rx.Component:
         delete_dialog=router_delete_dialog(),
         pagination=True,
         sorting=True,
-        actions=rx.button(rx.icon("plus", size=ICON_SIZE_MEDIUM), "Add router", on_click=RoutersState.add_new_router, variant="soft"),
+        actions=rx.button(rx.icon("plus", size=ICON_SIZE_MEDIUM), "Add router", on_click=RoutersState.add_new_router),
         new_rows=rx.vstack(rx.foreach(RoutersState.new_routers, new_router_row), spacing=SPACING_NONE, width="100%"),
     )
