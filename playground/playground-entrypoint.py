@@ -51,7 +51,7 @@ def main():
                 "OAUTH2_PROXY_COOKIE_SECRET": settings.auth_sso_cookie_secret,
                 "OAUTH2_PROXY_COOKIE_SECURE": str(settings.auth_sso_cookie_secure).lower(),
                 "OAUTH2_PROXY_COOKIE_EXPIRE": f"{settings.auth_login_session_duration}s",
-                "OAUTH2_PROXY_COOKIE_REFRESH": "5m",
+                "OAUTH2_PROXY_COOKIE_REFRESH": f"{min(30 * 60, settings.auth_login_session_duration // 2)}s",
                 "OAUTH2_PROXY_COOKIE_NAME": "_oauth2_proxy_opengatellm",
                 "OAUTH2_PROXY_COOKIE_SAMESITE": "lax",
                 "OAUTH2_PROXY_EMAIL_DOMAINS": "*",
