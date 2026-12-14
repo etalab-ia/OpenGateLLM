@@ -101,6 +101,37 @@ def test_should_mark_the_oldest_project_of_each_organization_as_default(alembic_
     assert sorted(projects) == [("newer", False), ("oldest", True), ("only", True)]
 
 
+def test_should_give_a_default_project_to_every_organization_without_one(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "9e3c6a1d4b20")
+    with empty_database.begin() as connection:
+        connection.execute(
+            text("INSERT INTO organization (name, created, updated) VALUES ('with project', now(), now()), ('without project', now(), now())")
+        )
+        connection.execute(
+            text(
+                'INSERT INTO project (name, organization_id, "default", created, updated) '
+                "SELECT 'Existing project', id, true, now(), now() FROM organization WHERE name = 'with project'"
+            )
+        )
+
+    # Act
+    command.upgrade(alembic_config, "5d2b8e4f1a7c")
+
+    # Assert
+    with empty_database.connect() as connection:
+        projects = connection.execute(
+            text(
+                'SELECT organization.name, project.name, project."default" FROM organization JOIN project ON project.organization_id = organization.id'
+            )
+        ).all()
+    assert sorted(projects) == [
+        ("default", "Default project", True),
+        ("with project", "Existing project", True),
+        ("without project", "Default project", True),
+    ]
+
+
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):
     command.upgrade(alembic_config, "head")
     command.check(alembic_config)
