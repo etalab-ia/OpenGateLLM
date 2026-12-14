@@ -60,7 +60,12 @@ class TestGetProjectById:
 
         # Assert
         assert result == Project(
-            id=project.id, name="my-project", organization_id=project.organization_id, created=project.created, updated=project.updated
+            id=project.id,
+            name="my-project",
+            organization_id=project.organization_id,
+            default=project.default,
+            created=project.created,
+            updated=project.updated,
         )
 
     @pytest.mark.usefixtures("db_session")

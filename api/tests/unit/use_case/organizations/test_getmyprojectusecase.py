@@ -31,7 +31,12 @@ class TestGetMyProjectUseCase:
     async def test_should_return_the_project_when_the_user_can_read_it(self, use_case, mock_project_repository, mock_project_authorization):
         # Arrange
         project = Project(
-            id=3, name="my-project", organization_id=42, created=datetime(2030, 1, 1, tzinfo=UTC), updated=datetime(2030, 1, 1, tzinfo=UTC)
+            id=3,
+            name="my-project",
+            organization_id=42,
+            default=False,
+            created=datetime(2030, 1, 1, tzinfo=UTC),
+            updated=datetime(2030, 1, 1, tzinfo=UTC),
         )
         mock_project_repository.get_project_by_id.return_value = project
         command = GetMyProjectCommand(authenticated_user_id=7, project_id=3)
@@ -63,7 +68,12 @@ class TestGetMyProjectUseCase:
     async def test_should_return_an_error_when_the_user_cannot_read_the_project(self, use_case, mock_project_repository, mock_project_authorization):
         # Arrange
         mock_project_repository.get_project_by_id.return_value = Project(
-            id=3, name="my-project", organization_id=42, created=datetime(2030, 1, 1, tzinfo=UTC), updated=datetime(2030, 1, 1, tzinfo=UTC)
+            id=3,
+            name="my-project",
+            organization_id=42,
+            default=False,
+            created=datetime(2030, 1, 1, tzinfo=UTC),
+            updated=datetime(2030, 1, 1, tzinfo=UTC),
         )
         mock_project_authorization.can_read_my_project.return_value = False
         command = GetMyProjectCommand(authenticated_user_id=7, project_id=3)

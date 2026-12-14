@@ -8,7 +8,9 @@ from api.domain.project.entities import Project
 from api.domain.project.errors import ProjectNotFoundError, UserCannotReadProjectError
 from api.use_cases.admin.projects import GetOneProjectCommand, GetOneProjectUseCase, GetOneProjectUseCaseSuccess
 
-PROJECT = Project(id=3, name="my-project", organization_id=42, created=datetime(2030, 1, 1, tzinfo=UTC), updated=datetime(2030, 1, 1, tzinfo=UTC))
+PROJECT = Project(
+    id=3, name="my-project", organization_id=42, default=False, created=datetime(2030, 1, 1, tzinfo=UTC), updated=datetime(2030, 1, 1, tzinfo=UTC)
+)
 
 
 @pytest.fixture
