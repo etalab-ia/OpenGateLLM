@@ -16,16 +16,12 @@ down_revision: Union[str, None] = '9e3c6a1d4b20'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-# Frozen: the name the API gave the default project when this migration was written.
-DEFAULT_PROJECT_NAME = 'Default project'
-
-
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute(
-        f"""
+        """
         INSERT INTO project (name, organization_id, "default", created, updated)
-        SELECT '{DEFAULT_PROJECT_NAME}', organization.id, true, now(), now()
+        SELECT 'Default project', organization.id, true, now(), now()
         FROM organization
         WHERE NOT EXISTS (SELECT 1 FROM project WHERE project.organization_id = organization.id)
         """
