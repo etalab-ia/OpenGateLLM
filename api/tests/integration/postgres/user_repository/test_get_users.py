@@ -3,7 +3,7 @@ import pytest
 from api.domain import EntitiesPage, SortOrder
 from api.domain.user.entities import User, UserSortField
 from api.infrastructure.postgres import PostgresUserRepository
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, RoleSQLFactory, UserSQLFactory
 
 
 @pytest.fixture
@@ -55,6 +55,54 @@ class TestGetUsers:
         # Assert
         result_ids = {u.id for u in result.data}
         assert result_ids == {user_1.id, user_2.id}
+
+    async def test_filters_by_plan_id(self, repository, db_session):
+        # Arrange
+        plan = PlanSQLFactory()
+        other_plan = PlanSQLFactory()
+        user_1 = UserSQLFactory(plan=plan)
+        user_2 = UserSQLFactory(plan=plan)
+        UserSQLFactory(plan=other_plan)
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_users(plan_id=plan.id)
+
+        # Assert
+        result_ids = {u.id for u in result.data}
+        assert result_ids == {user_1.id, user_2.id}
+        assert result.total == 2
+
+    async def test_should_combine_plan_id_and_role_id_with_and_semantics(self, repository, db_session):
+        # Arrange
+        plan = PlanSQLFactory()
+        other_plan = PlanSQLFactory()
+        role = RoleSQLFactory()
+        other_role = RoleSQLFactory()
+        matching_user = UserSQLFactory(plan=plan, role=role)
+        UserSQLFactory(plan=plan, role=other_role)
+        UserSQLFactory(plan=other_plan, role=role)
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_users(plan_id=plan.id, role_id=role.id)
+
+        # Assert
+        result_ids = {u.id for u in result.data}
+        assert result_ids == {matching_user.id}
+        assert result.total == 1
+
+    async def test_should_return_empty_page_when_plan_id_is_unknown(self, repository, db_session):
+        # Arrange
+        UserSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_users(plan_id=999999)
+
+        # Assert
+        assert result.total == 0
+        assert result.data == []
 
     async def test_filters_by_organization_id(self, repository, db_session):
         # Arrange

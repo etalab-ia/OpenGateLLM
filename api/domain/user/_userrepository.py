@@ -44,6 +44,7 @@ class UserRepository(ABC):
     async def get_users(
         self,
         role_id: int | None = None,
+        plan_id: int | None = None,
         organization_id: int | None = None,
         email: str | None = None,
         role_name: str | None = None,

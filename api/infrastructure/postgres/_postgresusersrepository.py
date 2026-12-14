@@ -145,6 +145,7 @@ class PostgresUserRepository(UserRepository):
     async def get_users(
         self,
         role_id: int | None = None,
+        plan_id: int | None = None,
         organization_id: int | None = None,
         email: str | None = None,
         role_name: str | None = None,
@@ -170,6 +171,8 @@ class PostgresUserRepository(UserRepository):
         conditions = []
         if role_id is not None:
             conditions.append(UserTable.role_id == role_id)
+        if plan_id is not None:
+            conditions.append(UserTable.plan_id == plan_id)
         if organization_id is not None:
             conditions.append(UserTable.organization_id == organization_id)
         if email is not None:

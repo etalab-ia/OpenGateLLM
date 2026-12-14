@@ -4,7 +4,7 @@ import pytest_asyncio
 
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, RoleSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
 
@@ -47,6 +47,25 @@ class TestGetUsers:
         response = await client.get(
             url=URL,
             params={"role_id": role.id},
+            headers={"Authorization": f"Bearer {self.key.token}"},
+        )
+
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["total"] == 2
+        result_ids = {u["id"] for u in data["data"]}
+        assert result_ids == {user_1.id, user_2.id}
+
+    async def test_filters_by_plan_id(self, client: AsyncClient, db_session):
+        plan = PlanSQLFactory()
+        user_1 = UserSQLFactory(plan=plan)
+        user_2 = UserSQLFactory(plan=plan)
+        UserSQLFactory()
+        await db_session.flush()
+
+        response = await client.get(
+            url=URL,
+            params={"plan_id": plan.id},
             headers={"Authorization": f"Bearer {self.key.token}"},
         )
 
