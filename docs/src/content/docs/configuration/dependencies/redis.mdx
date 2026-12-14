@@ -40,7 +40,7 @@ maxmemory-policy noeviction
 
 When the Redis user of the API is restricted by an ACL, it must be allowed to run:
 
-- for the [Quality of Service](/features/usage/load/): `TIME`, `EVALSHA`, `SCRIPT LOAD`, `ZADD`, `ZREM`, `ZCOUNT`, `ZCARD`, `ZREMRANGEBYSCORE`, on the `ogl_qos:*` keys;
+- for the [Quality of Service](/features/usage/load/): `TIME`, `EVALSHA`, `SCRIPT LOAD`, `ZADD`, `ZREM`, `ZCOUNT`, `ZCARD`, `ZRANK`, `ZRANGEBYSCORE`, `ZREMRANGEBYSCORE`, on the `ogl_qos:*` keys;
 - for the rate limiting: `EVALSHA`, `SCRIPT LOAD` and the read and write commands of its Lua scripts, on the `LIMITS:*` keys.
 
 `EVAL` is not needed. For example:

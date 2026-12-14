@@ -211,6 +211,24 @@ class TestRouterEnforcesLimits:
         assert router.enforces_limits is expected
 
 
+class TestRouterEnforcedQosLimit:
+    def test_should_return_the_limit_of_the_provider_when_the_router_enforces_limits(self):
+        # Arrange
+        provider = ProviderFactory(qos_limit=10)
+        router = RouterFactory(providers=[provider], qos_retries_before_reject=0)
+
+        # Act & Assert
+        assert router.enforced_qos_limit(provider) == QosLimit(10)
+
+    def test_should_return_an_unlimited_limit_when_the_router_does_not_enforce_limits(self):
+        # Arrange
+        provider = ProviderFactory(qos_limit=10)
+        router = RouterFactory(providers=[provider], qos_retries_before_reject=None)
+
+        # Act & Assert
+        assert router.enforced_qos_limit(provider).is_unlimited
+
+
 class TestRouterRateLimitStateExceededLimits:
     @staticmethod
     def _state_with_tpm(remaining: int) -> RouterRateLimitState:

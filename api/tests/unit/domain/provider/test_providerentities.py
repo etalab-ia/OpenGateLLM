@@ -107,6 +107,16 @@ class TestProvidersOpenProviders:
         assert providers.open_providers == [open_provider]
 
 
+class TestProvidersLimitedOpenProviders:
+    def test_should_leave_out_a_provider_when_it_is_closed_or_unlimited(self):
+        # Arrange
+        limited_provider = ProviderFactory(qos_limit=10)
+        providers = Providers([ProviderFactory(qos_limit=0), ProviderFactory(qos_limit=None), limited_provider])
+
+        # Act & Assert
+        assert providers.limited_open_providers == [limited_provider]
+
+
 class TestProvidersGetProvider:
     def test_should_return_the_provider_when_its_id_is_in_the_collection(self):
         # Arrange

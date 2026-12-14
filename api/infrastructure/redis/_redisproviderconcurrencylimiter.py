@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import dataclass
 import logging
+from pathlib import Path
 from typing import ClassVar
 from uuid import uuid4
 
@@ -13,31 +14,22 @@ from api.domain.provider._providerconcurrencylimiter import (
     ProviderReservation,
     ProviderReservationRefused,
 )
-from api.domain.provider.entities import Provider, ProviderLoads
+from api.domain.provider.entities import Provider, ProviderLoads, QosLimit
+from api.domain.router.entities import Router
 
 logger = logging.getLogger(__name__)
 
 # Each provider has a sorted set holding one entry per request in progress. The entry's score is the time (in ms) after
 # which it counts as abandoned, so a worker that dies without releasing its place frees it once that time has passed.
 #
-# Counting the load and writing the reservation run as one script, so two requests cannot both take the last place.
+# Each router has a queue of the requests waiting for its providers: one sorted set scored by arrival time (in ms), for
+# the order, and one scored by the time after which the entry counts as abandoned, for the expiry.
 #
-# KEYS[1]  the provider's sorted set
-# ARGV     request id, limit (-1 when the limit is not enforced), lifetime of the reservation in ms
-# Returns  1 when the place is reserved, 0 when the provider is full.
-TRY_RESERVE_SCRIPT = """
-local time = redis.call("TIME")
-local now_ms = time[1] * 1000 + math.floor(time[2] / 1000)
-redis.call("ZREMRANGEBYSCORE", KEYS[1], "-inf", now_ms)
-
-local limit = tonumber(ARGV[2])
-if limit >= 0 and redis.call("ZCARD", KEYS[1]) >= limit then
-    return 0
-end
-
-redis.call("ZADD", KEYS[1], now_ms + tonumber(ARGV[3]), ARGV[1])
-return 1
-"""
+# Reading the queue, counting the loads and writing the reservation run as one script, so two requests cannot both take
+# the last place, and a request cannot take a place a request ahead of it in the queue is entitled to.
+SCRIPTS_DIRECTORY = Path(__file__).parent / "scripts"
+TRY_RESERVE_SCRIPT = (SCRIPTS_DIRECTORY / "try_reserve.lua").read_text()
+JOIN_QUEUE_SCRIPT = (SCRIPTS_DIRECTORY / "join_queue.lua").read_text()
 
 
 @dataclass
@@ -51,8 +43,10 @@ class RedisCommandDeniedError:
 
 class RedisProviderConcurrencyLimiter(ProviderConcurrencyLimiter):
     LOAD_KEY_PREFIX = "ogl_qos:load"
+    QUEUE_KEY_PREFIX = "ogl_qos:queue"
     PERMISSION_CHECK_KEY_PREFIX = f"{LOAD_KEY_PREFIX}:permission-check"
     RESERVATION_TTL_MILLISECONDS = 30_000
+    QUEUE_PLACE_TTL_MILLISECONDS = 5_000
     HEARTBEAT_INTERVAL_SECONDS = 10.0
     NO_LIMIT = -1
 
@@ -61,17 +55,29 @@ class RedisProviderConcurrencyLimiter(ProviderConcurrencyLimiter):
 
     def __init__(self, redis_client: AsyncRedis):
         self.redis_client = redis_client
-        self._try_reserve = redis_client.register_script(TRY_RESERVE_SCRIPT)
+        self._try_reserve_script = redis_client.register_script(TRY_RESERVE_SCRIPT)
+        self._join_queue_script = redis_client.register_script(JOIN_QUEUE_SCRIPT)
         self._heartbeats: dict[str, asyncio.Task] = {}
 
     async def check_permissions(self) -> RedisCommandDeniedError | None:
-        key = f"{self.PERMISSION_CHECK_KEY_PREFIX}:{uuid4().hex}"
+        check_id = uuid4().hex
+        load_key = f"{self.PERMISSION_CHECK_KEY_PREFIX}:{check_id}"
+        queue_order_key = self._queue_order_key(f"permission-check:{check_id}")
+        queue_expiry_key = self._queue_expiry_key(f"permission-check:{check_id}")
         request_id = "permission-check"
         try:
             await self.redis_client.script_load(TRY_RESERVE_SCRIPT)
-            await self._try_reserve(keys=[key], args=[request_id, 1, self.RESERVATION_TTL_MILLISECONDS], client=self.redis_client)
-            await self.redis_client.zcount(key, "-inf", "+inf")
-            await self.redis_client.zrem(key, request_id)
+            await self.redis_client.script_load(JOIN_QUEUE_SCRIPT)
+            await self._join_queue_script(
+                keys=[queue_order_key, queue_expiry_key], args=[request_id, self.QUEUE_PLACE_TTL_MILLISECONDS], client=self.redis_client
+            )
+            await self._try_reserve_script(
+                keys=[load_key, queue_order_key, queue_expiry_key, load_key],
+                args=[request_id, 1, self.RESERVATION_TTL_MILLISECONDS, 1],
+                client=self.redis_client,
+            )
+            await self.redis_client.zcount(load_key, "-inf", "+inf")
+            await self.redis_client.zrem(load_key, request_id)
         except RedisError as error:
             if self._is_refused_by_acl(error):
                 return RedisCommandDeniedError(reason=str(error))
@@ -94,13 +100,24 @@ class RedisProviderConcurrencyLimiter(ProviderConcurrencyLimiter):
         return ProviderLoads(load_by_provider_id={provider.id: int(load) for provider, load in zip(providers, loads)})
 
     async def reserve(
-        self, request_id: str, provider: Provider, limit: int | None
+        self, request_id: str, provider: Provider, limit: QosLimit, router: Router
     ) -> ProviderReservation | ProviderReservationRefused | ProviderLimitsCannotBeEnforced:
         provider_load_key = self._load_key(provider.id)
+        limited_providers = router.limited_open_providers
         try:
-            reserved = await self._try_reserve(
-                keys=[provider_load_key],
-                args=[request_id, self.NO_LIMIT if limit is None else limit, self.RESERVATION_TTL_MILLISECONDS],
+            reserved = await self._try_reserve_script(
+                keys=[
+                    provider_load_key,
+                    self._queue_order_key(router.id),
+                    self._queue_expiry_key(router.id),
+                    *[self._load_key(router_provider.id) for router_provider in limited_providers],
+                ],
+                args=[
+                    request_id,
+                    self.NO_LIMIT if limit.is_unlimited else limit.max_concurrent_requests,
+                    self.RESERVATION_TTL_MILLISECONDS,
+                    *[router_provider.qos_limit.max_concurrent_requests for router_provider in limited_providers],
+                ],
                 client=self.redis_client,
             )
         except RedisError as error:
@@ -172,12 +189,40 @@ class RedisProviderConcurrencyLimiter(ProviderConcurrencyLimiter):
 
         await asyncio.wait([heartbeat])
 
+    async def join_queue(self, request_id: str, router: Router) -> None:
+        try:
+            await self._join_queue_script(
+                keys=[self._queue_order_key(router.id), self._queue_expiry_key(router.id)],
+                args=[request_id, self.QUEUE_PLACE_TTL_MILLISECONDS],
+                client=self.redis_client,
+            )
+        except RedisError:
+            level = logging.DEBUG if self._redis_is_unreachable else logging.WARNING
+            logger.log(level, "Failed to queue request %s.", request_id, exc_info=True)
+
+    async def leave_queue(self, request_id: str, router: Router) -> None:
+        order_key, expiry_key = self._queue_order_key(router.id), self._queue_expiry_key(router.id)
+        try:
+            # must stay the first await, as in release(): a disconnected request still frees its place at once
+            await self.redis_client.pipeline(transaction=False).zrem(order_key, request_id).zrem(expiry_key, request_id).execute()
+        except RedisError:
+            level = logging.DEBUG if self._redis_is_unreachable else logging.WARNING
+            logger.log(level, "Failed to take request %s out of the queue: its place expires.", request_id, exc_info=True)
+
     async def wait_for_capacity(self, seconds: float) -> None:
         await asyncio.sleep(seconds)
 
     @classmethod
     def _load_key(cls, provider_id: int) -> str:
         return f"{cls.LOAD_KEY_PREFIX}:{provider_id}"
+
+    @classmethod
+    def _queue_order_key(cls, queue_id: int | str) -> str:
+        return f"{cls.QUEUE_KEY_PREFIX}:{queue_id}"
+
+    @classmethod
+    def _queue_expiry_key(cls, queue_id: int | str) -> str:
+        return f"{cls._queue_order_key(queue_id)}:expiry"
 
     @staticmethod
     def _milliseconds(redis_time: tuple[int, int]) -> int:

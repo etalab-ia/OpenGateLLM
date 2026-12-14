@@ -263,22 +263,30 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
             return ProviderReservationRefused()
 
         remaining_retries = router.qos_retries_before_reject or 0
+        is_queued = False
 
-        while True:
-            result = await self._reserve_first_available_provider(router=router, request_id=request_id)
-            match result:
-                case ProviderReservation():
-                    return result
-                case ProviderLimitsCannotBeEnforced():
-                    return ProviderReservation(provider=self.random_generator.choice(router.open_providers), request_id=request_id)
-                case ProviderReservationRefused() if remaining_retries == 0:
-                    return result
-                case ProviderReservationRefused():
-                    remaining_retries -= 1
-                    await self.provider_concurrency_limiter.wait_for_capacity(seconds=self.RESERVATION_RETRY_DELAY_SECONDS)
-                case unexpected:
-                    # Without this arm the loop would spin forever without ever awaiting.
-                    raise TypeError(f"Unexpected provider reservation result: {unexpected!r}")
+        try:
+            while True:
+                result = await self._reserve_first_available_provider(router=router, request_id=request_id)
+                match result:
+                    case ProviderReservation():
+                        return result
+                    case ProviderLimitsCannotBeEnforced():
+                        return ProviderReservation(provider=self.random_generator.choice(router.open_providers), request_id=request_id)
+                    case ProviderReservationRefused() if remaining_retries == 0:
+                        return result
+                    case ProviderReservationRefused():
+                        remaining_retries -= 1
+                        await self.provider_concurrency_limiter.join_queue(request_id=request_id, router=router)
+                        is_queued = True
+                        await self.provider_concurrency_limiter.wait_for_capacity(seconds=self.RESERVATION_RETRY_DELAY_SECONDS)
+                    case unexpected:
+                        # Without this arm the loop would spin forever without ever awaiting.
+                        raise TypeError(f"Unexpected provider reservation result: {unexpected!r}")
+        finally:
+            # also on a client disconnect, so that the requests behind are not held back
+            if is_queued:
+                await self.provider_concurrency_limiter.leave_queue(request_id=request_id, router=router)
 
     async def _reserve_first_available_provider(
         self,
@@ -296,8 +304,9 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
             if provider.qos_limit.is_unlimited:
                 return ProviderReservation(provider=provider, request_id=request_id)
 
-            limit = provider.qos_limit.max_concurrent_requests if router.enforces_limits else None
-            result = await self.provider_concurrency_limiter.reserve(request_id=request_id, provider=provider, limit=limit)
+            result = await self.provider_concurrency_limiter.reserve(
+                request_id=request_id, provider=provider, limit=router.enforced_qos_limit(provider), router=router
+            )
             match result:
                 case ProviderReservationRefused():
                     continue

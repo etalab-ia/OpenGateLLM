@@ -245,6 +245,10 @@ class Providers(RootModel[list[Provider]]):
         return [provider for provider in self.root if not provider.is_closed]
 
     @property
+    def limited_open_providers(self) -> list[Provider]:
+        return [provider for provider in self.open_providers if provider.qos_limit.max_concurrent_requests is not None]
+
+    @property
     def are_ranked_by_load_rate(self) -> bool:
         open_providers = self.open_providers
         return len(open_providers) > 0 and all(not provider.qos_limit.is_unlimited for provider in open_providers)

@@ -115,8 +115,16 @@ class Router(BaseModel):
         return self.providers.open_providers
 
     @property
+    def limited_open_providers(self) -> list[Provider]:
+        return self.providers.limited_open_providers
+
+    @property
     def enforces_limits(self) -> bool:
         return self.qos_retries_before_reject is not None
+
+    def enforced_qos_limit(self, provider: Provider) -> QosLimit:
+        """The limit a reservation on the provider enforces: unlimited when the router does not enforce limits."""
+        return provider.qos_limit if self.enforces_limits else QosLimit(None)
 
     @property
     def is_ranked_by_load_rate(self) -> bool:
