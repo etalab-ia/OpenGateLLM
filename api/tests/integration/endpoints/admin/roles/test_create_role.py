@@ -32,7 +32,7 @@ class TestCreateRole:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -60,7 +60,7 @@ class TestCreateRole:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -74,7 +74,7 @@ class TestCreateRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text

@@ -25,7 +25,7 @@ class KeysState(EntityState):
         return Key(
             id=key["id"],
             name=key["name"],
-            token=key["value"],
+            value=key["value"],
             expires=format_datetime(key["expires"], default="never"),
             created=format_datetime(key["created"]),
             is_expired=is_past(key["expires"]),

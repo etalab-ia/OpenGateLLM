@@ -24,7 +24,7 @@ class TestGetKeys:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -46,7 +46,7 @@ class TestGetKeys:
         response = await client.get(
             url=URL,
             params={"user": user.id},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -65,7 +65,7 @@ class TestGetKeys:
         response = await client.get(
             url=URL,
             params={"user": user.id},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -83,7 +83,7 @@ class TestGetKeys:
         response = await client.get(
             url=URL,
             params={"user": user.id, "status": "active"},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -100,7 +100,7 @@ class TestGetKeys:
         response = await client.get(
             url=URL,
             params={"user": user.id, "status": "expired"},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -117,7 +117,7 @@ class TestGetKeys:
         response = await client.get(
             url=URL,
             params={"user": user.id, "status": "revoked"},
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -132,7 +132,7 @@ class TestGetKeys:
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
         )
 
         assert response.status_code == 403, response.text

@@ -38,7 +38,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(
                 name="updated-role",
                 permissions=[PermissionType.PROVIDE_MODELS],
@@ -64,7 +64,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(permissions=[], limits=[]),
         )
 
@@ -79,7 +79,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "updated-role"},
         )
 
@@ -107,7 +107,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -122,7 +122,7 @@ class TestUpdateRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.patch(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.patch(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text

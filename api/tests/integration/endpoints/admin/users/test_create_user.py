@@ -35,7 +35,7 @@ class TestCreateUser:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session, grant_platform_admin):
         self.admin_user = UserSQLFactory()
-        self.token = await create_key(db_session, name="admin_token", user=self.admin_user)
+        self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
         await grant_platform_admin(self.admin_user.id)
 
     async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
@@ -45,7 +45,7 @@ class TestCreateUser:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=role.id, organization_id=organization.id),
         )
 
@@ -76,7 +76,7 @@ class TestCreateUser:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=role.id, organization_id=organization.id, expires=expires),
         )
 
@@ -96,7 +96,7 @@ class TestCreateUser:
     async def test_rejects_missing_or_null_password(self, client: AsyncClient, body, expected_msg):
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=body,
         )
 
@@ -112,7 +112,7 @@ class TestCreateUser:
         # Act
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=1, password=password_of_72_characters_and_73_bytes),
         )
 
@@ -133,7 +133,7 @@ class TestCreateUser:
         # Act
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=role.id, organization_id=organization.id, password=password_of_72_bytes),
         )
 
@@ -146,7 +146,7 @@ class TestCreateUser:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=body,
         )
 
@@ -180,7 +180,7 @@ class TestCreateUser:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=1),
         )
 
@@ -193,7 +193,7 @@ class TestCreateUser:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
             json=_valid_body(role_id=1),
         )
 

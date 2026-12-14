@@ -32,13 +32,13 @@ class Usage(Base):
 
     # foreign keys
     user_id: Mapped[int | None] = mapped_column(ForeignKey(column="user.id", ondelete="SET NULL"), index=True)
-    token_id: Mapped[int | None] = mapped_column(ForeignKey(column="token.id", ondelete="SET NULL"), index=True)
+    key_id: Mapped[int | None] = mapped_column(ForeignKey(column="key.id", ondelete="SET NULL"), index=True)
     router_id: Mapped[int | None] = mapped_column(ForeignKey(column="router.id", ondelete="SET NULL"), index=True)
     provider_id: Mapped[int | None] = mapped_column(ForeignKey(column="provider.id", ondelete="SET NULL"), index=True)
 
     # identifiers (useful for historical analysis when foreign keys are deleted)
     user_email: Mapped[str | None]
-    token_name: Mapped[str | None]
+    key_name: Mapped[str | None]
     router_name: Mapped[str | None]
     provider_model_name: Mapped[str | None]
 
@@ -60,7 +60,7 @@ class Usage(Base):
     kgco2eq: Mapped[float | None]
 
     user: Mapped["User"] = relationship(back_populates="usage")
-    token: Mapped[Optional["Token"]] = relationship(back_populates="usage")
+    key: Mapped[Optional["Key"]] = relationship(back_populates="usage")
     router: Mapped[Optional["Router"]] = relationship(back_populates="usage")
     provider: Mapped[Optional["Provider"]] = relationship(back_populates="usage")
 
@@ -156,7 +156,7 @@ class User(Base):
     priority: Mapped[int] = mapped_column(default=0)
 
     usage: Mapped[list["Usage"]] = relationship(back_populates="user", passive_deletes=True)
-    token: Mapped[list["Token"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
+    key: Mapped[list["Key"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     role: Mapped["Role"] = relationship(back_populates="user", passive_deletes=True)
     organization: Mapped["Organization"] = relationship(back_populates="user", passive_deletes=True)
     router: Mapped[list["Router"]] = relationship(back_populates="user", passive_deletes=True)
@@ -168,19 +168,19 @@ class User(Base):
     )
 
 
-class Token(Base):
-    __tablename__ = "token"
+class Key(Base):
+    __tablename__ = "key"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey(column="user.id", ondelete="CASCADE"))
     name: Mapped[str | None]
-    token: Mapped[str | None]
+    value: Mapped[str | None]
     expires: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
     created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
     revoked: Mapped[bool] = mapped_column(default=False, server_default=false())
 
-    user: Mapped["User"] = relationship(back_populates="token")
-    usage: Mapped[list["Usage"]] = relationship(back_populates="token", passive_deletes=True)
+    user: Mapped["User"] = relationship(back_populates="key")
+    usage: Mapped[list["Usage"]] = relationship(back_populates="key", passive_deletes=True)
 
 
 class Organization(Base):
