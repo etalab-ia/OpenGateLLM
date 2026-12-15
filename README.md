@@ -233,7 +233,7 @@
 | api/infrastructure/openfga/\_openfgauserauthorization.py                                                        |       41 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_autocommitsession.py                                                              |       30 |        6 |        0 |        0 |     80.00% |19-22, 25-28 |
 | api/infrastructure/postgres/\_pagination.py                                                                     |        6 |        0 |        0 |        0 |    100.00% |           |
-| api/infrastructure/postgres/\_postgresauthenticateduserquery.py                                                 |       43 |        0 |        6 |        0 |    100.00% |           |
+| api/infrastructure/postgres/\_postgresauthenticateduserquery.py                                                 |       45 |        0 |        6 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_postgreskeyrepository.py                                                          |       82 |        1 |       22 |        2 |     97.12% |66-\>69, 82 |
 | api/infrastructure/postgres/\_postgreslimitrepository.py                                                        |       27 |        0 |        4 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_postgresmodelquery.py                                                             |       35 |        0 |        2 |        0 |    100.00% |           |
@@ -251,7 +251,7 @@
 | api/infrastructure/postgres/models.py                                                                           |      148 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_keys.py                                                                              |        2 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_redisproviderconcurrencylimiter.py                                                   |      118 |        2 |       14 |        1 |     97.73% |   78, 176 |
-| api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      127 |       12 |       50 |        8 |     88.70% |33-\>exit, 52, 65-\>39, 68, 110-111, 115, 120-\>exit, 140, 152-155, 172, 190-191 |
+| api/infrastructure/redis/\_redisrouterratelimiter.py                                                            |      127 |        9 |       50 |        5 |     92.09% |33-\>exit, 52, 65-\>39, 110-111, 120-\>exit, 140, 152-155, 190-191 |
 | api/infrastructure/tiktoken/\_tiktokenmodeltokenizer.py                                                         |       13 |        0 |        2 |        0 |    100.00% |           |
 | api/lifespan.py                                                                                                 |      181 |       60 |       68 |        8 |     59.84% |70-98, 102-108, 118-\>exit, 123, 127, 166-169, 170-\>exit, 208, 217-218, 252-264, 268-276, 297-298, 311, 315-\>308 |
 | api/main.py                                                                                                     |        2 |        2 |        0 |        0 |      0.00% |       1-3 |
@@ -311,7 +311,7 @@
 | api/use\_cases/reranks/\_creatererankusecase.py                                                                 |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **9631** |  **524** | **1822** |  **216** | **92.89%** |           |
+| **TOTAL**                                                                                                       | **9633** |  **521** | **1822** |  **213** | **92.95%** |           |
 
 
 ## Setup coverage badge
