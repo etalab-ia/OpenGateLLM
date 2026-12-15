@@ -10,6 +10,7 @@ from api.domain.user.errors import UserCannotReadUsersError
 class GetUsersCommand:
     authenticated_user_id: int
     role_id: int | None
+    plan_id: int | None
     organization_id: int | None
     email: str | None = None
     role_name: str | None = None
@@ -41,6 +42,7 @@ class GetUsersUseCase:
 
         user_page = await self.user_repository.get_users(
             role_id=command.role_id,
+            plan_id=command.plan_id,
             organization_id=command.organization_id,
             email=command.email,
             role_name=command.role_name,
