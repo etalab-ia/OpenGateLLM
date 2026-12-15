@@ -24,7 +24,7 @@ class TestDeleteRole:
         # Assert
         assert result == RoleNotFoundError(id=999999)
 
-    async def test_delete_role_should_delete_role_with_permissions_and_limits(self, repository, db_session):
+    async def test_delete_role_should_delete_role_with_permissions_and_cascade_limits(self, repository, db_session):
         # Arrange
         role = RoleSQLFactory(name="to-delete")
         router = RouterSQLFactory()
@@ -42,10 +42,6 @@ class TestDeleteRole:
         assert delete_result.name == "to-delete"
         assert delete_result.users == 0
         assert delete_result.permissions == [PermissionType.READ_METRIC]
-        assert len(delete_result.limits) == 1
-        assert delete_result.limits[0].router_id == router.id
-        assert delete_result.limits[0].type == LimitType.TPM
-        assert delete_result.limits[0].value == 100
         limits = (await db_session.execute(select(LimitTable).where(LimitTable.role_id == role_id))).all()
         permissions = (await db_session.execute(select(PermissionTable).where(PermissionTable.role_id == role_id))).all()
         assert limits == []

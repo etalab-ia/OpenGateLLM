@@ -33,7 +33,6 @@ class RoleFactory(factory.Factory):
     id = factory.Sequence(lambda n: n + 1)
     name = factory.Faker("bothify", text="role_????")
     permissions = factory.LazyFunction(lambda: random.sample(list(PermissionType), k=random.randint(0, len(PermissionType))))
-    limits = factory.LazyFunction(list)
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 

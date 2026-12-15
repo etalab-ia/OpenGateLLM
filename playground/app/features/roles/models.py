@@ -9,7 +9,6 @@ class Role(Entity):
     permissions_admin: bool | None = None
     permissions_read_metric: bool | None = None
     permissions_provide_models: bool | None = None
-    limits: list[dict] | None = None
     users: int | None = None
     created: str | None = None
     updated: str | None = None

@@ -47,23 +47,21 @@ class TestGetRoleByName:
         # Assert
         assert set(result.permissions) == {PermissionType.ADMIN, PermissionType.READ_METRIC}
 
-    async def test_returns_role_with_limits(self, repository, db_session):
+    async def test_returns_role_without_limits_when_limit_rows_exist(self, repository, db_session):
         # Arrange
         role = RoleSQLFactory()
-        router = RouterSQLFactory()
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=500)
+        LimitSQLFactory(role=role, router=RouterSQLFactory(), type=LimitType.TPM, value=500)
         await db_session.flush()
 
         # Act
         result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
 
         # Assert
-        assert len(result.limits) == 1
-        assert result.limits[0].router_id == router.id
-        assert result.limits[0].type == LimitType.TPM
-        assert result.limits[0].value == 500
+        assert isinstance(result, Role)
+        assert result.id == role.id
+        assert "limits" not in result.model_dump()
 
-    async def test_returns_role_without_permissions_and_limits_when_none_set(self, repository, db_session):
+    async def test_returns_role_without_permissions_when_none_set(self, repository, db_session):
         # Arrange
         role = RoleSQLFactory()
         await db_session.flush()
@@ -73,7 +71,6 @@ class TestGetRoleByName:
 
         # Assert
         assert result.permissions == []
-        assert result.limits == []
 
     async def test_returns_role_with_correct_timestamps(self, repository, db_session):
         # Arrange

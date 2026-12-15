@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 
 from api.domain import SortField, SortOrder
 from api.domain.role import RoleRepository
-from api.domain.role.entities import Limit, PermissionType, Role, RolePage
+from api.domain.role.entities import PermissionType, Role, RolePage
 from api.domain.role.errors import RoleAlreadyExistsError, RoleHasUsersError, RoleNotFoundError
 from api.infrastructure.postgres.decorators import with_lock
 from api.infrastructure.postgres.models import Role as RoleTable
@@ -17,11 +17,7 @@ class PostgresRolesRepository(RoleRepository):
         self.postgres_session = postgres_session
 
     @staticmethod
-    def _row_to_limit(row) -> Limit:
-        return Limit(router_id=row.router_id, type=row.type, value=row.value)
-
-    @staticmethod
-    def _row_to_role(row, *, users: int = 0, permissions: list[PermissionType] | None = None, limits: list[Limit] | None = None) -> Role:
+    def _row_to_role(row, *, users: int = 0, permissions: list[PermissionType] | None = None) -> Role:
         return Role(
             id=row.id,
             name=row.name,
@@ -29,7 +25,6 @@ class PostgresRolesRepository(RoleRepository):
             updated=row.updated,
             users=users,
             permissions=permissions or [],
-            limits=limits or [],
         )
 
     async def get_roles_page(
@@ -83,11 +78,7 @@ class PostgresRolesRepository(RoleRepository):
 
     async def get_role_with_permissions_and_limits_by_id(self, role_id: int) -> Role | RoleNotFoundError:
         users_subquery = select(func.count(UserTable.id)).where(UserTable.role_id == RoleTable.id).correlate(RoleTable).scalar_subquery()
-        statement = (
-            select(RoleTable, users_subquery.label("users"))
-            .options(selectinload(RoleTable.permissions), selectinload(RoleTable.limits))
-            .where(RoleTable.id == role_id)
-        )
+        statement = select(RoleTable, users_subquery.label("users")).options(selectinload(RoleTable.permissions)).where(RoleTable.id == role_id)
         result = await self.postgres_session.execute(statement=statement)
         row = result.one_or_none()
         if row is None:
@@ -97,16 +88,11 @@ class PostgresRolesRepository(RoleRepository):
             role_row,
             users=users_count,
             permissions=[permission.permission for permission in role_row.permissions],
-            limits=[self._row_to_limit(limit) for limit in role_row.limits],
         )
 
     async def get_role_with_permissions_and_limits_by_name(self, role_name: str) -> Role | RoleNotFoundError:
         users_subquery = select(func.count(UserTable.id)).where(UserTable.role_id == RoleTable.id).correlate(RoleTable).scalar_subquery()
-        statement = (
-            select(RoleTable, users_subquery.label("users"))
-            .options(selectinload(RoleTable.permissions), selectinload(RoleTable.limits))
-            .where(RoleTable.name == role_name)
-        )
+        statement = select(RoleTable, users_subquery.label("users")).options(selectinload(RoleTable.permissions)).where(RoleTable.name == role_name)
         result = await self.postgres_session.execute(statement=statement)
         row = result.one_or_none()
         if row is None:
@@ -116,7 +102,6 @@ class PostgresRolesRepository(RoleRepository):
             role_row,
             users=users_count,
             permissions=[permission.permission for permission in role_row.permissions],
-            limits=[self._row_to_limit(limit) for limit in role_row.limits],
         )
 
     @with_lock(namespace="role", key="role.id")
@@ -139,11 +124,11 @@ class PostgresRolesRepository(RoleRepository):
             return RoleAlreadyExistsError(name=role.name)
         if row is None:
             return RoleNotFoundError(id=role.id)
-        return self._row_to_role(row, permissions=role.permissions, limits=role.limits)
+        return self._row_to_role(row, permissions=role.permissions)
 
     @with_lock(namespace="role", key="role_id")
     async def delete_role(self, role_id: int) -> Role | RoleHasUsersError | RoleNotFoundError:
-        # retrieve the role first to return permissions and limits
+        # retrieve the role first to return permissions
         result = await self.get_role_with_permissions_and_limits_by_id(role_id=role_id)
         match result:
             case RoleNotFoundError():
