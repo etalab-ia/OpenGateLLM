@@ -85,6 +85,19 @@ FORWARD_SCENARIOS = [
         provider_kwargs={"model_hosting_zone": HostingZone.FRA},
     ),
     ForwardScenario(
+        name="responses",
+        url=f"/v1{EndpointRoute.RESPONSES}",
+        router_type=RouterType.TEXT_GENERATION,
+        provider_type=ProviderType.VLLM,
+        provider_path="/v1/chat/completions",
+        build_response=lambda: httpx.Response(
+            VllmChatCompletionsResponseFactory._status_code,
+            json=VllmChatCompletionsResponseFactory(),
+        ),
+        request_body={"model": ROUTER_NAME, "input": [{"role": "user", "content": "Hello."}]},
+        provider_kwargs={"model_hosting_zone": HostingZone.FRA},
+    ),
+    ForwardScenario(
         name="chat-stream",
         url=f"/v1{EndpointRoute.CHAT_COMPLETIONS}",
         router_type=RouterType.TEXT_GENERATION,
