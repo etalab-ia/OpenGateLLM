@@ -9,12 +9,12 @@ from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import ProjectNotFoundHTTPException, UnauthorizedActionHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute
-from api.infrastructure.fastapi.schemas.organizations import ProjectResponse
+from api.infrastructure.fastapi.schemas.projects import ProjectResponse
 from api.use_cases.admin.projects import GetOneProjectCommand, GetOneProjectUseCase, GetOneProjectUseCaseSuccess
 
 
 @router.get(
-    path=EndpointRoute.ADMIN_ORGANIZATION_PROJECTS + "/{project_id}",
+    path=EndpointRoute.ADMIN_PROJECTS + "/{project_id}",
     dependencies=[Security(dependency=AccessController())],
     status_code=200,
     responses=get_documentation_responses([ProjectNotFoundHTTPException, UnauthorizedActionHTTPException]),

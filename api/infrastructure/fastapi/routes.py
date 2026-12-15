@@ -15,6 +15,7 @@ class RouterName(StrEnum):
     MONITORING = ("monitoring", "api.infrastructure.fastapi.endpoints.health")
     OCR = ("ocr", "api.infrastructure.fastapi.endpoints.ocr")
     ORGANIZATIONS = ("organizations", "api.infrastructure.fastapi.endpoints.organizations")
+    PROJECTS = ("projects", "api.infrastructure.fastapi.endpoints.projects")
     RERANK = ("rerank", "api.infrastructure.fastapi.endpoints.rerank")
     USAGE = ("usage", "api.infrastructure.fastapi.endpoints.usage")
 
@@ -28,8 +29,8 @@ class RouterName(StrEnum):
 
 class EndpointRoute(StrEnum):
     ADMIN_ORGANIZATIONS = "/admin/organizations"
-    ADMIN_ORGANIZATION_PROJECTS = "/admin/organizations/{organization_id}/projects"
     ADMIN_PLANS = "/admin/plans"
+    ADMIN_PROJECTS = "/admin/organizations/{organization_id}/projects"
     ADMIN_PROVIDERS = "/admin/providers"
     ADMIN_ROLES = "/admin/roles"
     ADMIN_ROUTERS = "/admin/routers"
@@ -51,6 +52,6 @@ class EndpointRoute(StrEnum):
     MODELS = "/models"
     OCR = "/ocr"
     ORGANIZATIONS_ME = "/organizations/me"
-    ORGANIZATIONS_PROJECTS = "/organizations/projects"
+    PROJECTS = "/organizations/projects"
     RERANK = "/rerank"
     USAGE = "/usage"

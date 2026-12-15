@@ -1,50 +1,56 @@
 from unittest.mock import create_autospec
 
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
 import pytest
 import pytest_asyncio
 
-from api.dependencies import get_one_project_use_case_factory
+from api.dependencies import get_my_project_use_case_factory
 from api.domain.project.errors import ProjectNotFoundError, UserCannotReadProjectError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import ProjectSQLFactory, UserSQLFactory
-from api.use_cases.admin.projects import GetOneProjectUseCase
+from api.use_cases.organizations import GetMyProjectUseCase
 
 
-def _url(organization_id: int, project_id: int) -> str:
-    return f"/v1{EndpointRoute.ADMIN_ORGANIZATION_PROJECTS.format(organization_id=organization_id)}/{project_id}"
+def _url(project_id: int) -> str:
+    return f"/v1{EndpointRoute.PROJECTS}/{project_id}"
 
 
 @pytest.fixture
-def mock_get_one_project_use_case(app):
-    mock_use_case = create_autospec(GetOneProjectUseCase, instance=True, spec_set=True)
-    app.dependency_overrides[get_one_project_use_case_factory] = lambda: mock_use_case
+def mock_get_my_project_use_case(app):
+    mock_use_case = create_autospec(GetMyProjectUseCase, instance=True, spec_set=True)
+    app.dependency_overrides[get_my_project_use_case_factory] = lambda: mock_use_case
     return mock_use_case
 
 
 @pytest.fixture
-def admin_user(db_session):
-    return UserSQLFactory()
+def member(db_session):
+    return UserSQLFactory(regular_user=True)
 
 
 @pytest_asyncio.fixture
-async def admin_key(db_session, admin_user):
-    return await create_key(db_session, name="admin_key", user=admin_user)
+async def member_key(db_session, member):
+    return await create_key(db_session, name="member_key", user=member, never_expires=True)
 
 
 @pytest.mark.asyncio(loop_scope="session")
-class TestGetOneOrganizationProject:
-    async def test_should_return_the_project_when_the_user_is_platform_admin(
-        self, client: AsyncClient, db_session, grant_platform_admin, admin_user, admin_key
+class TestGetProject:
+    async def test_should_return_the_project_when_the_user_is_a_member_of_its_organization(
+        self, client: AsyncClient, db_session, openfga_client, member, member_key
     ):
         # Arrange
         project = ProjectSQLFactory(name="my-project")
         await db_session.flush()
-        await grant_platform_admin(admin_user.id)
+        await openfga_client.write_tuples(
+            [
+                ClientTuple(user=f"user:{member.id}", relation="user", object=f"organization:{project.organization_id}"),
+                ClientTuple(user=f"organization:{project.organization_id}", relation="organization", object=f"project:{project.id}"),
+            ]
+        )
 
         # Act
-        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {admin_key.token}"})
+        response = await client.get(url=_url(project.id), headers={"Authorization": f"Bearer {member_key.token}"})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -57,18 +63,19 @@ class TestGetOneOrganizationProject:
         assert isinstance(data["updated"], int)
 
     @pytest.mark.usefixtures("openfga_client")
-    async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
+    async def test_should_return_403_when_the_user_is_not_a_member_of_the_project_organization(
+        self, client: AsyncClient, db_session, member, member_key
+    ):
         # Arrange
         project = ProjectSQLFactory()
-        regular_user = UserSQLFactory(regular_user=True)
-        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+        await db_session.flush()
 
         # Act
-        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=_url(project.id), headers={"Authorization": f"Bearer {member_key.token}"})
 
         # Assert
         assert response.status_code == 403, response.text
-        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
+        assert response.json().get("detail") == f"User {member.id} is not allowed to perform this action."
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
@@ -81,7 +88,7 @@ class TestGetOneOrganizationProject:
     @pytest.mark.usefixtures("db_session")
     async def test_should_reject_an_unauthenticated_request(self, client: AsyncClient, headers, expected_status, expected_detail):
         # Act
-        response = await client.get(url=_url(1, 1), headers=headers)
+        response = await client.get(url=_url(1), headers=headers)
 
         # Assert
         assert response.status_code == expected_status
@@ -89,7 +96,7 @@ class TestGetOneOrganizationProject:
 
 
 @pytest.mark.asyncio(loop_scope="session")
-class TestGetOneOrganizationProjectErrorMapping:
+class TestGetProjectErrorMapping:
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
         [
@@ -98,13 +105,13 @@ class TestGetOneOrganizationProjectErrorMapping:
         ],
     )
     async def test_error_maps_to_correct_http_status(
-        self, client: AsyncClient, admin_key, mock_get_one_project_use_case, use_case_result, expected_status, expected_detail
+        self, client: AsyncClient, member_key, mock_get_my_project_use_case, use_case_result, expected_status, expected_detail
     ):
         # Arrange
-        mock_get_one_project_use_case.execute.return_value = use_case_result
+        mock_get_my_project_use_case.execute.return_value = use_case_result
 
         # Act
-        response = await client.get(url=_url(1, 999), headers={"Authorization": f"Bearer {admin_key.token}"})
+        response = await client.get(url=_url(999), headers={"Authorization": f"Bearer {member_key.token}"})
 
         # Assert
         assert response.status_code == expected_status
