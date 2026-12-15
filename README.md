@@ -185,7 +185,7 @@
 | api/infrastructure/fastapi/schemas/usage.py                                                                     |       16 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/\_httpauthssosessionvalidator.py                                                        |       21 |        0 |        6 |        0 |    100.00% |           |
 | api/infrastructure/http/\_httpprovideradapterbuilder.py                                                         |       35 |        0 |        2 |        0 |    100.00% |           |
-| api/infrastructure/http/\_httpproviderclient.py                                                                 |       90 |        6 |       28 |        7 |     88.98% |29-\>32, 35-\>38, 79-\>86, 91, 99-\>102, 105-\>108, 122, 124-\>exit, 135, 139, 141-142 |
+| api/infrastructure/http/\_httpproviderclient.py                                                                 |       91 |        6 |       28 |        7 |     89.08% |29-\>32, 35-\>38, 79-\>86, 92, 100-\>103, 106-\>109, 123, 125-\>exit, 136, 140, 142-143 |
 | api/infrastructure/http/\_httpproviderrequest.py                                                                |        5 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/\_httpproviderresponse.py                                                               |        4 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/http/adapters/\_httpprovideradapter.py                                                       |       28 |        0 |        2 |        1 |     96.67% |   30-\>33 |
@@ -315,7 +315,7 @@
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       69 |        2 |       22 |        1 |     96.70% |     52-54 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **9739** |  **528** | **1822** |  **212** | **92.96%** |           |
+| **TOTAL**                                                                                                       | **9740** |  **528** | **1822** |  **212** | **92.96%** |           |
 
 
 ## Setup coverage badge
