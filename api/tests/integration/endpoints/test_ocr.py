@@ -27,7 +27,7 @@ from api.infrastructure.postgres.models import Usage as UsageTable
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_ocr_responses
 from api.tests.integration.factories.mistral import MistralOcrResponseFactory
-from api.tests.integration.factories.sql import LimitSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
 from api.tests.integration.globalcontext import override_global_context
 
 URL = f"/v1{EndpointRoute.OCR}"
@@ -106,8 +106,7 @@ class TestCreateOCR:
             providers__url=DEFAULT_PROVIDER_URL,
             providers__model_hosting_zone=HostingZone.FRA,
         )
-        for limit_type, value in limits.items():
-            LimitSQLFactory(role=self.user.role, router=router, type=limit_type, value=value)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in LimitType})
         await db_session.flush()
         return router
 

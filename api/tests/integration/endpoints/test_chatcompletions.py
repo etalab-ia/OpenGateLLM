@@ -19,7 +19,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import TextNotTokenizableHT
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_chat_completions_responses, mock_chat_completions_stream
-from api.tests.integration.factories.sql import LimitSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
 from api.tests.integration.factories.vllm import VllmChatCompletionsResponseFactory
 from api.tests.integration.globalcontext import override_global_context
 
@@ -127,8 +127,7 @@ class TestCreateChatCompletions:
 
     async def _create_router_with_limits(self, db_session, limits: dict[LimitType, int]):
         router = await self._create_router(db_session)
-        for limit_type, value in limits.items():
-            LimitSQLFactory(role=self.user.role, router=router, type=limit_type, value=value)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in LimitType})
         await db_session.flush()
         return router
 
