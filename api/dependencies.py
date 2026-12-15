@@ -19,7 +19,7 @@ from api.domain.provider import (
     ProviderClient,
     ProviderRepository,
 )
-from api.domain.role import LimitRepository, PermissionRepository, RoleAuthorization
+from api.domain.role import PermissionRepository, RoleAuthorization
 from api.domain.router import RouterAuthorization, RouterConcurrencyLimiter, RouterRateLimiter, RouterWaitingQueue
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.user import AuthenticatedUserQuery, UserAuthorization, UserPasswordEncoder
@@ -46,7 +46,6 @@ from api.infrastructure.postgres import (
     AutocommitSession,
     PostgresAuthenticatedUserQuery,
     PostgresKeyRepository,
-    PostgresLimitRepository,
     PostgresModelQuery,
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
@@ -263,10 +262,6 @@ def _role_repository(session: AsyncSession) -> PostgresRolesRepository:
 
 def _router_repository(session: AsyncSession) -> PostgresRouterRepository:
     return PostgresRouterRepository(postgres_session=session)
-
-
-def _limit_repository(session: AsyncSession) -> LimitRepository:
-    return PostgresLimitRepository(postgres_session=session)
 
 
 def _permission_repository(session: AsyncSession) -> PermissionRepository:

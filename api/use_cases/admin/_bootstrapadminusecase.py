@@ -9,7 +9,7 @@ from api.domain.plan.entities import Plan
 from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project
-from api.domain.role import LimitRepository, PermissionRepository, RoleRepository
+from api.domain.role import PermissionRepository, RoleRepository
 from api.domain.role.entities import PermissionType, Role
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
 from api.domain.user import BootstrapAuthorization, UserPasswordEncoder, UserRepository
@@ -51,7 +51,6 @@ class BootstrapAdminUseCase:
         self,
         role_repository: RoleRepository,
         permission_repository: PermissionRepository,
-        limit_repository: LimitRepository,
         user_repository: UserRepository,
         organization_repository: OrganizationRepository,
         project_repository: ProjectRepository,
@@ -63,7 +62,6 @@ class BootstrapAdminUseCase:
     ):
         self.role_repository = role_repository
         self.permission_repository = permission_repository
-        self.limit_repository = limit_repository
         self.user_repository = user_repository
         self.organization_repository = organization_repository
         self.project_repository = project_repository

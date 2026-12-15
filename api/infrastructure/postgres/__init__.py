@@ -1,7 +1,6 @@
 from ._autocommitsession import AutocommitSession, TransactionRequiredError
 from ._postgresauthenticateduserquery import PostgresAuthenticatedUserQuery
 from ._postgreskeyrepository import PostgresKeyRepository
-from ._postgreslimitrepository import PostgresLimitRepository
 from ._postgresmodelquery import PostgresModelQuery
 from ._postgresorganizationrepository import PostgresOrganizationRepository
 from ._postgrespermissionrepository import PostgresPermissionRepository
@@ -18,7 +17,6 @@ __all__ = [
     "TransactionRequiredError",
     "PostgresAuthenticatedUserQuery",
     "PostgresKeyRepository",
-    "PostgresLimitRepository",
     "PostgresModelQuery",
     "PostgresOrganizationRepository",
     "PostgresPlanRepository",
