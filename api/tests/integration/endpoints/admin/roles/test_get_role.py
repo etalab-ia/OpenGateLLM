@@ -5,11 +5,11 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import get_one_role_use_case_factory
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, PermissionSQLFactory, RoleSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PermissionSQLFactory, RoleSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROLES}"
 
@@ -22,9 +22,7 @@ class TestGetRole:
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
     async def test_should_return_the_role_when_the_user_is_allowed_to_read_it(self, client: AsyncClient, db_session, grant_platform_admin):
-        router = RouterSQLFactory()
         role = RoleSQLFactory(name="my-role")
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=100)
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
