@@ -20,6 +20,7 @@ from api.tests.integration.factories.sql import (
     PlanSQLFactory,
     ProjectSQLFactory,
     ProviderSQLFactory,
+    RoleSQLFactory,
     RouterAliasSQLFactory,
     RouterSQLFactory,
     UsageSQLFactory,
@@ -131,31 +132,34 @@ def test_should_give_a_default_project_to_every_organization_without_one(alembic
         ("without project", "Default project", True),
     ]
 
+
 def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_config, empty_database):
     # Arrange
     command.upgrade(alembic_config, "80875d6c87ca")
     with empty_database.begin() as connection:
         connection.execute(text("INSERT INTO plan (name, created, updated) VALUES ('role_c', now(), now())"))
-        organization_id = connection.execute(text("INSERT INTO organization (name, created, updated) VALUES ('org', now(), now()) RETURNING id")).scalar()
+        organization_id = connection.execute(
+            text("INSERT INTO organization (name, created, updated) VALUES ('org', now(), now()) RETURNING id")
+        ).scalar()
         role_a, role_b, role_c = (
             connection.execute(text("INSERT INTO role (name, created, updated) VALUES (:name, now(), now()) RETURNING id"), {"name": name}).scalar()
             for name in ("role_a", "role_b", "role_c")
         )
         user_id = connection.execute(
-            text(
-                'INSERT INTO "user" (email, role_id, organization_id, priority) VALUES (\'owner@test\', :role, :org, 0) RETURNING id'
-            ),
+            text("INSERT INTO \"user\" (email, role_id, organization_id, priority) VALUES ('owner@test', :role, :org, 0) RETURNING id"),
             {"role": role_a, "org": organization_id},
         ).scalar()
         router_1, router_2 = (
             connection.execute(
-                text("INSERT INTO router (user_id, name, type, cost_prompt_tokens, cost_completion_tokens, created, updated) VALUES (:user, :name, 'TEXT_GENERATION', 0, 0, now(), now()) RETURNING id"),
+                text(
+                    "INSERT INTO router (user_id, name, type, cost_prompt_tokens, cost_completion_tokens, created, updated) VALUES (:user, :name, 'TEXT_GENERATION', 0, 0, now(), now()) RETURNING id"
+                ),
                 {"user": user_id, "name": name},
             ).scalar()
             for name in ("router_1", "router_2")
         )
         connection.execute(
-            text("INSERT INTO \"limit\" (role_id, router_id, type, value, created) VALUES (:role, :router, :type, :value, now())"),
+            text('INSERT INTO "limit" (role_id, router_id, type, value, created) VALUES (:role, :router, :type, :value, now())'),
             [
                 {"role": role_a, "router": router_1, "type": "TPM", "value": 100},
                 {"role": role_a, "router": router_1, "type": "RPM", "value": 10},
@@ -182,7 +186,9 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
             )
         ).all()
         user_plans = connection.execute(
-            text('SELECT u.email, plan.name, role.name FROM "user" u JOIN plan ON plan.id = u.plan_id JOIN role ON role.id = u.role_id ORDER BY u.email')
+            text(
+                'SELECT u.email, plan.name, role.name FROM "user" u JOIN plan ON plan.id = u.plan_id JOIN role ON role.id = u.role_id ORDER BY u.email'
+            )
         ).all()
         is_nullable = connection.execute(
             text("SELECT is_nullable FROM information_schema.columns WHERE table_name = 'user' AND column_name = 'plan_id'")
@@ -224,6 +230,33 @@ def test_should_bound_the_priority_and_reset_it_when_users_already_have_one(alem
     for out_of_range_priority in (0, 11):
         with pytest.raises(IntegrityError, match="user_priority_check"), empty_database.begin() as connection:
             connection.execute(insert_with_priority, {"email": "rejected@test", "priority": out_of_range_priority, **references})
+
+def test_should_refill_the_role_limits_from_the_plan_named_like_the_role_when_dropping_the_limit_table_is_rolled_back(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "head")
+    with Session(empty_database) as session, bind_sql_factories(session):
+        router = RouterSQLFactory(name="router_1")
+        role = RoleSQLFactory(name="role_a")
+        PlanPolicySQLFactory(plan=PlanSQLFactory(name="role_a"), router=router, tpm=100, tpd=None, rpm=10, rpd=0)
+        PlanPolicySQLFactory(plan=PlanSQLFactory(name="not_a_role"), router=router)
+        session.commit()
+        role_id = role.id
+
+    # Act
+    command.downgrade(alembic_config, "ec25b02dc103")
+
+    # Assert
+    with empty_database.connect() as connection:
+        limits = connection.execute(
+            text('SELECT l.role_id, r.name, l.type::text, l.value FROM "limit" l JOIN router r ON r.id = l.router_id ORDER BY l.type')
+        ).all()
+
+    assert limits == [
+        (role_id, "router_1", "TPM", 100),
+        (role_id, "router_1", "TPD", None),
+        (role_id, "router_1", "RPM", 10),
+        (role_id, "router_1", "RPD", 0),
+    ]
 
 
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):
