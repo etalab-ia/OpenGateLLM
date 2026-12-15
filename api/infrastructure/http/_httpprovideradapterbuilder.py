@@ -26,6 +26,8 @@ from api.infrastructure.http.adapters.ocr.mistral import MistralOcrAdapter
 from api.infrastructure.http.adapters.rerank.albert import AlbertRerankAdapter
 from api.infrastructure.http.adapters.rerank.tei import TeiRerankAdapter
 from api.infrastructure.http.adapters.rerank.vllm import VllmRerankAdapter
+from api.infrastructure.http.adapters.responses.openai import OpenaiResponsesAdapter
+from api.infrastructure.http.adapters.responses.vllm import VllmResponsesAdapter
 
 
 class HttpProviderAdapterBuilder:
@@ -66,6 +68,10 @@ class HttpProviderAdapterBuilder:
             ProviderType.ALBERT: AlbertRerankAdapter,
             ProviderType.TEI: TeiRerankAdapter,
             ProviderType.VLLM: VllmRerankAdapter,
+        },
+        ProviderEndpoint.RESPONSES: {
+            ProviderType.OPENAI: OpenaiResponsesAdapter,
+            ProviderType.VLLM: VllmResponsesAdapter,
         },
     }
 

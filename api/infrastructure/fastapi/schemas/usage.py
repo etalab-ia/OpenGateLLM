@@ -14,6 +14,7 @@ class EndpointUsage(StrEnum):
     EMBEDDINGS = f"/v1{EndpointRoute.EMBEDDINGS}"
     OCR = f"/v1{EndpointRoute.OCR}"
     RERANK = f"/v1{EndpointRoute.RERANK}"
+    RESPONSES = f"/v1{EndpointRoute.RESPONSES}"
     SEARCH = "/v1/search"
 
 
