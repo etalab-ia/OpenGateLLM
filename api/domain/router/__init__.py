@@ -3,7 +3,6 @@ from ._routerconcurrencylimiter import (
     ProviderLimitsCannotBeEnforced,
     ProviderReservation,
     ProviderReservationRefused,
-    ProviderReservationResult,
     RouterConcurrencyLimiter,
 )
 from ._routerratelimiter import RouterRateLimiter
@@ -14,7 +13,6 @@ __all__ = [
     "ProviderLimitsCannotBeEnforced",
     "ProviderReservation",
     "ProviderReservationRefused",
-    "ProviderReservationResult",
     "RouterAuthorization",
     "RouterConcurrencyLimiter",
     "RouterWaitingQueue",

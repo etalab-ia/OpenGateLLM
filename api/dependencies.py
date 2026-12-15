@@ -91,7 +91,7 @@ from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
 from api.use_cases.organizations import GetMyOrganizationUseCase
 from api.use_cases.reranks import CreateRerankUseCase
-from api.use_cases.services import ProviderCapabilitiesProbe
+from api.use_cases.services import ProviderCapabilitiesProbe, ProviderReserver
 from api.use_cases.usage import GetUsagesUseCase
 
 
@@ -165,6 +165,14 @@ def _router_concurrency_limiter(redis_client: Redis = Depends(get_redis_client))
 
 def _router_waiting_queue(redis_client: Redis = Depends(get_redis_client)) -> RouterWaitingQueue:
     return RedisRouterWaitingQueue(redis_client=redis_client)
+
+
+def _provider_reserver(redis_client: Redis = Depends(get_redis_client)) -> ProviderReserver:
+    return ProviderReserver(
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
+        random_generator=random.Random(),
+    )
 
 
 def _provider_capabilities_probe(provider_client: ProviderClient = Depends(_provider_client)) -> ProviderCapabilitiesProbe:
@@ -304,13 +312,11 @@ def create_audio_transcriptions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
-        router_waiting_queue=_router_waiting_queue(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
         audio_file_size_limit=configuration.settings.audio_file_size_limit,
     )
 
@@ -330,13 +336,11 @@ def create_chat_completions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
-        router_waiting_queue=_router_waiting_queue(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -408,13 +412,11 @@ def create_embeddings_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
-        router_waiting_queue=_router_waiting_queue(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -501,13 +503,11 @@ def create_ocr_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
-        router_waiting_queue=_router_waiting_queue(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -640,13 +640,11 @@ def create_rerank_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
-        router_waiting_queue=_router_waiting_queue(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
