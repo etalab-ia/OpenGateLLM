@@ -5,7 +5,6 @@ from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.postgres import PostgresAuthenticatedUserQuery
 from api.tests.integration.factories.sql import (
-    LimitSQLFactory,
     PermissionSQLFactory,
     PlanPolicySQLFactory,
     PlanSQLFactory,
@@ -54,21 +53,6 @@ class TestGetAuthenticatedUserById:
             (router.id, LimitType.RPM, 10),
             (router.id, LimitType.RPD, 0),
         }
-
-    async def test_should_ignore_role_limits_when_plan_has_no_policy(self, query, db_session):
-        # Arrange
-        role = RoleSQLFactory()
-        router = RouterSQLFactory()
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=100)
-        user = UserSQLFactory(role=role)
-        await db_session.flush()
-
-        # Act
-        result = await query.get_user_by_id(user_id=user.id)
-
-        # Assert
-        assert result.limits == []
-        assert result.can_access_router(router.id) is False
 
     async def test_should_return_different_limits_when_same_role_different_plans(self, query, db_session):
         # Arrange

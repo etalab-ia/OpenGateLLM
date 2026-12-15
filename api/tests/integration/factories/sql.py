@@ -7,10 +7,9 @@ from factory.alchemy import SQLAlchemyModelFactory
 from faker import Faker
 
 from api.domain.provider.entities import HostingZone, ProviderType
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.domain.router.entities import RouterType
 from api.infrastructure.postgres.models import (
-    Limit,
     Organization,
     Permission,
     Plan,
@@ -70,12 +69,6 @@ class RoleSQLFactory(BaseSQLFactory):
         if extracted:
             for permission in extracted:
                 PermissionSQLFactory(role=self, permission=permission)
-
-    @factory.post_generation
-    def limits(self, create, extracted, **kwargs):
-        if extracted:
-            for limit in extracted:
-                LimitSQLFactory(role=self, **limit)
 
     class Params:
         admin = factory.Trait(
@@ -241,20 +234,6 @@ class ProviderSQLFactory(BaseSQLFactory):
     vector_size = factory.Faker("random_element", elements=[384, 768, 1024, 1536, 3072])
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-
-
-class LimitSQLFactory(BaseSQLFactory):
-    class Meta:
-        model = Limit
-        sqlalchemy_session_persistence = "flush"
-
-    id = None
-    type = fuzzy.FuzzyChoice([LimitType.TPM, LimitType.TPD, LimitType.RPM, LimitType.RPD])
-    value = fuzzy.FuzzyInteger(100, 10000)
-    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-
-    role = factory.SubFactory(RoleSQLFactory)
-    router = factory.SubFactory(RouterSQLFactory)
 
 
 class PlanPolicySQLFactory(BaseSQLFactory):

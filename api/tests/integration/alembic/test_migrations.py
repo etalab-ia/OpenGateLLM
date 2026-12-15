@@ -15,7 +15,6 @@ from api.domain.role.entities import PermissionType
 from api.infrastructure.postgres.models import Base
 from api.tests.integration.factories.sql import (
     KeySQLFactory,
-    LimitSQLFactory,
     PermissionSQLFactory,
     PlanPolicySQLFactory,
     PlanSQLFactory,
@@ -248,7 +247,6 @@ def _insert_a_row_in_every_table(engine: Engine) -> None:
         ProjectSQLFactory(organization=user.organization)
         for permission in PermissionType:
             PermissionSQLFactory(role=user.role, permission=permission)
-        LimitSQLFactory(role=user.role, router=router)
         PlanPolicySQLFactory(plan=PlanSQLFactory(), router=router)
         UsageSQLFactory(user=user, token_id=key.id, router_id=router.id, provider_id=provider.id)
         session.commit()
