@@ -21,9 +21,6 @@ class ProviderLimitsCannotBeEnforced:
     pass
 
 
-type ProviderReservationResult = ProviderReservation | ProviderReservationRefused
-
-
 class RouterConcurrencyLimiter(ABC):
     @abstractmethod
     async def read_loads(self, providers: list[Provider]) -> ProviderLoads | ProviderLimitsCannotBeEnforced:
