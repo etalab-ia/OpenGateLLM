@@ -78,7 +78,7 @@ class BootstrapAdminUseCase:
                 await self.bootstrap_authorization.grant_platform_admin(user_id=user.id)
                 return BootstrapAdminUseCaseSkipped(user_id=user.id, email=user.email, role_id=user.role_id)
 
-        result = await self.role_repository.get_role_with_permissions_and_limits_by_name(role_name=self.BOOTSTRAP_ADMIN_ROLE_NAME)
+        result = await self.role_repository.get_role_with_permissions_by_name(role_name=self.BOOTSTRAP_ADMIN_ROLE_NAME)
         match result:
             case Role() as role:
                 if PermissionType.ADMIN not in role.permissions:

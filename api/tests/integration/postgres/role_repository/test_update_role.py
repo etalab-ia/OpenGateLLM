@@ -17,7 +17,7 @@ class TestUpdateRole:
         # Arrange
         sql_role = RoleSQLFactory(name="original-name", permissions=[PermissionType.READ_METRIC])
         await db_session.flush()
-        role = await repository.get_role_with_permissions_and_limits_by_id(role_id=sql_role.id)
+        role = await repository.get_role_with_permissions_by_id(role_id=sql_role.id)
         updated_role = role.model_copy(update={"name": "updated-name", "permissions": []})
 
         # Act
@@ -34,7 +34,7 @@ class TestUpdateRole:
         RoleSQLFactory(name="taken-name")
         sql_role = RoleSQLFactory(name="other-name")
         await db_session.flush()
-        role = await repository.get_role_with_permissions_and_limits_by_id(role_id=sql_role.id)
+        role = await repository.get_role_with_permissions_by_id(role_id=sql_role.id)
         conflicting_role = role.model_copy(update={"name": "taken-name"})
 
         # Act
@@ -48,7 +48,7 @@ class TestUpdateRole:
         # Arrange
         sql_role = RoleSQLFactory()
         await db_session.flush()
-        domain_role = await repository.get_role_with_permissions_and_limits_by_id(role_id=sql_role.id)
+        domain_role = await repository.get_role_with_permissions_by_id(role_id=sql_role.id)
         non_existent_role = domain_role.model_copy(update={"id": 999999})
 
         # Act

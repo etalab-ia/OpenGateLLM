@@ -21,7 +21,7 @@ class TestGetRoleByName:
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert isinstance(result, Role)
@@ -30,7 +30,7 @@ class TestGetRoleByName:
 
     async def test_should_return_role_not_found_when_role_does_not_exist(self, repository, db_session):
         # Act & Assert
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name="missing-role")
+        result = await repository.get_role_with_permissions_by_name(role_name="missing-role")
 
         assert result == RoleNotFoundError(name="missing-role")
 
@@ -42,7 +42,7 @@ class TestGetRoleByName:
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert set(result.permissions) == {PermissionType.ADMIN, PermissionType.READ_METRIC}
@@ -53,7 +53,7 @@ class TestGetRoleByName:
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert result.permissions == []
@@ -64,7 +64,7 @@ class TestGetRoleByName:
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert isinstance(result.created, datetime)

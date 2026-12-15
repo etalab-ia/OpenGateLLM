@@ -30,7 +30,7 @@ class TestGetOneRoleUseCase:
     async def test_should_return_the_role_when_the_user_is_allowed_and_the_role_exists(self, use_case, mock_role_repository, mock_role_authorization):
         # Arrange
         role = RoleFactory(id=42)
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = role
+        mock_role_repository.get_role_with_permissions_by_id.return_value = role
         command = GetOneRoleCommand(authenticated_user_id=1, role_id=42)
 
         # Act
@@ -40,7 +40,7 @@ class TestGetOneRoleUseCase:
         assert isinstance(result, GetOneRoleUseCaseSuccess)
         assert result.role == role
         mock_role_authorization.can_read_role.assert_awaited_once_with(user_id=1, role_id=42)
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.assert_awaited_once_with(role_id=42)
+        mock_role_repository.get_role_with_permissions_by_id.assert_awaited_once_with(role_id=42)
 
     @pytest.mark.asyncio
     async def test_should_return_an_error_without_reading_anything_when_the_user_is_not_allowed(
@@ -55,12 +55,12 @@ class TestGetOneRoleUseCase:
 
         # Assert
         assert result == UserCannotReadRoleError(user_id=1)
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.assert_not_awaited()
+        mock_role_repository.get_role_with_permissions_by_id.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_return_role_not_found_error_when_the_role_does_not_exist(self, use_case, mock_role_repository):
         # Arrange
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = RoleNotFoundError(id=99)
+        mock_role_repository.get_role_with_permissions_by_id.return_value = RoleNotFoundError(id=99)
         command = GetOneRoleCommand(authenticated_user_id=1, role_id=99)
 
         # Act
@@ -68,4 +68,4 @@ class TestGetOneRoleUseCase:
 
         # Assert
         assert result == RoleNotFoundError(id=99)
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.assert_awaited_once_with(role_id=99)
+        mock_role_repository.get_role_with_permissions_by_id.assert_awaited_once_with(role_id=99)

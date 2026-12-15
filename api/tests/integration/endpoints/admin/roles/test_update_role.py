@@ -48,6 +48,23 @@ class TestUpdateRole:
         assert data["permissions"] == [PermissionType.PROVIDE_MODELS]
         assert "limits" not in data
 
+    async def test_should_ignore_limits_when_the_body_still_sends_them(self, client: AsyncClient, db_session, grant_platform_admin):
+        # Arrange
+        role = RoleSQLFactory()
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
+
+        # Act
+        response = await client.patch(
+            url=f"{URL}/{role.id}",
+            headers={"Authorization": f"Bearer {self.key.token}"},
+            json=_valid_body(limits=[{"router_id": 1, "type": "rpm", "value": 10}]),
+        )
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert "limits" not in response.json()
+
     async def test_should_clear_permissions_when_they_are_sent_as_an_empty_list(self, client: AsyncClient, db_session, grant_platform_admin):
         role = RoleSQLFactory()
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
