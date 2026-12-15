@@ -393,6 +393,14 @@ class WrongModelTypeHTTPException(HTTPException):
         super().__init__(status_code=422, detail=f"Model has wrong type. Expected: {expected_type}. Actual: {actual_type}.")
 
 
+class UnsupportedResponsesParametersHTTPException(HTTPException):
+    status_code = 422
+    detail = "(Currently) Unsupported parameters for v1/responses endpoint: {unsupported_params}."
+
+    def __init__(self, unsupported_params: list[str]) -> None:
+        super().__init__(status_code=422, detail=f"(Currently) Unsupported parameters for v1/responses endpoint: {unsupported_params}.")
+
+
 # 424
 class ProviderNotReachableHTTPException(HTTPException):
     status_code = 424
