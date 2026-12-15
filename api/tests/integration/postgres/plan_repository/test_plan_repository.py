@@ -1,10 +1,10 @@
 import pytest
 
 from api.domain.plan.entities import Plan, PlanPolicy
-from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
+from api.domain.plan.errors import PlanAlreadyExistsError, PlanHasUsersError, PlanNotFoundError
 from api.domain.router.errors import RouterNotFoundError
 from api.infrastructure.postgres import PostgresPlanRepository
-from api.tests.integration.factories.sql import PlanPolicySQLFactory, PlanSQLFactory, RouterSQLFactory
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, PlanSQLFactory, RouterSQLFactory, UserSQLFactory
 
 
 @pytest.fixture
@@ -61,7 +61,29 @@ class TestCreatePlan:
 
         # Assert
         assert result == RouterNotFoundError(id=999999)
-        assert (await repository.get_plans_page()).total == 0
+        assert await repository.get_plan_by_name(name="orphan") == PlanNotFoundError(name="orphan")
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestGetPlanByName:
+    async def test_returns_plan_when_name_exists(self, repository, db_session):
+        # Arrange
+        plan = PlanSQLFactory(name="by-name")
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_plan_by_name(name="by-name")
+
+        # Assert
+        assert isinstance(result, Plan)
+        assert result.id == plan.id
+
+    async def test_returns_plan_not_found_error_when_name_does_not_exist(self, repository):
+        # Act
+        result = await repository.get_plan_by_name(name="missing")
+
+        # Assert
+        assert result == PlanNotFoundError(name="missing")
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -212,6 +234,18 @@ class TestDeletePlan:
 
         # Assert
         assert result == PlanNotFoundError(id=999999)
+
+    async def test_should_return_plan_has_users_error_when_users_still_hold_the_plan(self, repository, db_session):
+        # Arrange
+        plan = PlanSQLFactory(name="plan-with-users")
+        UserSQLFactory(plan=plan)
+        await db_session.flush()
+
+        # Act
+        result = await repository.delete_plan(plan_id=plan.id)
+
+        # Assert
+        assert result == PlanHasUsersError(id=plan.id)
 
 
 @pytest.mark.asyncio(loop_scope="session")

@@ -165,6 +165,14 @@ class PlanNotFoundHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=detail)
 
 
+class PlanHasUsersHTTPException(HTTPException):
+    status_code = 409
+    detail = "Plan {plan_id} still has users and cannot be removed."
+
+    def __init__(self, plan_id: int) -> None:
+        super().__init__(status_code=409, detail=f"Plan {plan_id} still has users and cannot be removed.")
+
+
 class RoleNotFoundHTTPException(HTTPException):
     status_code = 404
     detail = "Role {role_id}|{name} not found."

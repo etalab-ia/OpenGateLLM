@@ -45,6 +45,13 @@ def user_settings_form_fields() -> rx.Component:
             on_change=lambda value: UsersState.set_edit_entity_attribut("organization", value),
             placeholder="Select organization",
         ),
+        entity_form_select_field(
+            label="Plan",
+            items=UsersState.plans_name_list,
+            value=UsersState.entity.plan,
+            on_change=lambda value: UsersState.set_edit_entity_attribut("plan", value),
+            placeholder="Select plan",
+        ),
         entity_form_input_field(
             label="Expires at",
             value=UsersState.entity.expires,
@@ -105,6 +112,14 @@ def user_create_form_fields() -> rx.Component:
             value=UsersState.entity_to_create.organization,
             on_change=lambda value: UsersState.set_new_entity_attribut("organization", value),
             placeholder="Select organization",
+            on_open_change=UsersState.handle_form_select_open_change,
+        ),
+        entity_form_select_field(
+            label="Plan*",
+            items=UsersState.plans_name_list,
+            value=UsersState.entity_to_create.plan,
+            on_change=lambda value: UsersState.set_new_entity_attribut("plan", value),
+            placeholder="Select plan",
             on_open_change=UsersState.handle_form_select_open_change,
         ),
         entity_form_input_field(

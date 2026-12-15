@@ -8,6 +8,7 @@ from api.domain.key import KeyRepository
 from api.domain.key.entities import SYSTEM_PLAYGROUND_KEY_NAME, Key
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.role import RoleRepository
 from api.domain.role.errors import RoleNotFoundError
@@ -35,6 +36,7 @@ type AuthSsoLoginUseCaseResult = (
     | SsoInvalidSessionError
     | SsoProviderNotAvailableError
     | RoleNotFoundError
+    | PlanNotFoundError
     | OrganizationNotFoundError
     | UserAlreadyExistsError
     | UserNotFoundError
@@ -56,6 +58,7 @@ class AuthSsoLoginUseCase:
         auth_login_type: Literal["password", "oidc"],
         auth_sso_default_role_id: int,
         auth_sso_default_organization_id: int,
+        auth_sso_default_plan_id: int,
     ):
         self.key_repository = key_repository
         self.organization_repository = organization_repository
@@ -69,6 +72,7 @@ class AuthSsoLoginUseCase:
         self.auth_login_type = auth_login_type
         self.auth_sso_default_role_id = auth_sso_default_role_id
         self.auth_sso_default_organization_id = auth_sso_default_organization_id
+        self.auth_sso_default_plan_id = auth_sso_default_plan_id
 
     async def has_access(self, claims: dict[str, Any]) -> bool:
         """
@@ -131,6 +135,7 @@ class AuthSsoLoginUseCase:
                     case UserNotFoundError():
                         result = await self.user_repository.create_user(
                             role_id=role_id,
+                            plan_id=self.auth_sso_default_plan_id,
                             email=email,
                             name=user_name,
                             organization_id=organization_id,

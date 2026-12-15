@@ -4,6 +4,9 @@ import logging
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.organization.entities import DEFAULT_ORGANIZATION_NAME, Organization
 from api.domain.organization.errors import OrganizationAlreadyExistsError, OrganizationNotFoundError
+from api.domain.plan import PlanRepository
+from api.domain.plan.entities import Plan
+from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project
 from api.domain.role import LimitRepository, PermissionRepository, RoleRepository
@@ -42,6 +45,7 @@ type BootstrapAdminUseCaseResult = BootstrapAdminUseCaseSuccess | BootstrapAdmin
 class BootstrapAdminUseCase:
     BOOTSTRAP_ADMIN_USER_NAME = "bootstrap_admin"
     BOOTSTRAP_ADMIN_ROLE_NAME = "bootstrap_admin"
+    BOOTSTRAP_ADMIN_PLAN_NAME = "bootstrap_admin"
 
     def __init__(
         self,
@@ -51,6 +55,7 @@ class BootstrapAdminUseCase:
         user_repository: UserRepository,
         organization_repository: OrganizationRepository,
         project_repository: ProjectRepository,
+        plan_repository: PlanRepository,
         user_password_encoder: UserPasswordEncoder,
         bootstrap_authorization: BootstrapAuthorization,
         organization_authorization: OrganizationAuthorization,
@@ -62,6 +67,7 @@ class BootstrapAdminUseCase:
         self.user_repository = user_repository
         self.organization_repository = organization_repository
         self.project_repository = project_repository
+        self.plan_repository = plan_repository
         self.user_password_encoder = user_password_encoder
         self.bootstrap_authorization = bootstrap_authorization
         self.organization_authorization = organization_authorization
@@ -114,10 +120,23 @@ class BootstrapAdminUseCase:
                             case OrganizationNotFoundError():
                                 return BootstrapAdminUseCaseSkipped()
 
+                result = await self.plan_repository.get_plan_by_name(name=self.BOOTSTRAP_ADMIN_PLAN_NAME)
+                match result:
+                    case Plan() as plan:
+                        pass
+                    case PlanNotFoundError():
+                        result = await self.plan_repository.create_plan(name=self.BOOTSTRAP_ADMIN_PLAN_NAME, policies=[])
+                        match result:
+                            case Plan() as plan:
+                                pass
+                            case PlanAlreadyExistsError():
+                                return BootstrapAdminUseCaseSkipped()
+
                 result = await self.user_repository.create_user(
                     email=command.email,
                     password=self.user_password_encoder.encode_password(password=command.password),
                     role_id=role.id,
+                    plan_id=plan.id,
                     organization_id=organization.id,
                     name=self.BOOTSTRAP_ADMIN_USER_NAME,
                 )

@@ -34,8 +34,8 @@ class TestGetPlans:
         assert response.status_code == 200, response.text
         data = response.json()
         assert data["object"] == "list"
-        assert data["total"] == 2
-        assert {plan["name"] for plan in data["data"]} == {"plan-a", "plan-b"}
+        assert data["total"] == 3
+        assert {"plan-a", "plan-b"} <= {plan["name"] for plan in data["data"]}
         assert all(plan["object"] == "plan" for plan in data["data"])
 
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app):

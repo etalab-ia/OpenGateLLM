@@ -24,6 +24,7 @@ class User(BaseModel):
     iss: str | None
     claims: dict[str, Any] | None
     role_id: int
+    plan_id: int
     organization_id: int
     expires: UtcDatetime | None
     created: UtcDatetime

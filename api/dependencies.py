@@ -371,6 +371,7 @@ def auth_sso_login_use_case_factory(
         auth_login_type=configuration.settings.auth_login_type,
         auth_sso_default_role_id=configuration.settings.auth_sso_default_role_id,
         auth_sso_default_organization_id=configuration.settings.auth_sso_default_organization_id,
+        auth_sso_default_plan_id=configuration.settings.auth_sso_default_plan_id,
     )
 
 

@@ -35,6 +35,7 @@ from api.infrastructure.postgres import (
     PostgresLimitRepository,
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
+    PostgresPlanRepository,
     PostgresProjectRepository,
     PostgresProviderRepository,
     PostgresRolesRepository,
@@ -137,6 +138,7 @@ async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_s
     permission_repository = PostgresPermissionRepository(postgres_session=postgres_session)
     organization_repository = PostgresOrganizationRepository(postgres_session=postgres_session)
     openfga_client = OpenFgaAuthorizationClient(client=global_context.openfga_client)
+    plan_repository = PostgresPlanRepository(postgres_session=postgres_session)
 
     result = await BootstrapAdminUseCase(
         user_repository=user_repository,
@@ -145,6 +147,7 @@ async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_s
         permission_repository=permission_repository,
         organization_repository=organization_repository,
         project_repository=PostgresProjectRepository(postgres_session=postgres_session),
+        plan_repository=plan_repository,
         user_password_encoder=BcryptUserPasswordEncoder(),
         bootstrap_authorization=OpenFgaBootstrapAuthorization(openfga_client=openfga_client),
         organization_authorization=OpenFgaOrganizationAuthorization(openfga_client=openfga_client),

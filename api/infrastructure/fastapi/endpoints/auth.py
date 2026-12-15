@@ -3,12 +3,14 @@ from fastapi import APIRouter, Depends, Request
 from api.dependencies import auth_login_use_case_factory, auth_sso_login_use_case_factory
 from api.domain.auth.errors import SSOAccessDeniedError, SsoInvalidSessionError, SsoProviderNotAvailableError
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import InvalidUserPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.exceptions import (
     InvalidCredentialsHTTPException,
     OrganizationNotFoundHTTPException,
+    PlanNotFoundHTTPException,
     RoleNotFoundHTTPException,
     SSOAccessDeniedHTTPException,
     SsoInvalidSessionHTTPException,
@@ -55,6 +57,7 @@ async def login(body: AuthLoginBody, auth_login_use_case: AuthLoginUseCase = Dep
         [
             OrganizationNotFoundHTTPException,
             RoleNotFoundHTTPException,
+            PlanNotFoundHTTPException,
             UserNotFoundHTTPException,
             UserAlreadyExistsHTTPException,
             SSOAccessDeniedHTTPException,
@@ -91,6 +94,8 @@ async def sso_login(
             raise SsoProviderNotAvailableHTTPException()
         case RoleNotFoundError(id=role_id, name=name):
             raise RoleNotFoundHTTPException(role_id=role_id, name=name)
+        case PlanNotFoundError(id=plan_id):
+            raise PlanNotFoundHTTPException(plan_id=plan_id)
         case OrganizationNotFoundError(id=organization_id, name=name):
             raise OrganizationNotFoundHTTPException(organization_id=organization_id, name=name)
         case UserNotFoundError(email=email):

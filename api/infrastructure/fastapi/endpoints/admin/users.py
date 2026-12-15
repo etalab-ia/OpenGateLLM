@@ -11,6 +11,7 @@ from api.dependencies import (
 )
 from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.entities import UserSortField
 from api.domain.user.errors import (
@@ -33,6 +34,7 @@ from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import (
     InvalidCurrentPasswordHTTPException,
     OrganizationNotFoundHTTPException,
+    PlanNotFoundHTTPException,
     RoleNotFoundHTTPException,
     UnauthorizedActionHTTPException,
     UserAlreadyExistsHTTPException,
@@ -69,6 +71,7 @@ from api.use_cases.admin.users import (
         [
             UserAlreadyExistsHTTPException,
             RoleNotFoundHTTPException,
+            PlanNotFoundHTTPException,
             OrganizationNotFoundHTTPException,
             UnauthorizedActionHTTPException,
         ]
@@ -84,6 +87,7 @@ async def create_user(
         email=body.email,
         password=body.password,
         role_id=body.role_id,
+        plan_id=body.plan_id,
         name=body.name,
         organization_id=body.organization_id,
         expires=body.expires,
@@ -98,6 +102,8 @@ async def create_user(
             raise UserAlreadyExistsHTTPException(email)
         case RoleNotFoundError(id=role_id):
             raise RoleNotFoundHTTPException(role_id)
+        case PlanNotFoundError(id=plan_id):
+            raise PlanNotFoundHTTPException(plan_id)
         case OrganizationNotFoundError(id=organization_id):
             raise OrganizationNotFoundHTTPException(organization_id)
         case UserCannotCreateUserError(user_id=user_id):
@@ -218,6 +224,7 @@ async def delete_user(
             UserNotFoundHTTPException,
             UserAlreadyExistsHTTPException,
             RoleNotFoundHTTPException,
+            PlanNotFoundHTTPException,
             OrganizationNotFoundHTTPException,
             InvalidCurrentPasswordHTTPException,
             UnauthorizedActionHTTPException,
@@ -238,6 +245,7 @@ async def update_user(
         current_password=body.current_password,
         new_password=body.password,
         role_id=body.role_id,
+        plan_id=body.plan_id,
         organization_id=body.organization_id,
         expires=body.expires,
         priority=body.priority,
@@ -252,6 +260,8 @@ async def update_user(
             raise UserAlreadyExistsHTTPException(email=email)
         case RoleNotFoundError(id=role_id):
             raise RoleNotFoundHTTPException(role_id)
+        case PlanNotFoundError(id=plan_id):
+            raise PlanNotFoundHTTPException(plan_id)
         case OrganizationNotFoundError(id=organization_id):
             raise OrganizationNotFoundHTTPException(organization_id)
         case IncorrectCurrentPasswordError():
