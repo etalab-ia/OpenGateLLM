@@ -9,17 +9,19 @@ import pytest
 from api.domain import ForwardablePayload
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
-from api.domain.provider import (
-    ProviderClient,
-    ProviderConcurrencyLimiter,
-    ProviderLimitsCannotBeEnforced,
-    ProviderReservation,
-    ProviderReservationRefused,
-)
+from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderEndpoint, ProviderJsonResponse, ProviderLoads, ProviderResponse, Providers, ProviderType, QosLimit
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
 from api.domain.role.entities import Limit, LimitType
-from api.domain.router import RouterRateLimiter, RouterRepository
+from api.domain.router import (
+    ProviderLimitsCannotBeEnforced,
+    ProviderReservation,
+    ProviderReservationRefused,
+    RouterConcurrencyLimiter,
+    RouterRateLimiter,
+    RouterRepository,
+    RouterWaitingQueue,
+)
 from api.domain.router.entities import RouterRateLimitState, RouterType, RpmRateLimitState, TpmRateLimitState
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.usage import UsageContext, UsageRepository
@@ -84,8 +86,13 @@ def provider_client():
 
 
 @pytest.fixture
-def provider_concurrency_limiter():
-    return create_autospec(ProviderConcurrencyLimiter, instance=True, spec_set=True)
+def router_concurrency_limiter():
+    return create_autospec(RouterConcurrencyLimiter, instance=True, spec_set=True)
+
+
+@pytest.fixture
+def router_waiting_queue():
+    return create_autospec(RouterWaitingQueue, instance=True, spec_set=True)
 
 
 @pytest.fixture
@@ -169,7 +176,8 @@ def use_case(
     model_environmental_impacts_computer,
     model_tokenizer,
     provider_client,
-    provider_concurrency_limiter,
+    router_concurrency_limiter,
+    router_waiting_queue,
     router_rate_limiter,
     router_repository,
     mock_usage_context,
@@ -180,7 +188,8 @@ def use_case(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=provider_concurrency_limiter,
+        router_concurrency_limiter=router_concurrency_limiter,
+        router_waiting_queue=router_waiting_queue,
         router_rate_limiter=router_rate_limiter,
         router_repository=router_repository,
         usage_context=mock_usage_context,
@@ -332,8 +341,8 @@ class TestGetRemainingRateLimits:
 class TestForwardRequestToProvider:
     @pytest.fixture(autouse=True)
     def configure_provider_flow(self, use_case, provider, sample_data):
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider.id: 0})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider, request_id=REQUEST_ID)
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider.id: 0})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider, request_id=REQUEST_ID)
         use_case.provider_client.forward.return_value = ProviderResponse(data=sample_data)
 
     @pytest.mark.asyncio
@@ -389,7 +398,7 @@ class TestForwardRequestToProvider:
             )
 
         # Assert
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
 
@@ -397,7 +406,7 @@ class TestForwardRequestToProvider:
     async def test_should_return_no_available_provider_after_immediate_rejection(self, use_case, router, payload, user_with_router_access):
         # Arrange
         router.qos_retries_before_reject = 0
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
 
         # Act
         result = await use_case._forward_request_to_provider(
@@ -416,8 +425,8 @@ class TestForwardRequestToProvider:
         router.qos_retries_before_reject = 2
         provider_with_limit = provider.with_qos_limit(QosLimit(2))
         router.providers = Providers([provider_with_limit])
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider_with_limit.id: 2})
-        use_case.provider_concurrency_limiter.reserve.side_effect = [
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider_with_limit.id: 2})
+        use_case.router_concurrency_limiter.reserve.side_effect = [
             ProviderReservationRefused(),
             ProviderReservationRefused(),
             ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID),
@@ -430,23 +439,22 @@ class TestForwardRequestToProvider:
 
         # Assert
         assert isinstance(result, ProviderResponse)
-        assert use_case.provider_concurrency_limiter.reserve.await_count == 3
+        assert use_case.router_concurrency_limiter.reserve.await_count == 3
         request_ids = {
-            reservation_attempt.kwargs["request_id"] for reservation_attempt in use_case.provider_concurrency_limiter.reserve.await_args_list
+            reservation_attempt.kwargs["request_id"] for reservation_attempt in use_case.router_concurrency_limiter.reserve.await_args_list
         }
         assert len(request_ids) == 1
         assert all(
-            reservation_attempt.kwargs["limit"] == QosLimit(2)
-            for reservation_attempt in use_case.provider_concurrency_limiter.reserve.await_args_list
+            reservation_attempt.kwargs["limit"] == QosLimit(2) for reservation_attempt in use_case.router_concurrency_limiter.reserve.await_args_list
         )
-        assert use_case.provider_concurrency_limiter.wait_for_capacity.await_args_list == [call(seconds=0.5), call(seconds=0.5)]
+        assert use_case.router_waiting_queue.wait_for_capacity.await_args_list == [call(seconds=0.5), call(seconds=0.5)]
         assert use_case.provider_client.forward.await_args.kwargs["request"].id == request_ids.pop()
 
     @pytest.mark.asyncio
     async def test_should_return_no_available_provider_after_retries_exhausted(self, use_case, router, payload, user_with_router_access):
         # Arrange
         router.qos_retries_before_reject = 4
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
 
         # Act
         result = await use_case._forward_request_to_provider(
@@ -457,7 +465,7 @@ class TestForwardRequestToProvider:
         assert isinstance(result, NoAvailableProviderError)
         assert result.router_id == router.id
         assert 2 <= result.retry_after <= 4
-        assert use_case.provider_concurrency_limiter.reserve.await_count == 5
+        assert use_case.router_concurrency_limiter.reserve.await_count == 5
 
     @pytest.mark.asyncio
     async def test_should_enrich_usage_when_formatted_response_has_data(
@@ -482,10 +490,10 @@ class TestForwardRequestToProvider:
             impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0),
         )
         forwarded_request = use_case.provider_client.forward.call_args.kwargs["request"]
-        use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.reserve.assert_awaited_once_with(
             request_id=forwarded_request.id, provider=provider, limit=QosLimit(None), router=ANY
         )
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
         assert forwarded_request.endpoint == ForwardingTestUseCase.ENDPOINT
@@ -648,8 +656,8 @@ class TestReserveProvider:
         # Arrange
         full_provider = ProviderFactory(id=1, qos_limit=10)
         available_provider = ProviderFactory(id=2, qos_limit=10)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 0, 2: 1})
-        use_case.provider_concurrency_limiter.reserve.side_effect = [
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 0, 2: 1})
+        use_case.router_concurrency_limiter.reserve.side_effect = [
             ProviderReservationRefused(),
             ProviderReservation(provider=available_provider, request_id=REQUEST_ID),
         ]
@@ -662,7 +670,7 @@ class TestReserveProvider:
         # Assert
         assert result == ProviderReservation(provider=available_provider, request_id=REQUEST_ID)
         tried_providers = [
-            reservation_attempt.kwargs["provider"] for reservation_attempt in use_case.provider_concurrency_limiter.reserve.await_args_list
+            reservation_attempt.kwargs["provider"] for reservation_attempt in use_case.router_concurrency_limiter.reserve.await_args_list
         ]
         assert tried_providers == [full_provider, available_provider]
 
@@ -671,8 +679,8 @@ class TestReserveProvider:
         # Arrange
         closed_provider = ProviderFactory(id=1, qos_limit=0)
         open_provider = ProviderFactory(id=2, qos_limit=10)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={2: 0})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={2: 0})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
 
         # Act
         await use_case._reserve_provider(
@@ -680,7 +688,7 @@ class TestReserveProvider:
         )
 
         # Assert
-        use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.reserve.assert_awaited_once_with(
             request_id=REQUEST_ID, provider=open_provider, limit=QosLimit(None), router=ANY
         )
 
@@ -688,14 +696,14 @@ class TestReserveProvider:
     async def test_should_not_enforce_the_provider_limit_when_the_router_has_no_retries_before_reject(self, use_case):
         # Arrange
         provider_with_limit = ProviderFactory(id=1, qos_limit=1)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 0})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 0})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
 
         # Act
         await use_case._reserve_provider(router=RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=None), request_id=REQUEST_ID)
 
         # Assert
-        use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.reserve.assert_awaited_once_with(
             request_id=REQUEST_ID, provider=provider_with_limit, limit=QosLimit(None), router=ANY
         )
 
@@ -704,8 +712,8 @@ class TestReserveProvider:
         # Arrange
         idle_provider = ProviderFactory(id=1, qos_limit=10)
         busy_provider = ProviderFactory(id=2, qos_limit=10)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 0, 2: 5})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=idle_provider, request_id=REQUEST_ID)
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 0, 2: 5})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=idle_provider, request_id=REQUEST_ID)
 
         # Act
         await use_case._reserve_provider(
@@ -713,8 +721,8 @@ class TestReserveProvider:
         )
 
         # Assert
-        use_case.provider_concurrency_limiter.read_loads.assert_awaited_once_with(providers=[idle_provider, busy_provider])
-        use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.read_loads.assert_awaited_once_with(providers=[idle_provider, busy_provider])
+        use_case.router_concurrency_limiter.reserve.assert_awaited_once_with(
             request_id=REQUEST_ID, provider=idle_provider, limit=QosLimit(None), router=ANY
         )
 
@@ -724,7 +732,7 @@ class TestReserveProvider:
         provider_without_limit = ProviderFactory(id=1, qos_limit=None)
         provider_with_limit = ProviderFactory(id=2, qos_limit=10)
         use_case.random_generator.sample.side_effect = lambda population, k: list(reversed(population))[:k]
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
 
         # Act
         await use_case._reserve_provider(
@@ -733,8 +741,8 @@ class TestReserveProvider:
 
         # Assert
         use_case.random_generator.sample.assert_called_once_with([provider_without_limit, provider_with_limit], k=2)
-        use_case.provider_concurrency_limiter.read_loads.assert_not_awaited()
-        use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.read_loads.assert_not_awaited()
+        use_case.router_concurrency_limiter.reserve.assert_awaited_once_with(
             request_id=REQUEST_ID, provider=provider_with_limit, limit=QosLimit(None), router=ANY
         )
 
@@ -750,15 +758,15 @@ class TestReserveProvider:
 
         # Assert
         assert result == ProviderReservation(provider=provider_without_limit, request_id=REQUEST_ID)
-        use_case.provider_concurrency_limiter.reserve.assert_not_awaited()
+        use_case.router_concurrency_limiter.reserve.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_forward_to_a_random_open_provider_when_the_reservation_cannot_be_checked(self, use_case):
         # Arrange
         closed_provider = ProviderFactory(id=1, qos_limit=0)
         open_provider = ProviderFactory(id=2, qos_limit=10)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={2: 0})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderLimitsCannotBeEnforced()
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={2: 0})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderLimitsCannotBeEnforced()
 
         # Act
         result = await use_case._reserve_provider(
@@ -768,13 +776,13 @@ class TestReserveProvider:
         # Assert
         assert result == ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
         use_case.random_generator.choice.assert_called_once_with([open_provider])
-        use_case.provider_concurrency_limiter.reserve.assert_awaited_once()
+        use_case.router_concurrency_limiter.reserve.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_should_forward_to_a_random_open_provider_when_the_loads_cannot_be_read(self, use_case):
         # Arrange
         open_provider = ProviderFactory(id=1, qos_limit=10)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLimitsCannotBeEnforced()
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLimitsCannotBeEnforced()
 
         # Act
         result = await use_case._reserve_provider(
@@ -783,7 +791,7 @@ class TestReserveProvider:
 
         # Assert
         assert result == ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
-        use_case.provider_concurrency_limiter.reserve.assert_not_awaited()
+        use_case.router_concurrency_limiter.reserve.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_refuse_at_once_without_retrying_when_every_provider_is_closed(self, use_case):
@@ -797,7 +805,7 @@ class TestReserveProvider:
 
         # Assert
         assert result == ProviderReservationRefused()
-        use_case.provider_concurrency_limiter.wait_for_capacity.assert_not_awaited()
+        use_case.router_waiting_queue.wait_for_capacity.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_reserve_without_joining_the_queue_when_a_provider_is_free_at_once(self, use_case):
@@ -805,26 +813,26 @@ class TestReserveProvider:
         closed_provider = ProviderFactory(id=1, qos_limit=0)
         open_provider = ProviderFactory(id=2, qos_limit=10)
         router = RouterFactory(providers=[closed_provider, open_provider], qos_retries_before_reject=3)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={2: 0})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={2: 0})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=open_provider, request_id=REQUEST_ID)
 
         # Act
         await use_case._reserve_provider(router=router, request_id=REQUEST_ID)
 
         # Assert
-        use_case.provider_concurrency_limiter.reserve.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.reserve.assert_awaited_once_with(
             request_id=REQUEST_ID, provider=open_provider, limit=QosLimit(10), router=router
         )
-        use_case.provider_concurrency_limiter.join_queue.assert_not_awaited()
-        use_case.provider_concurrency_limiter.leave_queue.assert_not_awaited()
+        use_case.router_waiting_queue.join_queue.assert_not_awaited()
+        use_case.router_waiting_queue.leave_queue.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_keep_its_place_in_the_queue_when_it_retries_until_a_provider_is_reserved(self, use_case):
         # Arrange
         provider_with_limit = ProviderFactory(id=1, qos_limit=1)
         router = RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=3)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
-        use_case.provider_concurrency_limiter.reserve.side_effect = [
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
+        use_case.router_concurrency_limiter.reserve.side_effect = [
             ProviderReservationRefused(),
             ProviderReservationRefused(),
             ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID),
@@ -835,46 +843,46 @@ class TestReserveProvider:
 
         # Assert
         assert result == ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
-        assert use_case.provider_concurrency_limiter.join_queue.await_args_list == [call(request_id=REQUEST_ID, router=router)] * 2
-        use_case.provider_concurrency_limiter.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
+        assert use_case.router_waiting_queue.join_queue.await_args_list == [call(request_id=REQUEST_ID, router=router)] * 2
+        use_case.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
 
     @pytest.mark.asyncio
     async def test_should_leave_the_queue_when_the_retries_are_exhausted(self, use_case):
         # Arrange
         provider_with_limit = ProviderFactory(id=1, qos_limit=1)
         router = RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=1)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
 
         # Act
         result = await use_case._reserve_provider(router=router, request_id=REQUEST_ID)
 
         # Assert
         assert result == ProviderReservationRefused()
-        use_case.provider_concurrency_limiter.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
+        use_case.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
 
     @pytest.mark.asyncio
     async def test_should_leave_the_queue_when_the_request_is_cancelled_while_waiting(self, use_case):
         # Arrange
         provider_with_limit = ProviderFactory(id=1, qos_limit=1)
         router = RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=3)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
-        use_case.provider_concurrency_limiter.wait_for_capacity.side_effect = asyncio.CancelledError()
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
+        use_case.router_waiting_queue.wait_for_capacity.side_effect = asyncio.CancelledError()
 
         # Act
         with pytest.raises(asyncio.CancelledError):
             await use_case._reserve_provider(router=router, request_id=REQUEST_ID)
 
         # Assert
-        use_case.provider_concurrency_limiter.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
+        use_case.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
 
     @pytest.mark.asyncio
     async def test_should_not_join_the_queue_when_the_router_rejects_at_once(self, use_case):
         # Arrange
         provider_with_limit = ProviderFactory(id=1, qos_limit=1)
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
 
         # Act
         result = await use_case._reserve_provider(
@@ -883,8 +891,8 @@ class TestReserveProvider:
 
         # Assert
         assert result == ProviderReservationRefused()
-        use_case.provider_concurrency_limiter.join_queue.assert_not_awaited()
-        use_case.provider_concurrency_limiter.leave_queue.assert_not_awaited()
+        use_case.router_waiting_queue.join_queue.assert_not_awaited()
+        use_case.router_waiting_queue.leave_queue.assert_not_awaited()
 
 
 class TestExecute:

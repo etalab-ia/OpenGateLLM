@@ -9,14 +9,7 @@ from api.domain import ForwardablePayload
 from api.domain.key.entities import Key
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.provider import (
-    ProviderClient,
-    ProviderConcurrencyLimiter,
-    ProviderLimitsCannotBeEnforced,
-    ProviderReservation,
-    ProviderReservationRefused,
-    ProviderReservationResult,
-)
+from api.domain.provider import ProviderClient
 from api.domain.provider.entities import Provider, ProviderEndpoint, ProviderLoads, ProviderRequest, ProviderResponse
 from api.domain.provider.errors import (
     NoAvailableProviderError,
@@ -24,7 +17,16 @@ from api.domain.provider.errors import (
     ProviderAdapterValidationResponseError,
     UnsupportedProviderEndpointError,
 )
-from api.domain.router import RouterRateLimiter, RouterRepository
+from api.domain.router import (
+    ProviderLimitsCannotBeEnforced,
+    ProviderReservation,
+    ProviderReservationRefused,
+    ProviderReservationResult,
+    RouterConcurrencyLimiter,
+    RouterRateLimiter,
+    RouterRepository,
+    RouterWaitingQueue,
+)
 from api.domain.router.entities import Router, RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.usage import UsageContext, UsageRepository
@@ -80,7 +82,8 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
         model_environmental_impacts_computer: ModelEnvironmentalImpactsComputer,
         model_tokenizer: ModelTokenizer,
         provider_client: ProviderClient,
-        provider_concurrency_limiter: ProviderConcurrencyLimiter,
+        router_concurrency_limiter: RouterConcurrencyLimiter,
+        router_waiting_queue: RouterWaitingQueue,
         router_rate_limiter: RouterRateLimiter,
         router_repository: RouterRepository,
         usage_context: UsageContext,
@@ -90,7 +93,8 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
         self.model_environmental_impacts_computer = model_environmental_impacts_computer
         self.model_tokenizer = model_tokenizer
         self.provider_client = provider_client
-        self.provider_concurrency_limiter = provider_concurrency_limiter
+        self.router_concurrency_limiter = router_concurrency_limiter
+        self.router_waiting_queue = router_waiting_queue
 
         self.router_rate_limiter = router_rate_limiter
         self.router_repository = router_repository
@@ -233,7 +237,7 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
             result = await self.provider_client.forward(provider=provider, request=request)
             latency = self.usage_context.elapsed_ms()
         finally:
-            await self.provider_concurrency_limiter.release(reservation=reservation)
+            await self.router_concurrency_limiter.release(reservation=reservation)
 
         match result:
             case ProviderResponse() as provider_response:
@@ -277,16 +281,16 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
                         return result
                     case ProviderReservationRefused():
                         remaining_retries -= 1
-                        await self.provider_concurrency_limiter.join_queue(request_id=request_id, router=router)
+                        await self.router_waiting_queue.join_queue(request_id=request_id, router=router)
                         is_queued = True
-                        await self.provider_concurrency_limiter.wait_for_capacity(seconds=self.RESERVATION_RETRY_DELAY_SECONDS)
+                        await self.router_waiting_queue.wait_for_capacity(seconds=self.RESERVATION_RETRY_DELAY_SECONDS)
                     case unexpected:
                         # Without this arm the loop would spin forever without ever awaiting.
                         raise TypeError(f"Unexpected provider reservation result: {unexpected!r}")
         finally:
             # also on a client disconnect, so that the requests behind are not held back
             if is_queued:
-                await self.provider_concurrency_limiter.leave_queue(request_id=request_id, router=router)
+                await self.router_waiting_queue.leave_queue(request_id=request_id, router=router)
 
     async def _reserve_first_available_provider(
         self,
@@ -304,7 +308,7 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
             if provider.qos_limit.is_unlimited:
                 return ProviderReservation(provider=provider, request_id=request_id)
 
-            result = await self.provider_concurrency_limiter.reserve(
+            result = await self.router_concurrency_limiter.reserve(
                 request_id=request_id, provider=provider, limit=router.enforced_qos_limit(provider), router=router
             )
             match result:
@@ -320,7 +324,7 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
         if not router.is_ranked_by_load_rate:
             return self.random_generator.sample(providers, k=len(providers))
 
-        result = await self.provider_concurrency_limiter.read_loads(providers=providers)
+        result = await self.router_concurrency_limiter.read_loads(providers=providers)
         match result:
             case ProviderLoads() as loads:
                 return loads.sort_by_load_rate(providers, self.random_generator)

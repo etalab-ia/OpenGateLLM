@@ -9,11 +9,18 @@ import pytest
 from api.domain.chat.entities import ChatCompletion, CreateChatCompletionsBody
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
-from api.domain.provider import ProviderClient, ProviderConcurrencyLimiter, ProviderReservation, ProviderReservationRefused
+from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderLoads, ProviderResponse, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
 from api.domain.role.entities import LimitType
-from api.domain.router import RouterRateLimiter, RouterRepository
+from api.domain.router import (
+    ProviderReservation,
+    ProviderReservationRefused,
+    RouterConcurrencyLimiter,
+    RouterRateLimiter,
+    RouterRepository,
+    RouterWaitingQueue,
+)
 from api.domain.router.entities import RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.usage import UsageContext, UsageRepository
@@ -98,7 +105,8 @@ def use_case(mock_model_tokenizer, mock_usage_recorder, mock_usage_repository) -
         model_environmental_impacts_computer=create_autospec(ModelEnvironmentalImpactsComputer, instance=True, spec_set=True),
         model_tokenizer=mock_model_tokenizer,
         provider_client=create_autospec(ProviderClient, instance=True, spec_set=True),
-        provider_concurrency_limiter=create_autospec(ProviderConcurrencyLimiter, instance=True, spec_set=True),
+        router_concurrency_limiter=create_autospec(RouterConcurrencyLimiter, instance=True, spec_set=True),
+        router_waiting_queue=create_autospec(RouterWaitingQueue, instance=True, spec_set=True),
         router_rate_limiter=create_autospec(RouterRateLimiter, instance=True, spec_set=True),
         router_repository=create_autospec(RouterRepository, instance=True, spec_set=True),
         usage_context=mock_usage_recorder,
@@ -137,8 +145,8 @@ class TestCreateChatCompletionsUseCaseExecute:
         use_case._get_usable_router = AsyncMock(return_value=router)
         use_case._get_remaining_rate_limits = AsyncMock(return_value=RouterRateLimitState.unlimited())
         use_case._forward_request_to_provider = AsyncMock(return_value=ProviderResponse(data=sample_completion))
-        use_case.provider_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider.id: 0})
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider, request_id=REQUEST_ID)
+        use_case.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={provider.id: 0})
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider, request_id=REQUEST_ID)
         use_case.provider_client.forward_stream = AsyncMock(return_value=_chunk_stream())
 
     @pytest.mark.asyncio
@@ -174,17 +182,17 @@ class TestCreateChatCompletionsUseCaseExecute:
         forwarded_request = use_case.provider_client.forward_stream.call_args.kwargs["request"]
         assert forwarded_request.id == REQUEST_ID
         use_case.usage_context.record_provider.assert_called_once_with(provider_id=provider.id, provider_model_name=provider.model_name)
-        use_case.provider_concurrency_limiter.release.assert_not_awaited()
+        use_case.router_concurrency_limiter.release.assert_not_awaited()
 
         [chunk async for chunk in result.chunks]
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
 
     @pytest.mark.asyncio
     async def test_should_return_no_available_provider_when_the_stream_admission_is_full(self, use_case, make_command, router):
         # Arrange
-        use_case.provider_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
+        use_case.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
 
         # Act
         result = await use_case.execute(command=make_command(stream=True))
@@ -283,7 +291,7 @@ class TestCreateChatCompletionsUseCaseExecute:
 
         # Assert
         assert result is error
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
 
@@ -297,7 +305,7 @@ class TestCreateChatCompletionsUseCaseExecute:
             await use_case.execute(command=make_command(stream=True))
 
         # Assert
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
 
@@ -633,7 +641,7 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         await stream.aclose()
 
         # Assert
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
 
@@ -650,6 +658,6 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         await self._collect(_forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1))
 
         # Assert
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )

@@ -43,7 +43,7 @@ from api.infrastructure.postgres import (
     PostgresUsageRepository,
     PostgresUserRepository,
 )
-from api.infrastructure.redis import RedisCommandDeniedError, RedisProviderConcurrencyLimiter
+from api.infrastructure.redis import RedisCommandDeniedError, RedisRouterConcurrencyLimiter
 from api.use_cases.admin import (
     BootstrapAdminCommand,
     BootstrapAdminUseCase,
@@ -110,7 +110,7 @@ async def create_redis_pool(configuration: Configuration) -> redis.ConnectionPoo
 
 async def check_redis_permissions(pool: redis.ConnectionPool) -> None:
     async with redis.Redis(connection_pool=pool) as client:
-        result = await RedisProviderConcurrencyLimiter(redis_client=client).check_permissions()
+        result = await RedisRouterConcurrencyLimiter(redis_client=client).check_permissions()
 
     match result:
         case RedisCommandDeniedError() as error:
