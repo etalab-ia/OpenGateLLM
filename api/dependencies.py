@@ -17,11 +17,10 @@ from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.provider import (
     ProviderAuthorization,
     ProviderClient,
-    ProviderConcurrencyLimiter,
     ProviderRepository,
 )
 from api.domain.role import LimitRepository, PermissionRepository, RoleAuthorization
-from api.domain.router import RouterAuthorization, RouterRateLimiter
+from api.domain.router import RouterAuthorization, RouterConcurrencyLimiter, RouterRateLimiter, RouterWaitingQueue
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.user import AuthenticatedUserQuery, UserAuthorization, UserPasswordEncoder
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
@@ -59,7 +58,7 @@ from api.infrastructure.postgres import (
     PostgresUsageRepository,
     PostgresUserRepository,
 )
-from api.infrastructure.redis import RedisProviderConcurrencyLimiter, RedisRouterRateLimiter
+from api.infrastructure.redis import RedisRouterConcurrencyLimiter, RedisRouterRateLimiter, RedisRouterWaitingQueue
 from api.infrastructure.tiktoken import TiktokenModelTokenizer
 from api.use_cases.admin.keys import CreateKeyUseCase, DeleteKeyUseCase, GetKeysUseCase, GetOneKeyUseCase, UpdateKeyUseCase
 from api.use_cases.admin.organizations import (
@@ -160,8 +159,12 @@ def _provider_client(provider_adapter_builder: HttpProviderAdapterBuilder = Depe
     return HttpProviderClient(adapter_builder=provider_adapter_builder)
 
 
-def _provider_concurrency_limiter(redis_client: Redis = Depends(get_redis_client)) -> ProviderConcurrencyLimiter:
-    return RedisProviderConcurrencyLimiter(redis_client=redis_client)
+def _router_concurrency_limiter(redis_client: Redis = Depends(get_redis_client)) -> RouterConcurrencyLimiter:
+    return RedisRouterConcurrencyLimiter(redis_client=redis_client)
+
+
+def _router_waiting_queue(redis_client: Redis = Depends(get_redis_client)) -> RouterWaitingQueue:
+    return RedisRouterWaitingQueue(redis_client=redis_client)
 
 
 def _provider_capabilities_probe(provider_client: ProviderClient = Depends(_provider_client)) -> ProviderCapabilitiesProbe:
@@ -301,7 +304,8 @@ def create_audio_transcriptions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
@@ -326,7 +330,8 @@ def create_chat_completions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
@@ -383,7 +388,7 @@ def get_health_models_use_case_factory(
 ) -> GetHealthModelsUseCase:
     return GetHealthModelsUseCase(
         provider_liveness_probe=provider_liveness_probe,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
         router_repository=_router_repository(postgres_session),
     )
 
@@ -403,7 +408,8 @@ def create_embeddings_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
@@ -495,7 +501,8 @@ def create_ocr_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
@@ -633,7 +640,8 @@ def create_rerank_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
