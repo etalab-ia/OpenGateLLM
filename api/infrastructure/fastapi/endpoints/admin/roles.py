@@ -8,7 +8,6 @@ from api.dependencies import (
     update_role_use_case_factory,
 )
 from api.domain import SortField, SortOrder
-from api.domain.role.entities import Limit
 from api.domain.role.errors import (
     RoleAdminPermissionChangeError,
     RoleAlreadyExistsError,
@@ -68,7 +67,6 @@ async def create_role(
         authenticated_user_id=authenticated_user.id,
         name=body.name,
         permissions=body.permissions,
-        limits=body.limits,
     )
     result = await create_role_use_case.execute(command)
 
@@ -100,7 +98,6 @@ async def update_role(
         role_id=role_id,
         name=body.name,
         permissions=body.permissions,
-        limits=[Limit(router_id=body_limit.router_id, type=body_limit.type, value=body_limit.value) for body_limit in body.limits],
     )
     result = await update_role_use_case.execute(command)
 

@@ -1,9 +1,9 @@
 import pytest
 
-from api.domain.role.entities import LimitType, PermissionType, Role
+from api.domain.role.entities import PermissionType, Role
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
 from api.infrastructure.postgres import PostgresRolesRepository
-from api.tests.integration.factories.sql import RoleSQLFactory, RouterSQLFactory
+from api.tests.integration.factories.sql import RoleSQLFactory
 
 
 @pytest.fixture
@@ -15,15 +15,10 @@ def repository(db_session):
 class TestUpdateRole:
     async def test_updates_role_name_and_returns_updated_role(self, repository, db_session):
         # Arrange
-        router = RouterSQLFactory()
-        sql_role = RoleSQLFactory(
-            name="original-name",
-            permissions=[PermissionType.READ_METRIC],
-            limits=[{"router": router, "type": LimitType.TPM, "value": 1000}],
-        )
+        sql_role = RoleSQLFactory(name="original-name", permissions=[PermissionType.READ_METRIC])
         await db_session.flush()
         role = await repository.get_role_with_permissions_and_limits_by_id(role_id=sql_role.id)
-        updated_role = role.model_copy(update={"name": "updated-name", "limits": [], "permissions": []})
+        updated_role = role.model_copy(update={"name": "updated-name", "permissions": []})
 
         # Act
         result = await repository.update_role(updated_role)
@@ -33,7 +28,6 @@ class TestUpdateRole:
         assert result.id == sql_role.id
         assert result.name == "updated-name"
         assert result.permissions == []
-        assert result.limits == []
 
     async def test_returns_role_already_exists_error_when_name_conflicts(self, repository, db_session):
         # Arrange

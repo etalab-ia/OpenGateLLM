@@ -655,7 +655,6 @@ def create_role_use_case_factory(
 ) -> CreateRoleUseCase:
     return CreateRoleUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )
@@ -667,7 +666,6 @@ def update_role_use_case_factory(
 ) -> UpdateRoleUseCase:
     return UpdateRoleUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )
@@ -679,7 +677,6 @@ def get_roles_use_case_factory(
 ) -> GetRolesUseCase:
     return GetRolesUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )

@@ -40,6 +40,7 @@ class TestGetRoles:
         assert len(data["data"]) >= 1
         role_names = [r["name"] for r in data["data"]]
         assert "my-role" in role_names
+        assert all("limits" not in r for r in data["data"])
 
     @pytest.mark.usefixtures("openfga_client")
     async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
