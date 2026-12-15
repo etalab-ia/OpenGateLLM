@@ -54,7 +54,7 @@ async def get_my_organization(
 
 
 @router.get(
-    path=EndpointRoute.ORGANIZATION_PROJECTS + "/{project_id}",
+    path=EndpointRoute.ORGANIZATIONS_PROJECTS + "/{project_id}",
     dependencies=[Security(dependency=AccessController())],
     status_code=200,
     responses=get_documentation_responses([ProjectNotFoundHTTPException, UnauthorizedActionHTTPException]),

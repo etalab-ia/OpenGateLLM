@@ -14,7 +14,7 @@ from api.use_cases.organizations import GetMyProjectUseCase
 
 
 def _url(project_id: int) -> str:
-    return f"/v1{EndpointRoute.ORGANIZATION_PROJECTS}/{project_id}"
+    return f"/v1{EndpointRoute.ORGANIZATIONS_PROJECTS}/{project_id}"
 
 
 @pytest.fixture
