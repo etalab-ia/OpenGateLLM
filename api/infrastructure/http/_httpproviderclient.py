@@ -85,7 +85,6 @@ class HttpProviderClient(ProviderClient):
                     message = response.text
                 return StatusCodeModelError(status_code=response.status_code, detail=message)
 
-        # a media type may carry parameters and is case-insensitive: "application/json; charset=utf-8" is JSON too
         media_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
         if media_type == "application/json":
             data, text = response.json(), None
