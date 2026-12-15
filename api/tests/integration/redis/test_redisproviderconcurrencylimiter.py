@@ -10,8 +10,10 @@ import redis.asyncio as redis
 from redis.exceptions import RedisError
 
 from api.domain.provider import ProviderLimitsCannotBeEnforced, ProviderReservation, ProviderReservationRefused
-from api.domain.provider.entities import Provider, ProviderLoads, ProviderType
+from api.domain.provider.entities import Provider, ProviderLoads, ProviderType, QosLimit
+from api.domain.router.entities import Router
 from api.infrastructure.redis import RedisCommandDeniedError, RedisProviderConcurrencyLimiter
+from api.tests.unit.use_case.factories import RouterFactory
 
 
 def provider(provider_id: int, qos_limit: int | None = None) -> Provider:
@@ -27,6 +29,10 @@ def provider(provider_id: int, qos_limit: int | None = None) -> Provider:
         created=datetime.now(tz=UTC),
         updated=datetime.now(tz=UTC),
     )
+
+
+def router_of(*providers: Provider) -> Router:
+    return RouterFactory(id=1, providers=list(providers))
 
 
 @pytest.fixture
@@ -69,7 +75,9 @@ def read_reservation_expiry(provider_concurrency_limiter, redis_client):
 @pytest.fixture
 def reserve_a_provider(provider_concurrency_limiter):
     async def reserve_a_provider(request_id: str) -> ProviderReservation | ProviderReservationRefused | ProviderLimitsCannotBeEnforced:
-        return await provider_concurrency_limiter.reserve(request_id=request_id, provider=provider(1), limit=None)
+        return await provider_concurrency_limiter.reserve(
+            request_id=request_id, provider=provider(1), limit=QosLimit(None), router=router_of(provider(1))
+        )
 
     return reserve_a_provider
 
@@ -91,7 +99,8 @@ class RedisOutage:
     def __init__(self, provider_concurrency_limiter: RedisProviderConcurrencyLimiter, monkeypatch: pytest.MonkeyPatch):
         self._monkeypatch = monkeypatch
         self._operations_on_a_reachable_redis = [
-            (provider_concurrency_limiter, "_try_reserve", provider_concurrency_limiter._try_reserve),
+            (provider_concurrency_limiter, "_try_reserve_script", provider_concurrency_limiter._try_reserve_script),
+            (provider_concurrency_limiter, "_join_queue_script", provider_concurrency_limiter._join_queue_script),
             (provider_concurrency_limiter.redis_client, "time", provider_concurrency_limiter.redis_client.time),
             (provider_concurrency_limiter.redis_client, "zrem", provider_concurrency_limiter.redis_client.zrem),
         ]
@@ -118,7 +127,9 @@ class TestReservation:
         provider_load_key = provider_concurrency_limiter._load_key(available_provider.id)
 
         # ACT
-        result = await provider_concurrency_limiter.reserve(request_id="request-1", provider=available_provider, limit=None)
+        result = await provider_concurrency_limiter.reserve(
+            request_id="request-1", provider=available_provider, limit=QosLimit(None), router=router_of(available_provider)
+        )
         provider_load_while_reserved = await redis_client.zcard(provider_load_key)
         await provider_concurrency_limiter.release(reservation=result)
         provider_load_after_release = await redis_client.zcard(provider_load_key)
@@ -133,7 +144,9 @@ class TestReservation:
         full_provider = await create_provider_with_load(1, ongoing_load=1)
 
         # ACT
-        result = await provider_concurrency_limiter.reserve(request_id="request-1", provider=full_provider, limit=1)
+        result = await provider_concurrency_limiter.reserve(
+            request_id="request-1", provider=full_provider, limit=QosLimit(1), router=router_of(full_provider)
+        )
 
         # ASSERT
         assert result == ProviderReservationRefused()
@@ -145,7 +158,9 @@ class TestReservation:
         full_provider = await create_provider_with_load(1, qos_limit=1, ongoing_load=1)
 
         # ACT
-        result = await provider_concurrency_limiter.reserve(request_id="request-1", provider=full_provider, limit=None)
+        result = await provider_concurrency_limiter.reserve(
+            request_id="request-1", provider=full_provider, limit=QosLimit(None), router=router_of(full_provider)
+        )
 
         # ASSERT
         provider_load = await redis_client.zcard(provider_concurrency_limiter._load_key(full_provider.id))
@@ -157,7 +172,12 @@ class TestReservation:
         provider_filled_with_expired_reservations = await create_provider_with_load(1, expired_load=1)
 
         # ACT
-        result = await provider_concurrency_limiter.reserve(request_id="request-1", provider=provider_filled_with_expired_reservations, limit=1)
+        result = await provider_concurrency_limiter.reserve(
+            request_id="request-1",
+            provider=provider_filled_with_expired_reservations,
+            limit=QosLimit(1),
+            router=router_of(provider_filled_with_expired_reservations),
+        )
 
         # ASSERT
         assert result == ProviderReservation(provider=provider_filled_with_expired_reservations, request_id="request-1")
@@ -169,7 +189,12 @@ class TestReservation:
         # ACT
         attempted_reservations = await asyncio.gather(
             *[
-                provider_concurrency_limiter.reserve(request_id=f"request-{index}", provider=provider_with_three_reservation_slots, limit=3)
+                provider_concurrency_limiter.reserve(
+                    request_id=f"request-{index}",
+                    provider=provider_with_three_reservation_slots,
+                    limit=QosLimit(3),
+                    router=router_of(provider_with_three_reservation_slots),
+                )
                 for index in range(10)
             ]
         )
@@ -200,7 +225,9 @@ class TestReservation:
 
         # ACT
         with anyio.CancelScope() as request_scope:
-            reservation = await provider_concurrency_limiter.reserve(request_id="request-1", provider=reserved_provider, limit=None)
+            reservation = await provider_concurrency_limiter.reserve(
+                request_id="request-1", provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+            )
             request_scope.cancel()
             await provider_concurrency_limiter.release(reservation=reservation)
 
@@ -216,7 +243,9 @@ class TestHeartbeat:
         # ARRANGE
         provider_concurrency_limiter.HEARTBEAT_INTERVAL_SECONDS = 0.01
         reserved_provider = provider(1)
-        await provider_concurrency_limiter.reserve(request_id="request-1", provider=reserved_provider, limit=None)
+        await provider_concurrency_limiter.reserve(
+            request_id="request-1", provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+        )
         expiry_at_reservation = await read_reservation_expiry(reserved_provider, request_id="request-1")
 
         # ACT
@@ -235,7 +264,9 @@ class TestHeartbeat:
         # ARRANGE
         provider_concurrency_limiter.HEARTBEAT_INTERVAL_SECONDS = 0.01
         reserved_provider = provider(1)
-        await provider_concurrency_limiter.reserve(request_id="request-1", provider=reserved_provider, limit=None)
+        await provider_concurrency_limiter.reserve(
+            request_id="request-1", provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+        )
         expiry_at_reservation = await read_reservation_expiry(reserved_provider, request_id="request-1")
 
         redis_time = provider_concurrency_limiter.redis_client.time
@@ -261,7 +292,9 @@ class TestHeartbeat:
 
     async def test_release_should_stop_the_heartbeat_of_the_reservation(self, provider_concurrency_limiter):
         # ARRANGE
-        reservation = await provider_concurrency_limiter.reserve(request_id="request-1", provider=provider(1), limit=None)
+        reservation = await provider_concurrency_limiter.reserve(
+            request_id="request-1", provider=provider(1), limit=QosLimit(None), router=router_of(provider(1))
+        )
         heartbeat = provider_concurrency_limiter._heartbeats["request-1"]
 
         # ACT
@@ -281,7 +314,9 @@ class TestRedisOutage:
         redis_outage.start()
 
         # ACT
-        result = await provider_concurrency_limiter.reserve(request_id="request-1", provider=reserved_provider, limit=1)
+        result = await provider_concurrency_limiter.reserve(
+            request_id="request-1", provider=reserved_provider, limit=QosLimit(1), router=router_of(reserved_provider)
+        )
 
         # ASSERT
         assert result == ProviderLimitsCannotBeEnforced()
@@ -397,6 +432,145 @@ class TestRedisOutage:
         assert logs == [(logging.DEBUG, "Failed to release the provider reservation of request request-1.")]
 
 
+@pytest.fixture
+def read_queue(provider_concurrency_limiter, redis_client):
+    async def read_queue(router: Router) -> list[str]:
+        order_key = provider_concurrency_limiter._queue_order_key(router.id)
+        return [request_id.decode() for request_id in await redis_client.zrange(order_key, 0, -1)]
+
+    return read_queue
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestQueue:
+    async def test_reserve_should_refuse_a_request_outside_the_queue_when_the_requests_in_the_queue_take_every_free_place(
+        self, provider_concurrency_limiter
+    ):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        await provider_concurrency_limiter.join_queue(request_id="waiting-request", router=router)
+
+        # ACT
+        result = await provider_concurrency_limiter.reserve(
+            request_id="new-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+
+        # ASSERT
+        assert result == ProviderReservationRefused()
+
+    async def test_reserve_should_take_the_request_out_of_the_queue_when_it_reserves(self, provider_concurrency_limiter, read_queue):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        await provider_concurrency_limiter.join_queue(request_id="waiting-request", router=router)
+
+        # ACT
+        result = await provider_concurrency_limiter.reserve(
+            request_id="waiting-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+
+        # ASSERT
+        assert result == ProviderReservation(provider=provider_with_one_free_place, request_id="waiting-request")
+        assert await read_queue(router) == []
+
+    async def test_reserve_should_keep_the_free_place_for_the_first_arrived_request_when_it_has_renewed_its_place(self, provider_concurrency_limiter):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        await provider_concurrency_limiter.join_queue(request_id="first-request", router=router)
+        await provider_concurrency_limiter.join_queue(request_id="second-request", router=router)
+        await provider_concurrency_limiter.join_queue(request_id="first-request", router=router)
+
+        # ACT
+        second_result = await provider_concurrency_limiter.reserve(
+            request_id="second-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+        first_result = await provider_concurrency_limiter.reserve(
+            request_id="first-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+
+        # ASSERT
+        assert second_result == ProviderReservationRefused()
+        assert first_result == ProviderReservation(provider=provider_with_one_free_place, request_id="first-request")
+
+    async def test_reserve_should_let_a_request_through_when_the_free_places_of_every_provider_outnumber_the_requests_ahead(
+        self, provider_concurrency_limiter
+    ):
+        # ARRANGE
+        first_provider = provider(1, qos_limit=1)
+        second_provider = provider(2, qos_limit=1)
+        router = router_of(first_provider, second_provider)
+        await provider_concurrency_limiter.join_queue(request_id="waiting-request", router=router)
+
+        # ACT
+        result = await provider_concurrency_limiter.reserve(request_id="new-request", provider=second_provider, limit=QosLimit(1), router=router)
+
+        # ASSERT
+        assert result == ProviderReservation(provider=second_provider, request_id="new-request")
+
+    async def test_reserve_should_not_count_a_place_in_the_queue_that_was_not_renewed(self, provider_concurrency_limiter, redis_client, read_queue):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        await provider_concurrency_limiter.join_queue(request_id="lost-request", router=router)
+        expiry_key = provider_concurrency_limiter._queue_expiry_key(router.id)
+        await redis_client.zadd(expiry_key, {"lost-request": 0})
+
+        # ACT
+        result = await provider_concurrency_limiter.reserve(
+            request_id="new-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+
+        # ASSERT
+        assert result == ProviderReservation(provider=provider_with_one_free_place, request_id="new-request")
+        assert await read_queue(router) == []
+
+    async def test_reserve_should_ignore_the_queue_when_no_limit_is_given(self, provider_concurrency_limiter):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        await provider_concurrency_limiter.join_queue(request_id="waiting-request", router=router)
+
+        # ACT
+        result = await provider_concurrency_limiter.reserve(
+            request_id="new-request", provider=provider_with_one_free_place, limit=QosLimit(None), router=router
+        )
+
+        # ASSERT
+        assert result == ProviderReservation(provider=provider_with_one_free_place, request_id="new-request")
+
+    async def test_leave_queue_should_let_the_next_request_reserve_when_the_request_ahead_leaves(self, provider_concurrency_limiter, read_queue):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        await provider_concurrency_limiter.join_queue(request_id="leaving-request", router=router)
+        await provider_concurrency_limiter.join_queue(request_id="next-request", router=router)
+
+        # ACT
+        await provider_concurrency_limiter.leave_queue(request_id="leaving-request", router=router)
+        result = await provider_concurrency_limiter.reserve(
+            request_id="next-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+
+        # ASSERT
+        assert result == ProviderReservation(provider=provider_with_one_free_place, request_id="next-request")
+        assert await read_queue(router) == []
+
+    async def test_join_queue_should_log_a_warning_without_raising_when_redis_is_unreachable(
+        self, provider_concurrency_limiter, redis_outage, caplog
+    ):
+        # ARRANGE
+        redis_outage.start()
+
+        # ACT
+        with caplog.at_level(logging.WARNING, logger=RedisProviderConcurrencyLimiter.__module__):
+            await provider_concurrency_limiter.join_queue(request_id="request-1", router=router_of(provider(1, qos_limit=1)))
+
+        # ASSERT
+        assert [(record.levelno, record.getMessage()) for record in caplog.records] == [(logging.WARNING, "Failed to queue request request-1.")]
+
+
 @pytest_asyncio.fixture
 async def create_limiter_denied(create_redis_user_url):
     clients: list[redis.Redis] = []
@@ -423,8 +597,11 @@ class TestRedisPermissions:
         # ASSERT
         assert result is None
         assert [key async for key in redis_client.scan_iter(match=f"{RedisProviderConcurrencyLimiter.PERMISSION_CHECK_KEY_PREFIX}:*")] == []
+        assert [key async for key in redis_client.scan_iter(match=f"{RedisProviderConcurrencyLimiter.QUEUE_KEY_PREFIX}:permission-check:*")] == []
 
-    @pytest.mark.parametrize("denied_command", ["time", "zadd", "zcount", "zrem", "zcard", "zremrangebyscore", "evalsha", "script|load"])
+    @pytest.mark.parametrize(
+        "denied_command", ["time", "zadd", "zcount", "zrem", "zcard", "zremrangebyscore", "zrangebyscore", "zrank", "evalsha", "script|load"]
+    )
     async def test_check_permissions_should_name_the_command_when_the_redis_user_is_denied_one(self, create_limiter_denied, denied_command):
         # ARRANGE
         limiter = await create_limiter_denied(command=denied_command)
@@ -436,6 +613,18 @@ class TestRedisPermissions:
         assert isinstance(result, RedisCommandDeniedError)
         assert f"'{denied_command}'" in result.reason
 
+    async def test_check_permissions_should_return_an_error_when_the_redis_user_is_denied_the_queue_keys(self, create_redis_user_url):
+        # ARRANGE
+        client = redis.Redis.from_url(await create_redis_user_url(key_pattern=f"{RedisProviderConcurrencyLimiter.LOAD_KEY_PREFIX}:*"))
+        limiter = RedisProviderConcurrencyLimiter(redis_client=client)
+
+        # ACT
+        result = await limiter.check_permissions()
+        await client.aclose()
+
+        # ASSERT
+        assert isinstance(result, RedisCommandDeniedError)
+
     @pytest.mark.parametrize("denied_command", ["time", "evalsha"])
     async def test_reserve_should_log_an_error_on_every_request_when_the_redis_user_is_denied_a_command(
         self, create_limiter_denied, caplog, denied_command
@@ -445,7 +634,10 @@ class TestRedisPermissions:
 
         # ACT
         with caplog.at_level(logging.INFO, logger=RedisProviderConcurrencyLimiter.__module__):
-            results = [await limiter.reserve(request_id=f"request-{index}", provider=provider(1), limit=1) for index in range(2)]
+            results = [
+                await limiter.reserve(request_id=f"request-{index}", provider=provider(1), limit=QosLimit(1), router=router_of(provider(1)))
+                for index in range(2)
+            ]
 
         # ASSERT
         assert results == [ProviderLimitsCannotBeEnforced(), ProviderLimitsCannotBeEnforced()]
