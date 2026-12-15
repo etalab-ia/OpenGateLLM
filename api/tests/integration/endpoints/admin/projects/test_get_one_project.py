@@ -49,10 +49,11 @@ class TestGetOneOrganizationProject:
         # Assert
         assert response.status_code == 200, response.text
         data = response.json()
-        assert data["object"] == "organization.project"
+        assert data["object"] == "project"
         assert data["id"] == project.id
         assert data["name"] == "my-project"
         assert data["organization_id"] == project.organization_id
+        assert data["default"] is project.default
         assert isinstance(data["created"], int)
         assert isinstance(data["updated"], int)
 
