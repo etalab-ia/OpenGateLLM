@@ -124,12 +124,12 @@ class UpdateUserUseCase:
         if previous_role_id == new_role_id:
             return False, False
 
-        previous_role = await self.role_repository.get_role_with_permissions_and_limits_by_id(role_id=previous_role_id)
+        previous_role = await self.role_repository.get_role_with_permissions_by_id(role_id=previous_role_id)
         match previous_role:
             case RoleNotFoundError() as error:
                 return error
 
-        new_role = await self.role_repository.get_role_with_permissions_and_limits_by_id(role_id=new_role_id)
+        new_role = await self.role_repository.get_role_with_permissions_by_id(role_id=new_role_id)
         match new_role:
             case RoleNotFoundError() as error:
                 return error

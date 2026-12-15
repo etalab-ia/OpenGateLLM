@@ -41,7 +41,7 @@ class UpdateRoleUseCase:
         if not is_authorized:
             return UserCannotUpdateRoleError(user_id=command.authenticated_user_id)
 
-        role = await self.role_repository.get_role_with_permissions_and_limits_by_id(role_id=command.role_id)
+        role = await self.role_repository.get_role_with_permissions_by_id(role_id=command.role_id)
         if isinstance(role, RoleNotFoundError):
             return role
 

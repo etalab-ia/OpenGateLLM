@@ -124,9 +124,7 @@ class TestBootstrapAdminUserUseCase:
         role = RoleFactory(id=42, permissions=[])
         user = UserFactory(id=10, email="admin@opengatellm.org", role_id=42)
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = RoleNotFoundError(
-            name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME
-        )
+        role_repository.get_role_with_permissions_by_name.return_value = RoleNotFoundError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME)
         role_repository.create_role.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         user_repository.create_user.return_value = user
@@ -161,7 +159,7 @@ class TestBootstrapAdminUserUseCase:
 
         # Assert
         assert result == BootstrapAdminUseCaseSkipped(user_id=7, email="admin@opengatellm.org", role_id=99)
-        role_repository.get_role_with_permissions_and_limits_by_name.assert_not_awaited()
+        role_repository.get_role_with_permissions_by_name.assert_not_awaited()
         role_repository.create_role.assert_not_awaited()
         user_repository.create_user.assert_not_awaited()
         bootstrap_authorization.grant_platform_admin.assert_awaited_once_with(user_id=7)
@@ -178,7 +176,7 @@ class TestBootstrapAdminUserUseCase:
         )
         user = UserFactory(id=11, email="admin@opengatellm.org", role_id=5)
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = existing_role
+        role_repository.get_role_with_permissions_by_name.return_value = existing_role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         user_repository.create_user.return_value = user
 
@@ -207,7 +205,7 @@ class TestBootstrapAdminUserUseCase:
         existing_role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[])
         user = UserFactory(id=11, email=command.email, role_id=5)
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = existing_role
+        role_repository.get_role_with_permissions_by_name.return_value = existing_role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         user_repository.create_user.return_value = user
 
@@ -225,9 +223,7 @@ class TestBootstrapAdminUserUseCase:
         existing_user = UserFactory(id=20, email="admin@opengatellm.org", role_id=1)
         updated_user = existing_user.model_copy(update={"role_id": 3})
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = RoleNotFoundError(
-            name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME
-        )
+        role_repository.get_role_with_permissions_by_name.return_value = RoleNotFoundError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME)
         role_repository.create_role.return_value = role
         user_repository.get_user_by_email.return_value = existing_user
 
@@ -246,9 +242,7 @@ class TestBootstrapAdminUserUseCase:
     ):
         # Arrange
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = RoleNotFoundError(
-            name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME
-        )
+        role_repository.get_role_with_permissions_by_name.return_value = RoleNotFoundError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME)
         role_repository.create_role.return_value = RoleAlreadyExistsError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME)
 
         # Act
@@ -268,7 +262,7 @@ class TestBootstrapAdminUserUseCase:
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        role_repository.get_role_with_permissions_by_name.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         user_repository.create_user.return_value = UserAlreadyExistsError(email=command.email)
 
@@ -287,7 +281,7 @@ class TestBootstrapAdminUserUseCase:
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        role_repository.get_role_with_permissions_by_name.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         mock_plan_repository.get_plan_by_name.return_value = PlanNotFoundError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME)
         mock_plan_repository.create_plan.return_value = Plan(id=31, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME, policies=[])
@@ -308,7 +302,7 @@ class TestBootstrapAdminUserUseCase:
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        role_repository.get_role_with_permissions_by_name.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         mock_plan_repository.get_plan_by_name.return_value = PlanNotFoundError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME)
         mock_plan_repository.create_plan.return_value = PlanAlreadyExistsError(name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_PLAN_NAME)
@@ -335,7 +329,7 @@ class TestBootstrapAdminUserUseCase:
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        role_repository.get_role_with_permissions_by_name.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         organization_repository.get_organization_by_name.return_value = OrganizationNotFoundError(name=DEFAULT_ORGANIZATION_NAME)
         organization_repository.create_organization.return_value = OrganizationFactory(id=3, name=DEFAULT_ORGANIZATION_NAME)
@@ -359,7 +353,7 @@ class TestBootstrapAdminUserUseCase:
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        role_repository.get_role_with_permissions_by_name.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         organization_repository.get_organization_by_name.return_value = OrganizationNotFoundError(name=DEFAULT_ORGANIZATION_NAME)
         organization_repository.create_organization.return_value = OrganizationFactory(id=3, name=DEFAULT_ORGANIZATION_NAME)
@@ -380,7 +374,7 @@ class TestBootstrapAdminUserUseCase:
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        role_repository.get_role_with_permissions_by_name.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         organization_repository.get_organization_by_name.return_value = OrganizationFactory(id=8, name=DEFAULT_ORGANIZATION_NAME)
         user_repository.create_user.return_value = UserFactory(id=11, email=command.email, role_id=5, organization_id=8)
@@ -403,7 +397,7 @@ class TestBootstrapAdminUserUseCase:
         # Arrange
         role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
         user_repository.get_first_admin_user.return_value = UserNotFoundError()
-        role_repository.get_role_with_permissions_and_limits_by_name.return_value = role
+        role_repository.get_role_with_permissions_by_name.return_value = role
         user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
         organization_repository.get_organization_by_name.return_value = OrganizationNotFoundError(name=DEFAULT_ORGANIZATION_NAME)
         organization_repository.create_organization.return_value = OrganizationAlreadyExistsError(name=DEFAULT_ORGANIZATION_NAME)

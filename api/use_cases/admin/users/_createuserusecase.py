@@ -56,7 +56,7 @@ class CreateUserUseCase:
         if not is_authorized:
             return UserCannotCreateUserError(user_id=command.authenticated_user_id)
 
-        role = await self.role_repository.get_role_with_permissions_and_limits_by_id(role_id=command.role_id)
+        role = await self.role_repository.get_role_with_permissions_by_id(role_id=command.role_id)
         match role:
             case RoleNotFoundError() as error:
                 return error
