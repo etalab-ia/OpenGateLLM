@@ -26,14 +26,18 @@ class GetOneProjectUseCase:
         self.project_authorization = project_authorization
 
     async def execute(self, command: GetOneProjectCommand) -> GetOneProjectUseCaseResult:
-        if not await self.project_authorization.can_read_project(user_id=command.authenticated_user_id):
+        is_authorized = await self.project_authorization.can_read_project(user_id=command.authenticated_user_id)
+
+        if not is_authorized:
             return UserCannotReadProjectError(user_id=command.authenticated_user_id)
 
-        match await self.project_repository.get_project_by_id(project_id=command.project_id):
-            case ProjectNotFoundError() as error:
-                return error
+        result = await self.project_repository.get_project_by_id(project_id=command.project_id)
+
+        match result:
             case Project() as project:
                 pass
+            case ProjectNotFoundError() as error:
+                return error
 
         if project.organization_id != command.organization_id:
             return ProjectNotFoundError(id=command.project_id)
