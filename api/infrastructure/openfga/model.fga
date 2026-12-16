@@ -45,4 +45,7 @@ type organization
 type project
   relations
     define organization: [organization]
-    define can_read: user from organization
+    define admin: [user]
+    define user: [user] or admin
+
+    define can_read: user

@@ -20,6 +20,12 @@ tuples:
   - user: organization:2
     relation: organization
     object: project:2
+  - user: user:dave
+    relation: user
+    object: project:1
+  - user: user:erin
+    relation: admin
+    object: project:1
 
 tests:
   - name: a platform admin has every platform permission
@@ -124,24 +130,28 @@ tests:
         assertions:
           organization: []
 
-  - name: an organization's user can read its projects
+  - name: a project's users and admins can read it
     check:
-      - user: user:carol
+      - user: user:dave
+        object: project:1
+        assertions:
+          can_read: true
+      - user: user:erin
         object: project:1
         assertions:
           can_read: true
 
-  - name: a user who is not in the project's organization cannot read it
+  - name: a user who is not in the project cannot read it
     check:
+      - user: user:carol
+        object: project:1
+        assertions:
+          can_read: false
       - user: user:alice
         object: project:1
         assertions:
           can_read: false
-      - user: user:bob
-        object: project:1
-        assertions:
-          can_read: false
-      - user: user:carol
+      - user: user:dave
         object: project:2
         assertions:
           can_read: false
