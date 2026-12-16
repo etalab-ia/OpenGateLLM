@@ -34,11 +34,6 @@ def permission_repository():
 
 
 @pytest.fixture
-def limit_repository():
-    return AsyncMock()
-
-
-@pytest.fixture
 def organization_repository():
     repository = AsyncMock()
     repository.get_organization_by_name.return_value = OrganizationFactory(id=1, name=DEFAULT_ORGANIZATION_NAME)
@@ -93,7 +88,6 @@ def use_case(
     user_repository,
     role_repository,
     permission_repository,
-    limit_repository,
     organization_repository,
     mock_project_repository,
     mock_plan_repository,
@@ -105,7 +99,6 @@ def use_case(
     return BootstrapAdminUseCase(
         user_repository=user_repository,
         role_repository=role_repository,
-        limit_repository=limit_repository,
         permission_repository=permission_repository,
         organization_repository=organization_repository,
         project_repository=mock_project_repository,

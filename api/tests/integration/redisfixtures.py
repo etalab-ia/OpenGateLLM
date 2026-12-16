@@ -70,13 +70,14 @@ async def redis_client(test_redis_pool) -> AsyncGenerator[redis.Redis]:
 
 
 @pytest_asyncio.fixture(scope="function")
-async def create_redis_user_url(redis_client) -> AsyncGenerator[Callable[[str], Awaitable[str]]]:
+async def create_redis_user_url(redis_client) -> AsyncGenerator[Callable[..., Awaitable[str]]]:
     created_users: list[str] = []
 
-    async def create_redis_user_url(denied_command: str) -> str:
+    async def create_redis_user_url(denied_command: str | None = None, key_pattern: str = "*") -> str:
         username = f"test-user-{uuid4().hex}"
         password = uuid4().hex
-        await redis_client.execute_command("ACL", "SETUSER", username, "on", f">{password}", "~*", "&*", "+@all", f"-{denied_command}")
+        denied_commands = [f"-{denied_command}"] if denied_command else []
+        await redis_client.execute_command("ACL", "SETUSER", username, "on", f">{password}", f"~{key_pattern}", "&*", "+@all", *denied_commands)
         created_users.append(username)
         url = urlsplit(TEST_REDIS_URL)
         host = url.netloc.rsplit("@", 1)[-1]

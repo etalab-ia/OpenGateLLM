@@ -3,12 +3,14 @@ from unittest.mock import AsyncMock
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 
 from api.dependencies import create_role_use_case_factory
 from api.domain.role.errors import RoleAlreadyExistsError
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.postgres.models import Limit as LimitTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import UserSQLFactory
+from api.tests.integration.factories.sql import RouterSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROLES}"
 
@@ -41,7 +43,26 @@ class TestCreateRole:
         assert data["name"] == "new-role"
         assert isinstance(data["id"], int)
         assert data["permissions"] == []
-        assert data["limits"] == []
+        assert "limits" not in data
+
+    async def test_should_ignore_limits_when_the_body_still_sends_them(self, client: AsyncClient, db_session, grant_platform_admin):
+        # Arrange
+        router = RouterSQLFactory()
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
+
+        # Act
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.key.token}"},
+            json=_valid_body(limits=[{"router_id": router.id, "type": "tpm", "value": 10}]),
+        )
+
+        # Assert
+        assert response.status_code == 201, response.text
+        data = response.json()
+        assert "limits" not in data
+        assert (await db_session.execute(select(LimitTable).where(LimitTable.role_id == data["id"]))).all() == []
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",

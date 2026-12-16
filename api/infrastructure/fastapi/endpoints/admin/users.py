@@ -142,6 +142,7 @@ async def get_user(
 )
 async def get_users(
     role_id: int | None = Query(default=None, description="The ID of the role to filter the users by."),
+    plan_id: int | None = Query(default=None, description="The ID of the plan to filter the users by."),
     organization_id: int | None = Query(default=None, description="The ID of the organization to filter the users by."),
     email: str | None = Query(default=None, description="Email substring to filter the users by."),
     role_name: str | None = Query(default=None, description="Case-insensitive role name substring to filter the users by."),
@@ -156,6 +157,7 @@ async def get_users(
     command = GetUsersCommand(
         authenticated_user_id=authenticated_user.id,
         role_id=role_id,
+        plan_id=plan_id,
         organization_id=organization_id,
         email=email,
         role_name=role_name,

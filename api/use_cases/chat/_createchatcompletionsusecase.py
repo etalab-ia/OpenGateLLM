@@ -5,9 +5,8 @@ from datetime import datetime
 
 from api.domain.chat.entities import ChatCompletion, ChatCompletionStreamReader, CreateChatCompletionsBody
 from api.domain.model.errors import StatusCodeModelError
-from api.domain.provider import ProviderReservation, ProviderReservationRefused
 from api.domain.provider.entities import Provider, ProviderChunkResponse, ProviderEndpoint, ProviderRequest, ProviderResponse
-from api.domain.provider.errors import NoAvailableProviderError
+from api.domain.router import ProviderReservation
 from api.domain.router.entities import Router, RouterRateLimitState, RouterType
 from api.domain.usage.entities import BilledTokens, Usage
 from api.domain.user.views import AuthenticatedUserView
@@ -72,31 +71,25 @@ class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCo
         if command.stream:
             request = ProviderRequest(id=request_id, endpoint=self.ENDPOINT, payload=command.payload)
 
-            result = await self._reserve_provider(
-                router=router,
-                request_id=request_id,
-            )
+            result = await self.provider_reserver.reserve(router=router, request_id=request_id)
             match result:
                 case ProviderReservation() as reservation:
                     provider = reservation.provider
-                case ProviderReservationRefused():
-                    return NoAvailableProviderError(
-                        router_id=router.id,
-                        retry_after=self._compute_retry_after(retries_before_reject=router.qos_retries_before_reject),
-                    )
+                case error:
+                    return error
 
             self.usage_context.record_provider(provider_id=provider.id, provider_model_name=provider.model_name)
             try:
                 result = await self.provider_client.forward_stream(provider=provider, request=request)
             except BaseException:
-                await self.provider_concurrency_limiter.release(reservation=reservation)
+                await self.provider_reserver.release(reservation=reservation)
                 raise
 
             match result:
                 case AsyncGenerator() as provider_chunks:
                     pass
                 case error:
-                    await self.provider_concurrency_limiter.release(reservation=reservation)
+                    await self.provider_reserver.release(reservation=reservation)
                     return error
 
             # from here on the stream owns the reservation and releases it once consumed or closed
@@ -191,7 +184,7 @@ class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCo
                     yield ProviderChunkResponse(content=stream_reader.build_usage_line(usage=usage), status_code=200)
                     yield ProviderChunkResponse(content="data: [DONE]", status_code=200)
         finally:
-            await self.provider_concurrency_limiter.release(reservation=reservation)
+            await self.provider_reserver.release(reservation=reservation)
 
     def _bill_stream(
         self,

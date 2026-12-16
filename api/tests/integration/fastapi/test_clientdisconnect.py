@@ -10,10 +10,10 @@ import pytest
 from api.domain.chat.entities import CreateChatCompletionsBody
 from api.domain.key.entities import Key
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
-from api.domain.provider import ProviderClient, ProviderConcurrencyLimiter, ProviderReservation
+from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderChunkResponse
 from api.domain.role.entities import PermissionType
-from api.domain.router import RouterRateLimiter, RouterRepository
+from api.domain.router import ProviderReservation, RouterConcurrencyLimiter, RouterRateLimiter, RouterRepository, RouterWaitingQueue
 from api.domain.router.entities import RouterType
 from api.domain.usage import UsageRepository
 from api.domain.usage.entities import EnvironmentalImpacts
@@ -24,6 +24,7 @@ from api.infrastructure.fastapi.dependencies import request_context
 from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.chat import CreateChatCompletionsCommand, CreateChatCompletionsUseCase
+from api.use_cases.services import ProviderReserver
 
 DATA_LINE = 'data: {"id": "chat-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-internal", "choices": [{"index": 0, "delta": {"content": "Hello"}}]}'  # noqa: E501
 REQUEST_ID = "req-123"
@@ -94,12 +95,15 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
         model_environmental_impacts_computer=impacts,
         model_tokenizer=tokenizer,
         provider_client=create_autospec(ProviderClient, instance=True, spec_set=True),
-        provider_concurrency_limiter=create_autospec(ProviderConcurrencyLimiter, instance=True, spec_set=True),
+        provider_reserver=ProviderReserver(
+            router_concurrency_limiter=create_autospec(RouterConcurrencyLimiter, instance=True, spec_set=True),
+            router_waiting_queue=create_autospec(RouterWaitingQueue, instance=True, spec_set=True),
+            random_generator=random.Random(),
+        ),
         router_rate_limiter=create_autospec(RouterRateLimiter, instance=True, spec_set=True),
         router_repository=create_autospec(RouterRepository, instance=True, spec_set=True),
         usage_context=usage_recorder,
         usage_repository=mock_usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -187,7 +191,7 @@ class TestClientDisconnectDuringModelForward:
         self, use_case, usage_recorder, mock_usage_repository, mock_tracer, router, provider
     ):
         # Arrange: on a disconnect, the cancellation lands on the release too
-        use_case.provider_concurrency_limiter.release.side_effect = asyncio.CancelledError()
+        use_case.provider_reserver.router_concurrency_limiter.release.side_effect = asyncio.CancelledError()
         app_with_request_log_middleware = RequestLogMiddleware(_streaming_app(use_case, router, provider))
 
         # Act
@@ -223,7 +227,7 @@ class TestClientDisconnectDuringModelForward:
         await app(scope, receive, slow_send)
 
         # Assert
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.provider_reserver.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
 
@@ -234,7 +238,7 @@ class TestClientDisconnectDuringModelForward:
         # Arrange: the provider never answers, the client leaves while waiting for it
         reservation = ProviderReservation(provider=provider, request_id=REQUEST_ID)
         use_case.router_repository.get_router_by_name_or_alias.return_value = router
-        use_case.provider_concurrency_limiter.reserve.return_value = reservation
+        use_case.provider_reserver.router_concurrency_limiter.reserve.return_value = reservation
         provider_called = asyncio.Event()
 
         async def provider_never_answering(provider, request):
@@ -257,6 +261,6 @@ class TestClientDisconnectDuringModelForward:
 
         # Assert
         mock_usage_repository.save_record.assert_not_called()
-        use_case.provider_concurrency_limiter.release.assert_awaited_once_with(reservation=reservation)
+        use_case.provider_reserver.router_concurrency_limiter.release.assert_awaited_once_with(reservation=reservation)
         mock_tracer.end.assert_called_once_with(usage_recorder.record)
         assert usage_recorder.record.status == CLIENT_CLOSED_REQUEST, "the trace must end with the status the client was answered"

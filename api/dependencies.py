@@ -17,11 +17,10 @@ from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.provider import (
     ProviderAuthorization,
     ProviderClient,
-    ProviderConcurrencyLimiter,
     ProviderRepository,
 )
-from api.domain.role import LimitRepository, PermissionRepository, RoleAuthorization
-from api.domain.router import RouterAuthorization, RouterRateLimiter
+from api.domain.role import PermissionRepository, RoleAuthorization
+from api.domain.router import RouterAuthorization, RouterConcurrencyLimiter, RouterRateLimiter, RouterWaitingQueue
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.user import AuthenticatedUserQuery, UserAuthorization, UserPasswordEncoder
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
@@ -47,7 +46,6 @@ from api.infrastructure.postgres import (
     AutocommitSession,
     PostgresAuthenticatedUserQuery,
     PostgresKeyRepository,
-    PostgresLimitRepository,
     PostgresModelQuery,
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
@@ -59,7 +57,7 @@ from api.infrastructure.postgres import (
     PostgresUsageRepository,
     PostgresUserRepository,
 )
-from api.infrastructure.redis import RedisProviderConcurrencyLimiter, RedisRouterRateLimiter
+from api.infrastructure.redis import RedisRouterConcurrencyLimiter, RedisRouterRateLimiter, RedisRouterWaitingQueue
 from api.infrastructure.tiktoken import TiktokenModelTokenizer
 from api.use_cases.admin.keys import CreateKeyUseCase, DeleteKeyUseCase, GetKeysUseCase, GetOneKeyUseCase, UpdateKeyUseCase
 from api.use_cases.admin.organizations import (
@@ -70,6 +68,7 @@ from api.use_cases.admin.organizations import (
     UpdateOrganizationUseCase,
 )
 from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
+from api.use_cases.admin.projects import GetOneProjectUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -90,9 +89,9 @@ from api.use_cases.limits import GetLimitsUseCase
 from api.use_cases.me import GetMeUseCase, UpdateMeUseCase
 from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
-from api.use_cases.organizations import GetMyOrganizationUseCase
+from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectUseCase
 from api.use_cases.reranks import CreateRerankUseCase
-from api.use_cases.services import ProviderCapabilitiesProbe
+from api.use_cases.services import ProviderCapabilitiesProbe, ProviderReserver
 from api.use_cases.usage import GetUsagesUseCase
 
 
@@ -160,8 +159,20 @@ def _provider_client(provider_adapter_builder: HttpProviderAdapterBuilder = Depe
     return HttpProviderClient(adapter_builder=provider_adapter_builder)
 
 
-def _provider_concurrency_limiter(redis_client: Redis = Depends(get_redis_client)) -> ProviderConcurrencyLimiter:
-    return RedisProviderConcurrencyLimiter(redis_client=redis_client)
+def _router_concurrency_limiter(redis_client: Redis = Depends(get_redis_client)) -> RouterConcurrencyLimiter:
+    return RedisRouterConcurrencyLimiter(redis_client=redis_client)
+
+
+def _router_waiting_queue(redis_client: Redis = Depends(get_redis_client)) -> RouterWaitingQueue:
+    return RedisRouterWaitingQueue(redis_client=redis_client)
+
+
+def _provider_reserver(redis_client: Redis = Depends(get_redis_client)) -> ProviderReserver:
+    return ProviderReserver(
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
+        random_generator=random.Random(),
+    )
 
 
 def _provider_capabilities_probe(provider_client: ProviderClient = Depends(_provider_client)) -> ProviderCapabilitiesProbe:
@@ -254,10 +265,6 @@ def _router_repository(session: AsyncSession) -> PostgresRouterRepository:
     return PostgresRouterRepository(postgres_session=session)
 
 
-def _limit_repository(session: AsyncSession) -> LimitRepository:
-    return PostgresLimitRepository(postgres_session=session)
-
-
 def _permission_repository(session: AsyncSession) -> PermissionRepository:
     return PostgresPermissionRepository(postgres_session=session)
 
@@ -301,12 +308,11 @@ def create_audio_transcriptions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
         audio_file_size_limit=configuration.settings.audio_file_size_limit,
     )
 
@@ -326,12 +332,11 @@ def create_chat_completions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -383,7 +388,7 @@ def get_health_models_use_case_factory(
 ) -> GetHealthModelsUseCase:
     return GetHealthModelsUseCase(
         provider_liveness_probe=provider_liveness_probe,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
         router_repository=_router_repository(postgres_session),
     )
 
@@ -403,12 +408,11 @@ def create_embeddings_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -495,12 +499,11 @@ def create_ocr_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -552,6 +555,20 @@ def get_my_organization_use_case_factory(
     return GetMyOrganizationUseCase(
         organization_repository=_organization_repository(session=postgres_session), organization_authorization=organization_authorization
     )
+
+
+def get_my_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetMyProjectUseCase:
+    return GetMyProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_one_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetOneProjectUseCase:
+    return GetOneProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
 
 
 def update_organization_use_case_factory(
@@ -633,12 +650,11 @@ def create_rerank_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -649,7 +665,6 @@ def create_role_use_case_factory(
 ) -> CreateRoleUseCase:
     return CreateRoleUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )
@@ -661,7 +676,6 @@ def update_role_use_case_factory(
 ) -> UpdateRoleUseCase:
     return UpdateRoleUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )
@@ -673,7 +687,6 @@ def get_roles_use_case_factory(
 ) -> GetRolesUseCase:
     return GetRolesUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )

@@ -32,7 +32,6 @@ from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFga
 from api.infrastructure.openfga._openfgaprojectauthorization import OpenFgaProjectAuthorization
 from api.infrastructure.postgres import (
     AutocommitSession,
-    PostgresLimitRepository,
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
     PostgresPlanRepository,
@@ -43,7 +42,7 @@ from api.infrastructure.postgres import (
     PostgresUsageRepository,
     PostgresUserRepository,
 )
-from api.infrastructure.redis import RedisCommandDeniedError, RedisProviderConcurrencyLimiter
+from api.infrastructure.redis import RedisCommandDeniedError, RedisRouterConcurrencyLimiter
 from api.use_cases.admin import (
     BootstrapAdminCommand,
     BootstrapAdminUseCase,
@@ -110,7 +109,7 @@ async def create_redis_pool(configuration: Configuration) -> redis.ConnectionPoo
 
 async def check_redis_permissions(pool: redis.ConnectionPool) -> None:
     async with redis.Redis(connection_pool=pool) as client:
-        result = await RedisProviderConcurrencyLimiter(redis_client=client).check_permissions()
+        result = await RedisRouterConcurrencyLimiter(redis_client=client).check_permissions()
 
     match result:
         case RedisCommandDeniedError() as error:
@@ -134,7 +133,6 @@ def create_autocommit_postgres_session_factory(engine: AsyncEngine) -> async_ses
 async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_session: AsyncSession) -> int | None:
     user_repository = PostgresUserRepository(postgres_session=postgres_session)
     role_repository = PostgresRolesRepository(postgres_session=postgres_session)
-    limit_repository = PostgresLimitRepository(postgres_session=postgres_session)
     permission_repository = PostgresPermissionRepository(postgres_session=postgres_session)
     organization_repository = PostgresOrganizationRepository(postgres_session=postgres_session)
     openfga_client = OpenFgaAuthorizationClient(client=global_context.openfga_client)
@@ -143,7 +141,6 @@ async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_s
     result = await BootstrapAdminUseCase(
         user_repository=user_repository,
         role_repository=role_repository,
-        limit_repository=limit_repository,
         permission_repository=permission_repository,
         organization_repository=organization_repository,
         project_repository=PostgresProjectRepository(postgres_session=postgres_session),

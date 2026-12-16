@@ -39,6 +39,7 @@ class TestGetRole:
         assert data["id"] == role.id
         assert data["created"] == int(role.created.timestamp())
         assert data["updated"] == int(role.updated.timestamp())
+        assert "limits" not in data
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",

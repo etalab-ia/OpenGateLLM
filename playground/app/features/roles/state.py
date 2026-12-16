@@ -1,4 +1,3 @@
-from collections import defaultdict
 import math
 
 import httpx
@@ -13,27 +12,12 @@ from app.shared.utils.timestamps import format_datetime
 class RolesState(EntityState):
     """Roles management state."""
 
-    @rx.var
-    def routers_name_list(self) -> list[str]:
-        return sorted([router["name"] for router in self.routers_list])
-
     def _format_role(self, role: dict) -> Role:
         """Format role from OpenGateLLM format to Playground format."""
-
-        router_dict_reverse = {v: k for k, v in self.routers_dict.items()}
 
         permissions_admin = True if "admin" in role["permissions"] else False
         permissions_read_metric = True if "read_metric" in role["permissions"] else False
         permissions_provide_models = True if "provide_models" in role["permissions"] else False
-
-        limits_dict = defaultdict(lambda: {"rpm": 0, "rpd": 0, "tpm": 0, "tpd": 0})
-
-        for limit in role["limits"]:
-            router_name = router_dict_reverse[limit["router_id"]]
-            limits_dict[router_name][limit["type"]] = limit["value"]
-
-        # Ensure limits are returned sorted by router name for consistent UI ordering
-        limits = [{"router": router_name, **limits} for router_name, limits in sorted(limits_dict.items(), key=lambda x: x[0])]
 
         return Role(
             id=role["id"],
@@ -41,7 +25,6 @@ class RolesState(EntityState):
             permissions_admin=permissions_admin,
             permissions_read_metric=permissions_read_metric,
             permissions_provide_models=permissions_provide_models,
-            limits=limits,
             users=role["users"],
             created=format_datetime(role["created"]),
             updated=format_datetime(role["updated"]),
@@ -58,21 +41,10 @@ class RolesState(EntityState):
             permissions.append("provide_models")
         return permissions
 
-    def _format_limit(self, limit: dict[str, str | int]) -> list[dict[str, str | int]]:
-        """Format limit from Playground format to OpenGateLLM format."""
-        return [
-            {"router_id": self.routers_dict[limit["router"]], "type": "rpm", "value": limit["rpm"]},
-            {"router_id": self.routers_dict[limit["router"]], "type": "rpd", "value": limit["rpd"]},
-            {"router_id": self.routers_dict[limit["router"]], "type": "tpm", "value": limit["tpm"]},
-            {"router_id": self.routers_dict[limit["router"]], "type": "tpd", "value": limit["tpd"]},
-        ]
-
     ############################################################
     # Load entities
     ############################################################
     entities: list[Role] = []
-    routers_list: list[dict[str, str | int]] = []
-    routers_dict: dict[str, int] = {}
 
     @rx.var
     def roles(self) -> list[Role]:
@@ -93,24 +65,6 @@ class RolesState(EntityState):
         response = None
         try:
             async with httpx.AsyncClient() as client:
-                offset = 0
-                while True:
-                    response = await client.get(
-                        f"{self.opengatellm_url}/v1/admin/routers",
-                        params={"offset": offset, "limit": 100},
-                        headers={"Authorization": f"Bearer {self._api_key}"},
-                        timeout=self.opengatellm_timeout,
-                    )
-
-                    response.raise_for_status()
-                    data = response.json()
-                    routers_data = data.get("data", [])
-                    self.routers_list = [{"id": router["id"], "name": router["name"]} for router in routers_data]
-                    self.routers_dict = {router["name"]: router["id"] for router in routers_data}
-                    offset += 100
-                    if len(routers_data) < 100:
-                        break
-
                 response = await client.get(
                     f"{self.opengatellm_url}/v1/admin/roles",
                     params={
@@ -140,7 +94,6 @@ class RolesState(EntityState):
     # Delete entity
     ############################################################
     entity_to_delete: Role = Role()
-    delete_limit_loading = False
 
     @rx.event
     def set_entity_to_delete(self, entity: Role):
@@ -184,68 +137,10 @@ class RolesState(EntityState):
             self.delete_entity_loading = False
             yield
 
-    async def delete_limit(self, role: Role, router: str):
-        """Delete a limit for a role."""
-        self.delete_limit_loading = True
-
-        if not router:
-            yield rx.toast.warning("Router is required", position="bottom-right")
-            return
-
-        current_limits = role.limits or []
-        limits = []
-        for limit in current_limits:
-            if limit["router"] == router:
-                continue
-
-            limits.extend(self._format_limit(limit))
-
-        yield
-
-        payload = {"name": role.name, "permissions": self._format_permissions(role), "limits": limits}
-        response = None
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.patch(
-                    url=f"{self.opengatellm_url}/v1/admin/roles/{role.id}",
-                    json=payload,
-                    headers={"Authorization": f"Bearer {self._api_key}"},
-                    timeout=self.opengatellm_timeout,
-                )
-                response.raise_for_status()
-
-                yield rx.toast.success("Limit deleted successfully", position="bottom-right")
-                async for event in self.load_entities():
-                    yield event
-
-        except Exception as e:
-            yield httpx_error_toast(exception=e, response=response)
-        finally:
-            self.delete_limit_loading = False
-            yield
-
     ############################################################
     # Create entity
     ############################################################
     entity_to_create: Role = Role()
-
-    new_limit: dict[str, int | str | None] = {"router": None, "rpm": None, "rpd": None, "tpm": None, "tpd": None}
-    create_limit_loading = False
-
-    @rx.event
-    def set_create_limit_loading(self, loading: bool):
-        """Set create limit loading."""
-        self.create_limit_loading = loading
-
-    @rx.event
-    def set_new_limit_value(self, type: str, value: str | None):
-        """Set new limit value."""
-        if value is None:
-            self.new_limit[type] = None
-        elif type == "router":
-            self.new_limit[type] = value
-        else:
-            self.new_limit[type] = int(value)
 
     @rx.event
     def set_new_entity_attribut(self, attribute: str, value: str | bool | None):
@@ -268,7 +163,6 @@ class RolesState(EntityState):
         payload = {
             "name": self.entity_to_create.name,
             "permissions": self._format_permissions(self.entity_to_create),
-            "limits": self.entity_to_create.limits or [],
         }
 
         response = None
@@ -290,47 +184,6 @@ class RolesState(EntityState):
             yield httpx_error_toast(exception=e, response=response)
         finally:
             self.create_entity_loading = False
-            yield
-
-    @rx.event
-    async def create_limit(self, role: Role):
-        """Create limits for a role."""
-
-        if not self.new_limit["router"]:
-            yield rx.toast.warning("Router is required", position="bottom-right")
-            return
-
-        self.create_limit_loading = True
-        yield
-
-        current_limits = role.limits or []
-        limits = []
-        for limit in current_limits:
-            if limit["router"] == self.new_limit["router"]:
-                continue
-            limits.extend(self._format_limit(limit))
-        limits.extend(self._format_limit(self.new_limit))
-        payload = {"name": role.name, "permissions": self._format_permissions(role), "limits": limits}
-        response = None
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.patch(
-                    f"{self.opengatellm_url}/v1/admin/roles/{role.id}",
-                    json=payload,
-                    headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
-                    timeout=self.opengatellm_timeout,
-                )
-                response.raise_for_status()
-
-                self.new_limit = {"router": None, "rpm": None, "rpd": None, "tpm": None, "tpd": None}
-                yield rx.toast.success("Limits added successfully", position="bottom-right")
-                async for event in self.load_entities():
-                    yield event
-
-        except Exception as e:
-            yield httpx_error_toast(exception=e, response=response)
-        finally:
-            self.create_limit_loading = False
             yield
 
     ############################################################
@@ -383,11 +236,7 @@ class RolesState(EntityState):
         self.edit_entity_loading = True
         yield
 
-        limits = []
-        for limit in self.entity.limits or []:
-            limits.extend(self._format_limit(limit))
-
-        payload = {"name": self.entity.name, "permissions": self._format_permissions(self.entity), "limits": limits}
+        payload = {"name": self.entity.name, "permissions": self._format_permissions(self.entity)}
 
         response = None
         try:

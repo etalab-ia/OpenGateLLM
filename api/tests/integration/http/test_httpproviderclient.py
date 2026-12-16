@@ -1,3 +1,4 @@
+from json import dumps
 from unittest.mock import patch
 from urllib.parse import urljoin
 
@@ -91,6 +92,28 @@ class TestHttpProviderClient:
         assert result.text is None
         assert route.called is True
         assert route.calls[0].request.headers.get("Authorization") is None
+
+    @pytest.mark.parametrize("content_type", ["application/json; charset=utf-8", "Application/JSON"])
+    @respx.mock
+    async def test_should_parse_the_json_body_when_the_content_type_has_parameters_or_another_case(self, content_type):
+        # Arrange
+        provider = provider_factory()
+        request = ProviderRequest(
+            id="req-1",
+            endpoint=ProviderEndpoint.EMBEDDINGS,
+            payload=CreateEmbeddingsBody(model="openweight-embeddings", input=["hello world"]),
+        )
+        body = VllmEmbeddingsResponseFactory(model_id=DEFAULT_MODEL_ID, dimensions=8)
+        url = urljoin(DEFAULT_PROVIDER_URL, "/v1/embeddings")
+        respx.post(url=url).mock(return_value=httpx.Response(status_code=200, content=dumps(body).encode(), headers={"Content-Type": content_type}))
+
+        # Act
+        result = await http_provider_client().forward(provider=provider, request=request)
+
+        # Assert
+        assert isinstance(result, ProviderResponse)
+        assert len(result.data.data[0].embedding) == 8
+        assert result.text is None
 
     @pytest.mark.parametrize(
         ("exception", "expected_detail"),
