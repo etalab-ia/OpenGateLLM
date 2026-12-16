@@ -1,8 +1,8 @@
 """drop limit table
 
 Revision ID: 1c7e9b3d5a20
-Revises: ec25b02dc103
-Create Date: 2026-12-15 10:00:00.000000
+Revises: b4d17c9e2f60
+Create Date: 2026-12-15 18:00:00.000000
 
 Contract migration: since `ec25b02dc103`, a user's limits come from their plan (`plan_policy`), and nothing reads or
 writes `limit` anymore. The table and the `limittype` enum go.
@@ -12,7 +12,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "1c7e9b3d5a20"
-down_revision: str | None = "ec25b02dc103"
+down_revision: str | None = "b4d17c9e2f60"
 branch_labels = None
 depends_on = None
 

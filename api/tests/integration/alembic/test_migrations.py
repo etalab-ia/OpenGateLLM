@@ -243,7 +243,7 @@ def test_should_refill_the_role_limits_from_the_plan_named_like_the_role_when_dr
         role_id = role.id
 
     # Act
-    command.downgrade(alembic_config, "ec25b02dc103")
+    command.downgrade(alembic_config, "b4d17c9e2f60")
 
     # Assert
     with empty_database.connect() as connection:
