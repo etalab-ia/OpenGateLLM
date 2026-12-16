@@ -1,0 +1,31 @@
+---
+title: Upgrade to plans
+sidebar:
+  label: "[lucide:arrow-up-circle] Upgrade to plans"
+---
+Rate limits moved from roles to plans. This breaking change affects the database, the configuration file and the admin API. Read it before you upgrade.
+
+## What changed
+
+- **Role limits moved to plans.** The upgrade migrates them automatically: it creates one plan per existing role, with the same name and the same limits as the role.
+- **`limits` is removed from the role responses and request bodies**, with no alias. A `limits` sent to the role endpoints no longer sets any limit: send the limits to a plan instead, with `policies` (see [Rate limiting](/features/usage/rate_limiting/#set-limits-on-a-plan)).
+- **Users carry a `plan_id`**, in their responses and in the bodies that create and update them. A user's limits are the ones of their plan.
+- **`auth_sso_default_plan_id` is a new required setting** with `auth_login_type: oidc`. See below.
+- Roles carry [permissions only](/features/users_management/roles_and_permissions/).
+
+## Upgrade
+
+1. **Back up the database.** The upgrade moves data.
+2. **If you use SSO, add `auth_sso_default_plan_id` to the `settings` of your configuration file** before you start the new release, or the API does not start. Set it to the ID of the plan that new SSO users get. The plan named after your `auth_sso_default_role_id` keeps the limits those users had.
+
+   ```yaml
+   settings:
+     [...]
+     auth_login_type: oidc
+     auth_sso_default_plan_id: 1
+   ```
+
+3. **Run the database migrations**, or start the API if it runs them at startup.
+4. **Update your API clients** that read or send role `limits`: use the plans endpoints (`/v1/admin/plans`) and the `plan_id` of users.
+
+See the [SSO documentation](/features/users_management/sso/) for the default role, organization and plan of new users.
