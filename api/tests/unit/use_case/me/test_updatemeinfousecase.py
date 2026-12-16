@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, Mock
 from pydantic import SecretStr
 import pytest
 
+from api.domain.user.entities import UserPriority
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserHasNoPasswordError, UserNotFoundError
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.me import UpdateMeCommand, UpdateMeUseCase, UpdateMeUseCaseSuccess
@@ -37,7 +38,7 @@ def use_case(user_repository, user_password_encoder):
 
 @pytest.fixture
 def sample_user():
-    return UserFactory(id=42, organization_id=7, expires=None, priority=1)
+    return UserFactory(id=42, organization_id=7, expires=None, priority=UserPriority(1))
 
 
 class TestUpdateMeInfoUseCase:

@@ -11,6 +11,7 @@ from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserAuthorization, UserPasswordEncoder, UserRepository
+from api.domain.user.entities import UserPriority
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserCannotUpdateUserError, UserNotFoundError
 from api.tests.unit.use_case.factories import RoleFactory, UserFactory
 from api.use_cases.admin.users import UpdateUserCommand, UpdateUserUseCase, UpdateUserUseCaseSuccess
@@ -61,7 +62,7 @@ def use_case(mock_user_repository, mock_role_repository, mock_user_password_enco
 
 @pytest.fixture
 def sample_user():
-    return UserFactory(id=42, role_id=2, organization_id=7, expires=None, priority=1)
+    return UserFactory(id=42, role_id=2, organization_id=7, expires=None, priority=UserPriority(1))
 
 
 def full_command(user, **overrides) -> UpdateUserCommand:
@@ -155,7 +156,7 @@ class TestUpdateUserUseCase:
                 plan_id=4,
                 organization_id=8,
                 expires=datetime(2030, 1, 1, tzinfo=UTC),
-                priority=5,
+                priority=UserPriority(3),
             )
         )
 
@@ -167,7 +168,7 @@ class TestUpdateUserUseCase:
         assert result.user.plan_id == 4
         assert result.user.organization_id == 8
         assert result.user.expires == datetime(2030, 1, 1, tzinfo=UTC)
-        assert result.user.priority == 5
+        assert result.user.priority == UserPriority(3)
 
     @pytest.mark.asyncio
     async def test_should_move_the_organization_user_tuple_to_the_new_organization_when_the_organization_changes(

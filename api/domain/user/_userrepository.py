@@ -6,7 +6,7 @@ from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user.entities import User, UserPage, UserSortField
+from api.domain.user.entities import User, UserPage, UserPriority, UserSortField
 from api.domain.user.errors import UserAlreadyExistsError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
 
 
@@ -24,7 +24,7 @@ class UserRepository(ABC):
         iss: str | None = None,
         claims: dict[str, Any] | None = None,
         expires: datetime | None = None,
-        priority: int = 0,
+        priority: UserPriority = UserPriority(),
     ) -> User | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
         pass
 

@@ -14,7 +14,7 @@ class User(Entity):
     plan: str | None = None
     organization_id: int | None = None
     organization: str | None = None
-    priority: int = 0
+    priority: int = 5
     expires: str | None = None
     created: str | None = None
     updated: str | None = None

@@ -1,5 +1,7 @@
+from pydantic import ValidationError
 import pytest
 
+from api.domain.user.entities import UserPriority
 from api.tests.unit.use_case.factories import UserFactory
 
 _MATCHING_IDENTITY = {
@@ -11,6 +13,20 @@ _MATCHING_IDENTITY = {
     "organization_id": 1,
     "role_id": 10,
 }
+
+
+class TestUserPriority:
+    @pytest.mark.parametrize("priority", [1, 10])
+    def test_should_be_valid_when_it_is_the_highest_or_the_lowest(self, priority):
+        assert UserPriority(priority).value == priority
+
+    @pytest.mark.parametrize("priority", [0, 11])
+    def test_should_be_rejected_when_it_is_out_of_range(self, priority):
+        with pytest.raises(ValidationError):
+            UserPriority(priority)
+
+    def test_should_be_five_when_it_is_the_default(self):
+        assert UserPriority() == UserPriority(5)
 
 
 class TestUserNeedToUpdate:
