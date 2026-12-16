@@ -36,18 +36,11 @@ async def member_key(db_session, member):
 
 @pytest.mark.asyncio(loop_scope="session")
 class TestGetProject:
-    async def test_should_return_the_project_when_the_user_is_a_member_of_its_organization(
-        self, client: AsyncClient, db_session, openfga_client, member, member_key
-    ):
+    async def test_should_return_the_project_when_the_user_is_in_it(self, client: AsyncClient, db_session, openfga_client, member, member_key):
         # Arrange
         project = ProjectSQLFactory(name="my-project")
         await db_session.flush()
-        await openfga_client.write_tuples(
-            [
-                ClientTuple(user=f"user:{member.id}", relation="user", object=f"organization:{project.organization_id}"),
-                ClientTuple(user=f"organization:{project.organization_id}", relation="organization", object=f"project:{project.id}"),
-            ]
-        )
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{member.id}", relation="user", object=f"project:{project.id}")])
 
         # Act
         response = await client.get(url=_url(project.id), headers={"Authorization": f"Bearer {member_key.token}"})
@@ -64,9 +57,7 @@ class TestGetProject:
         assert isinstance(data["updated"], int)
 
     @pytest.mark.usefixtures("openfga_client")
-    async def test_should_return_403_when_the_user_is_not_a_member_of_the_project_organization(
-        self, client: AsyncClient, db_session, member, member_key
-    ):
+    async def test_should_return_403_when_the_user_is_not_in_the_project(self, client: AsyncClient, db_session, member, member_key):
         # Arrange
         project = ProjectSQLFactory()
         await db_session.flush()
