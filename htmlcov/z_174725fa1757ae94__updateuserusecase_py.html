@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_222ce5d8163442a5__createaudiotranscriptionsusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-15 16:54 +0000
+            created at 2026-12-16 13:52 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -94,7 +94,7 @@
     <p class="run"><span class="n"><a id="t10" href="#t10">10</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">role</span><span class="op">.</span><span class="nam">entities</span> <span class="key">import</span> <span class="nam">PermissionType</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t11" href="#t11">11</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">role</span><span class="op">.</span><span class="nam">errors</span> <span class="key">import</span> <span class="nam">RoleNotFoundError</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t12" href="#t12">12</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">user</span> <span class="key">import</span> <span class="nam">UserAuthorization</span><span class="op">,</span> <span class="nam">UserPasswordEncoder</span><span class="op">,</span> <span class="nam">UserRepository</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t13" href="#t13">13</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">user</span><span class="op">.</span><span class="nam">entities</span> <span class="key">import</span> <span class="nam">User</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t13" href="#t13">13</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">user</span><span class="op">.</span><span class="nam">entities</span> <span class="key">import</span> <span class="nam">User</span><span class="op">,</span> <span class="nam">UserPriority</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t14" href="#t14">14</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">user</span><span class="op">.</span><span class="nam">errors</span> <span class="key">import</span> <span class="nam">IncorrectCurrentPasswordError</span><span class="op">,</span> <span class="nam">UserAlreadyExistsError</span><span class="op">,</span> <span class="nam">UserCannotUpdateUserError</span><span class="op">,</span> <span class="nam">UserNotFoundError</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t15" href="#t15">15</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t16" href="#t16">16</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -108,7 +108,7 @@
     <p class="pln"><span class="n"><a id="t24" href="#t24">24</a></span><span class="t">    <span class="nam">plan_id</span><span class="op">:</span> <span class="nam">int</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t25" href="#t25">25</a></span><span class="t">    <span class="nam">organization_id</span><span class="op">:</span> <span class="nam">int</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t26" href="#t26">26</a></span><span class="t">    <span class="nam">expires</span><span class="op">:</span> <span class="nam">UtcDatetime</span> <span class="op">|</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t27" href="#t27">27</a></span><span class="t">    <span class="nam">priority</span><span class="op">:</span> <span class="nam">int</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t27" href="#t27">27</a></span><span class="t">    <span class="nam">priority</span><span class="op">:</span> <span class="nam">UserPriority</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t28" href="#t28">28</a></span><span class="t">    <span class="nam">current_password</span><span class="op">:</span> <span class="nam">str</span> <span class="op">|</span> <span class="key">None</span> <span class="op">=</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t29" href="#t29">29</a></span><span class="t">    <span class="nam">new_password</span><span class="op">:</span> <span class="nam">str</span> <span class="op">|</span> <span class="key">None</span> <span class="op">=</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t30" href="#t30">30</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -228,7 +228,7 @@
             <a class="nav" href="z_222ce5d8163442a5__createaudiotranscriptionsusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-15 16:54 +0000
+            created at 2026-12-16 13:52 +0000
         </p>
     </div>
 </footer>

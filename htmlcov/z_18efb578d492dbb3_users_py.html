@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_01c45fce093efc96_audio_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-15 16:54 +0000
+            created at 2026-12-16 13:52 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -97,7 +97,7 @@
     <p class="run"><span class="n"><a id="t13" href="#t13">13</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">organization</span><span class="op">.</span><span class="nam">errors</span> <span class="key">import</span> <span class="nam">OrganizationNotFoundError</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t14" href="#t14">14</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">plan</span><span class="op">.</span><span class="nam">errors</span> <span class="key">import</span> <span class="nam">PlanNotFoundError</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t15" href="#t15">15</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">role</span><span class="op">.</span><span class="nam">errors</span> <span class="key">import</span> <span class="nam">RoleNotFoundError</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t16" href="#t16">16</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">user</span><span class="op">.</span><span class="nam">entities</span> <span class="key">import</span> <span class="nam">UserSortField</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t16" href="#t16">16</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">user</span><span class="op">.</span><span class="nam">entities</span> <span class="key">import</span> <span class="nam">UserPriority</span><span class="op">,</span> <span class="nam">UserSortField</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t17" href="#t17">17</a></span><span class="t"><span class="key">from</span> <span class="nam">api</span><span class="op">.</span><span class="nam">domain</span><span class="op">.</span><span class="nam">user</span><span class="op">.</span><span class="nam">errors</span> <span class="key">import</span> <span class="op">(</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t18" href="#t18">18</a></span><span class="t">    <span class="nam">IncorrectCurrentPasswordError</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t19" href="#t19">19</a></span><span class="t">    <span class="nam">UserAlreadyExistsError</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
@@ -175,7 +175,7 @@
     <p class="run run2"><span class="n"><a id="t91" href="#t91">91</a></span><span class="t">        <span class="nam">name</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">name</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t92" href="#t92">92</a></span><span class="t">        <span class="nam">organization_id</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">organization_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t93" href="#t93">93</a></span><span class="t">        <span class="nam">expires</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">expires</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t94" href="#t94">94</a></span><span class="t">        <span class="nam">priority</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">priority</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t94" href="#t94">94</a></span><span class="t">        <span class="nam">priority</span><span class="op">=</span><span class="nam">UserPriority</span><span class="op">(</span><span class="nam">body</span><span class="op">.</span><span class="nam">priority</span><span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t95" href="#t95">95</a></span><span class="t">    <span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t96" href="#t96">96</a></span><span class="t">    <span class="nam">result</span> <span class="op">=</span> <span class="key">await</span> <span class="nam">create_user_use_case</span><span class="op">.</span><span class="nam">execute</span><span class="op">(</span><span class="nam">command</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t97" href="#t97">97</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -334,7 +334,7 @@
     <p class="run run2"><span class="n"><a id="t250" href="#t250">250</a></span><span class="t">        <span class="nam">plan_id</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">plan_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t251" href="#t251">251</a></span><span class="t">        <span class="nam">organization_id</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">organization_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t252" href="#t252">252</a></span><span class="t">        <span class="nam">expires</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">expires</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t253" href="#t253">253</a></span><span class="t">        <span class="nam">priority</span><span class="op">=</span><span class="nam">body</span><span class="op">.</span><span class="nam">priority</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t253" href="#t253">253</a></span><span class="t">        <span class="nam">priority</span><span class="op">=</span><span class="nam">UserPriority</span><span class="op">(</span><span class="nam">body</span><span class="op">.</span><span class="nam">priority</span><span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t254" href="#t254">254</a></span><span class="t">    <span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t255" href="#t255">255</a></span><span class="t">    <span class="nam">result</span> <span class="op">=</span> <span class="key">await</span> <span class="nam">update_user_use_case</span><span class="op">.</span><span class="nam">execute</span><span class="op">(</span><span class="nam">command</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t256" href="#t256">256</a></span><span class="t">    <span class="key">match</span> <span class="nam">result</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
@@ -365,7 +365,7 @@
             <a class="nav" href="z_01c45fce093efc96_audio_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-15 16:54 +0000
+            created at 2026-12-16 13:52 +0000
         </p>
     </div>
 </footer>
