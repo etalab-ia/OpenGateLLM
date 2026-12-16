@@ -18,3 +18,7 @@ class ProjectRepository(ABC):
     @abstractmethod
     async def get_projects_page(self, organization_id: int, limit: int, offset: int, sort_by: ProjectSortField, sort_order: SortOrder) -> ProjectPage:
         pass
+
+    @abstractmethod
+    async def delete_project(self, project_id: int) -> Project | ProjectNotFoundError:
+        pass
