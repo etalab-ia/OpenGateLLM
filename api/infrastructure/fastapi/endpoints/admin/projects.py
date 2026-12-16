@@ -1,9 +1,9 @@
 from fastapi import Depends, Path, Query, Security
 
-from api.dependencies import get_one_project_use_case_factory, get_projects_use_case_factory
+from api.dependencies import delete_project_use_case_factory, get_one_project_use_case_factory, get_projects_use_case_factory
 from api.domain import SortOrder
 from api.domain.project.entities import ProjectSortField
-from api.domain.project.errors import ProjectNotFoundError, UserCannotReadProjectError, UserCannotReadProjectsError
+from api.domain.project.errors import ProjectNotFoundError, UserCannotDeleteProjectError, UserCannotReadProjectError, UserCannotReadProjectsError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
@@ -13,6 +13,9 @@ from api.infrastructure.fastapi.endpoints.exceptions import ProjectNotFoundHTTPE
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.fastapi.schemas.projects import ProjectResponse, ProjectsResponse
 from api.use_cases.admin.projects import (
+    DeleteProjectCommand,
+    DeleteProjectUseCase,
+    DeleteProjectUseCaseSuccess,
     GetOneProjectCommand,
     GetOneProjectUseCase,
     GetOneProjectUseCaseSuccess,
@@ -88,4 +91,32 @@ async def get_project(
         case ProjectNotFoundError(id=not_found_project_id):
             raise ProjectNotFoundHTTPException(not_found_project_id)
         case UserCannotReadProjectError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.delete(
+    path=EndpointRoute.ADMIN_PROJECTS + "/{project_id}",
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([ProjectNotFoundHTTPException, UnauthorizedActionHTTPException]),
+)
+async def delete_project(
+    organization_id: int = Path(description="The ID of the organization the project belongs to."),
+    project_id: int = Path(description="The ID of the project to delete."),
+    delete_project_use_case: DeleteProjectUseCase = Depends(delete_project_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> ProjectResponse:
+    """
+    Delete a project of any organization.
+    """
+
+    command = DeleteProjectCommand(authenticated_user_id=authenticated_user.id, organization_id=organization_id, project_id=project_id)
+    result = await delete_project_use_case.execute(command)
+
+    match result:
+        case DeleteProjectUseCaseSuccess(project=project):
+            return ProjectResponse.model_validate(project, from_attributes=True)
+        case ProjectNotFoundError(id=not_found_project_id):
+            raise ProjectNotFoundHTTPException(not_found_project_id)
+        case UserCannotDeleteProjectError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
