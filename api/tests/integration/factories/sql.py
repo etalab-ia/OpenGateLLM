@@ -131,7 +131,7 @@ class UserSQLFactory(BaseSQLFactory):
     claims = None
     organization = factory.SubFactory(OrganizationSQLFactory)
     password = "$2b$12$I7iMWv/FqLtb7Az6iX9uTuPkvGWU1xh.Gtwb3qb0.fm8kCYJkLRwq"
-    priority = 0
+    priority = 5
     expires = None
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
@@ -146,9 +146,9 @@ class UserSQLFactory(BaseSQLFactory):
         return f"{clean_name}@{domain}"
 
     class Params:
-        admin_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, admin=True), priority=10)
-        regular_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, user=True), priority=0)
-        guest_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, guest=True), priority=-1)
+        admin_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, admin=True))
+        regular_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, user=True))
+        guest_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, guest=True))
 
 
 class KeySQLFactory(BaseSQLFactory):

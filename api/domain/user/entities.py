@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, RootModel, SecretStr
 
 from api.domain import EntitiesPage, UtcDatetime
 
@@ -14,6 +14,20 @@ class UserSortField(StrEnum):
 
 
 UserPage = EntitiesPage["User"]
+
+HIGHEST_USER_PRIORITY = 1
+DEFAULT_USER_PRIORITY = 5
+LOWEST_USER_PRIORITY = 10
+
+
+class UserPriority(RootModel[int]):
+    model_config = ConfigDict(frozen=True)
+
+    root: int = Field(default=DEFAULT_USER_PRIORITY, ge=HIGHEST_USER_PRIORITY, le=LOWEST_USER_PRIORITY)
+
+    @property
+    def value(self) -> int:
+        return self.root
 
 
 class User(BaseModel):
@@ -29,7 +43,7 @@ class User(BaseModel):
     expires: UtcDatetime | None
     created: UtcDatetime
     updated: UtcDatetime
-    priority: int
+    priority: UserPriority
     password: SecretStr | None
 
     def need_to_update(

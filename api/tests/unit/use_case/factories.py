@@ -11,7 +11,7 @@ from api.domain.organization.entities import Organization
 from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
 from api.domain.role.entities import Limit, LimitType, PermissionType, Role
 from api.domain.router.entities import Router, RouterType
-from api.domain.user.entities import User
+from api.domain.user.entities import User, UserPriority
 from api.domain.user.views import AuthenticatedUserView
 from api.use_cases.models import ProviderToCreate, RouterToCreate
 
@@ -130,7 +130,7 @@ class UserFactory(factory.Factory):
     plan_id = factory.Faker("random_int", min=1, max=100)
     organization_id = factory.Faker("random_int", min=1, max=10000)
     expires = None
-    priority = 0
+    priority = UserPriority(5)
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 

@@ -13,7 +13,7 @@ from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user.entities import UserSortField
+from api.domain.user.entities import UserPriority, UserSortField
 from api.domain.user.errors import (
     IncorrectCurrentPasswordError,
     UserAlreadyExistsError,
@@ -91,7 +91,7 @@ async def create_user(
         name=body.name,
         organization_id=body.organization_id,
         expires=body.expires,
-        priority=body.priority,
+        priority=UserPriority(body.priority),
     )
     result = await create_user_use_case.execute(command)
 
@@ -250,7 +250,7 @@ async def update_user(
         plan_id=body.plan_id,
         organization_id=body.organization_id,
         expires=body.expires,
-        priority=body.priority,
+        priority=UserPriority(body.priority),
     )
     result = await update_user_use_case.execute(command)
     match result:

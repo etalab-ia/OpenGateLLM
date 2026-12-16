@@ -9,6 +9,7 @@ from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserAuthorization, UserPasswordEncoder, UserRepository
+from api.domain.user.entities import UserPriority
 from api.domain.user.errors import UserAlreadyExistsError, UserCannotCreateUserError
 from api.tests.unit.use_case.factories import RoleFactory, UserFactory
 from api.use_cases.admin.users import CreateUserCommand, CreateUserUseCase, CreateUserUseCaseSuccess
@@ -88,7 +89,7 @@ class TestCreateUserUseCase:
             plan_id=20,
             name="New User",
             organization_id=5,
-            priority=2,
+            priority=UserPriority(2),
         )
         user = UserFactory(
             id=42,
@@ -96,7 +97,7 @@ class TestCreateUserUseCase:
             name="New User",
             role_id=10,
             organization_id=5,
-            priority=2,
+            priority=UserPriority(2),
         )
         mock_user_repository.create_user.return_value = user
 
@@ -119,7 +120,7 @@ class TestCreateUserUseCase:
             expires=None,
             organization_id=5,
             password="encoded:s3cr3t",
-            priority=2,
+            priority=UserPriority(2),
         )
         mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=5, user_id=42)
         mock_user_authorization.grant_platform_admin.assert_not_awaited()

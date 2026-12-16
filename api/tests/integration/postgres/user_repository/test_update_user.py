@@ -7,7 +7,7 @@ from sqlalchemy import select
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user.entities import User
+from api.domain.user.entities import User, UserPriority
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.postgres import PostgresUserRepository
 from api.infrastructure.postgres.models import User as UserTable
@@ -43,7 +43,7 @@ class TestUpdateUser:
                     "email": "updated@test.com",
                     "plan_id": new_plan.id,
                     "name": "Updated Name",
-                    "priority": 3,
+                    "priority": UserPriority(3),
                     "password": SecretStr("encoded:new-secret"),
                     "role_id": new_role.id,
                     "organization_id": new_organization.id,
@@ -57,7 +57,7 @@ class TestUpdateUser:
         assert result.id == user.id
         assert result.email == "updated@test.com"
         assert result.name == "Updated Name"
-        assert result.priority == 3
+        assert result.priority == UserPriority(3)
         assert result.role_id == new_role.id
         assert result.plan_id == new_plan.id
         assert result.organization_id == new_organization.id

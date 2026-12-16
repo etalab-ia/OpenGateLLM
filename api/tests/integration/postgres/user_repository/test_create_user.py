@@ -4,7 +4,7 @@ from sqlalchemy import select
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user.entities import User
+from api.domain.user.entities import User, UserPriority
 from api.domain.user.errors import UserAlreadyExistsError
 from api.infrastructure.postgres import PostgresUserRepository
 from api.infrastructure.postgres.models import User as UserTable
@@ -197,7 +197,7 @@ class TestCreateUser:
             iss="https://issuer.example.com",
             claims={"name": "Full User", "groups": ["admin"]},
             organization_id=organization.id,
-            priority=5,
+            priority=UserPriority(3),
         )
 
         # Assert
@@ -207,4 +207,4 @@ class TestCreateUser:
         assert result.iss == "https://issuer.example.com"
         assert result.claims == {"name": "Full User", "groups": ["admin"]}
         assert result.organization_id == organization.id
-        assert result.priority == 5
+        assert result.priority == UserPriority(3)

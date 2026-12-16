@@ -60,10 +60,43 @@ class TestCreateUser:
         assert data["plan_id"] == plan.id
         assert data["organization_id"] == organization.id
         assert data["expires"] is None
+        assert data["priority"] == 5
         assert isinstance(data["created"], int)
         assert isinstance(data["updated"], int)
         memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{data['id']}", relation="user", object="organization:"))
         assert [membership.key.object for membership in memberships.tuples] == [f"organization:{organization.id}"]
+
+    @pytest.mark.parametrize("priority", [1, 10])
+    async def test_should_save_the_priority_when_it_is_the_highest_or_the_lowest(self, client: AsyncClient, db_session, priority):
+        # Arrange
+        role = RoleSQLFactory()
+        plan = PlanSQLFactory()
+        organization = OrganizationSQLFactory()
+        await db_session.flush()
+
+        # Act
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.token.token}"},
+            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id, priority=priority),
+        )
+
+        # Assert
+        assert response.status_code == 201, response.text
+        assert response.json()["priority"] == priority
+
+    @pytest.mark.parametrize("priority", [0, 11])
+    async def test_should_reject_the_priority_when_it_is_out_of_range(self, client: AsyncClient, priority):
+        # Act
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.token.token}"},
+            json=_valid_body(role_id=1, priority=priority),
+        )
+
+        # Assert
+        assert response.status_code == 422, response.text
+        assert [error["loc"] for error in response.json()["detail"]] == [["body", "priority"]]
 
     @pytest.mark.parametrize(
         "expires_delta",
