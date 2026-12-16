@@ -11,7 +11,6 @@ from api.domain.provider.errors import (
     ProviderAdapterValidationResponseError,
     UnsupportedProviderEndpointError,
 )
-from api.domain.response.errors import UnsupportedResponsesParametersError
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.domain.user.views import AuthenticatedUserView
@@ -25,7 +24,6 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     RateLimitExceededHTTPException,
     TextNotTokenizableHTTPException,
     UnsupportedProviderEndpointHTTPException,
-    UnsupportedResponsesParametersHTTPException,
     WrongModelTypeHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
@@ -49,7 +47,6 @@ router = APIRouter(prefix="/v1", tags=[RouterName.RESPONSES.title()])
             ModelNotFoundHTTPException,
             RateLimitExceededHTTPException,
             TextNotTokenizableHTTPException,
-            UnsupportedResponsesParametersHTTPException,
             WrongModelTypeHTTPException,
         ]
     ),
@@ -71,8 +68,6 @@ async def create_responses(
         case CreateResponsesUseCaseSuccess(data=data, headers=headers):
             response = ResponsesResponse.model_validate(data, from_attributes=True)
             return JSONResponse(content=response.model_dump(mode="json"), status_code=200, headers=headers)
-        case UnsupportedResponsesParametersError(params=params):
-            raise UnsupportedResponsesParametersHTTPException(unsupported_params=params)
         case NoAvailableProviderError(retry_after=retry_after):
             raise ModelIsTooBusyExceptionHTTPException(retry_after=retry_after)
         case ProviderAdapterValidationRequestError(errors=errors):

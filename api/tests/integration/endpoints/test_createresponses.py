@@ -1,4 +1,3 @@
-import json
 from unittest.mock import AsyncMock, MagicMock
 
 from httpx import AsyncClient
@@ -8,8 +7,13 @@ import respx
 
 from api.dependencies import create_responses_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.provider.entities import HostingZone, ProviderType
-from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError, ProviderAdapterValidationResponseError
+from api.domain.provider.entities import HostingZone, ProviderEndpoint, ProviderType
+from api.domain.provider.errors import (
+    NoAvailableProviderError,
+    ProviderAdapterValidationRequestError,
+    ProviderAdapterValidationResponseError,
+    UnsupportedProviderEndpointError,
+)
 from api.domain.role.entities import LimitType
 from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
@@ -17,9 +21,9 @@ from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.infrastructure.fastapi.endpoints.exceptions import TextNotTokenizableHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_chat_completions_responses
+from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_responses_responses
 from api.tests.integration.factories.sql import RouterSQLFactory, UserSQLFactory
-from api.tests.integration.factories.vllm import VllmChatCompletionsResponseFactory
+from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
 from api.tests.integration.globalcontext import override_global_context
 
 URL = f"/v1{EndpointRoute.RESPONSES}"
@@ -31,7 +35,7 @@ SAMPLE_VALIDATION_ERRORS = [{"type": "missing", "loc": ["messages"], "msg": "Fie
 def _valid_body(**overrides) -> dict:
     body = {
         "model": DEFAULT_MODEL_NAME,
-        "input": [{"role": "user", "content": "Hello, how are you?"}],
+        "input": "Hello, how are you?",
     }
     body.update(overrides)
     return body
@@ -68,12 +72,11 @@ class TestCreateResponses:
     async def test_happy_path(self, client: AsyncClient, db_session):
         admin_key = await create_key(db_session, name="admin_responses_key", user=self.router_owner)
         await self._create_router(db_session)
-
-        mock_chat_completions_responses(
+        mock_responses_responses(
             respx_mock=respx,
             provider_type=ProviderType.VLLM,
-            body=VllmChatCompletionsResponseFactory(),
-            status_code=VllmChatCompletionsResponseFactory._status_code,
+            body=VllmResponsesResponseFactory(),
+            status_code=VllmResponsesResponseFactory._status_code,
         )
 
         response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body())
@@ -82,55 +85,17 @@ class TestCreateResponses:
         data = response.json()
         assert data["object"] == "response"
         assert data["model"] == DEFAULT_MODEL_NAME
-        message = next(item for item in data["output"] if item["type"] == "message")
+        assert [item["type"] for item in data["output"]] == ["reasoning", "message"]
+        message = data["output"][1]
         assert message["role"] == "assistant"
         assert message["content"][0]["type"] == "output_text"
         assert message["content"][0]["text"]
         usage = data["usage"]
-        assert usage["input_tokens"] == usage["prompt_tokens"]
-        assert usage["output_tokens"] == usage["completion_tokens"]
+        assert usage["input_tokens"] == usage["prompt_tokens"] == 9
+        assert usage["output_tokens"] == usage["completion_tokens"] == 56
         assert usage["total_tokens"] == usage["input_tokens"] + usage["output_tokens"]
         assert "cost" in usage
         assert "impacts" in usage
-
-    @respx.mock
-    async def test_should_forward_the_input_as_chat_messages(self, client: AsyncClient, db_session):
-        admin_key = await create_key(db_session, name="admin_responses_key", user=self.router_owner)
-        await self._create_router(db_session)
-
-        provider_route = mock_chat_completions_responses(
-            respx_mock=respx,
-            provider_type=ProviderType.VLLM,
-            body=VllmChatCompletionsResponseFactory(),
-            status_code=VllmChatCompletionsResponseFactory._status_code,
-        )
-
-        await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body())
-
-        provider_request = provider_route.calls.last.request
-        assert b'"messages"' in provider_request.content
-        assert b"Hello, how are you?" in provider_request.content
-
-    @respx.mock
-    async def test_should_forward_the_instructions_as_a_leading_system_message(self, client: AsyncClient, db_session):
-        admin_key = await create_key(db_session, name="admin_responses_key", user=self.router_owner)
-        await self._create_router(db_session)
-
-        provider_route = mock_chat_completions_responses(
-            respx_mock=respx,
-            provider_type=ProviderType.VLLM,
-            body=VllmChatCompletionsResponseFactory(),
-            status_code=VllmChatCompletionsResponseFactory._status_code,
-        )
-
-        response = await client.post(
-            url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(instructions="Answer in one word.")
-        )
-
-        assert response.status_code == 200, response.text
-        messages = json.loads(provider_route.calls.last.request.content)["messages"]
-        assert messages[0] == {"role": "system", "content": "Answer in one word."}
-        assert messages[1] == {"role": "user", "content": "Hello, how are you?"}
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
@@ -163,6 +128,11 @@ class TestCreateResponses:
             (StatusCodeModelError(status_code=400, detail="bad request"), 400, "bad request"),
             (UnknownModelError(status_code=500, detail="upstream failure"), 500, "upstream failure"),
             (TextNotTokenizableError(), 422, TextNotTokenizableHTTPException.detail),
+            (
+                UnsupportedProviderEndpointError(endpoint=ProviderEndpoint.RESPONSES, provider_type=ProviderType.TEI),
+                500,
+                "Model provider type tei does not support the /responses endpoint.",
+            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):

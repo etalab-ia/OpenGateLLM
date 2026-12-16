@@ -1,4 +1,4 @@
-from typing import Annotated, Any, ClassVar
+from typing import Annotated, Any
 
 from openai.types.responses import Response, ResponseOutputMessage, ResponseReasoningItem
 from pydantic import Field, field_validator
@@ -9,9 +9,6 @@ from api.domain.usage.entities import Usage
 
 
 class CreateResponsesBody(ForwardablePayload):
-    # Everything the gateway cannot honor on its own: nothing is stored between requests, and only text is served.
-    UNSUPPORTED_PARAMETERS: ClassVar[frozenset[str]] = frozenset({"background", "conversation", "previous_response_id", "prompt", "stream", "tools"})
-
     model: str
     input: list[dict] | str
     instructions: str | None = None
@@ -27,12 +24,6 @@ class CreateResponsesBody(ForwardablePayload):
                 prompts.extend(part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str))
 
         return prompts
-
-    def get_unsupported_parameters(self) -> list[str]:
-        """The parameters asking for something unsupported; `stream=false`, `tools=[]` or `null` ask for nothing."""
-        return sorted(
-            name for name, value in (self.model_extra or {}).items() if name in self.UNSUPPORTED_PARAMETERS and value not in (None, False, [])
-        )
 
 
 class Response(Response, ProviderJsonResponse):

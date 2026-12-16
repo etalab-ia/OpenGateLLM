@@ -1,43 +1,13 @@
-import pytest
-
-from api.domain.chat.entities import ChatCompletion
-from api.domain.response.entities import CreateResponsesBody
-from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory
-from api.use_cases.responses import CreateResponsesCommand, CreateResponsesUseCase
+from api.domain.provider.entities import ProviderEndpoint
+from api.domain.router.entities import RouterType
+from api.use_cases.responses import CreateResponsesUseCase
 
 MODEL_NAME = "chat-router"
 
 
-@pytest.fixture
-def use_case() -> CreateResponsesUseCase:
-    return CreateResponsesUseCase()
+class TestCreateResponsesUseCase:
+    def test_should_use_text_generation_router_type(self):
+        assert CreateResponsesUseCase.ROUTER_TYPE == RouterType.TEXT_GENERATION
 
-
-@pytest.fixture
-def admin_user():
-    return AuthenticatedUserFactory(id=1, admin=True)
-
-
-@pytest.fixture
-def key():
-    return KeyFactory()
-
-
-@pytest.fixture
-def command(admin_user, key):
-    return CreateResponsesCommand(
-        payload=CreateResponsesBody(model=MODEL_NAME, input=[{"role": "user", "content": "hello"}]),
-        authenticated_user=admin_user,
-        authenticated_key=key,
-    )
-
-
-@pytest.fixture
-def sample_completion():
-    return ChatCompletion(
-        id="chat-1",
-        model=MODEL_NAME,
-        object="chat.completion",
-        created=0,
-        choices=[{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "hi there"}}],
-    )
+    def test_should_use_responses_endpoint(self):
+        assert CreateResponsesUseCase.ENDPOINT == ProviderEndpoint.RESPONSES
