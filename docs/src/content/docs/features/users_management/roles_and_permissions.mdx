@@ -3,8 +3,41 @@ title: Roles and permissions
 sidebar:
   label: "[lucide:crown] Roles and permissions"
 ---
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, LinkButton } from '@astrojs/starlight/components';
+
+A role holds **permissions only**. It says what a user may do on the platform, not how much they may consume. Rate limits belong to [plans](/features/usage/rate_limiting/): a plan sets, for each model router, the limits `tpm`, `tpd`, `rpm` and `rpd` of its users.
+
+Every user has one role and one plan:
+
+| | Carries | Set with |
+|---|---------|----------|
+| Role | Permissions | `role_id` of the user |
+| Plan | Limits per router (`tpm`, `tpd`, `rpm`, `rpd`) | `plan_id` of the user |
+
+## Permissions
+
+| Permission | Allows |
+|------------|--------|
+| `admin` | Using the admin API. Users with it are never rate limited. |
+| `read_metric` | Reading the metrics. |
+| `provide_models` | Providing models. |
+
+## Manage roles
+
+Create and update roles with the `POST /v1/admin/roles` and `PATCH /v1/admin/roles/{role_id}` endpoints. Their body holds a `name` and a list of `permissions`. An update replaces the whole list: send every permission the role keeps, and an empty list removes them all.
+
+```json
+{
+  "name": "my-role",
+  "permissions": ["read_metric"]
+}
+```
+
+Role responses hold the `id`, the `name`, the `permissions` and the creation and update dates. They have no `limits`.
 
 <Aside type="caution">
-🚧 This page is under construction. 🚧
+`limits` was removed from the role responses and request bodies, with no alias. See the [upgrade note](/deployment/upgrade_to_plans/) to move your clients.
 </Aside>
+
+<LinkButton href="/reference/" icon="external">API Reference</LinkButton>
+<LinkButton href="/features/usage/rate_limiting/" icon="external">Rate limiting and plans</LinkButton>
