@@ -38,9 +38,7 @@ class GetLimitsUseCase:
             if user.is_admin:
                 state = RouterRateLimitState.unlimited()
             else:
-                state = await self.router_rate_limiter.get_rate_limit_state(
-                    user_id=user.id, router_limits=user.limits_for(router_id=model.router_id), router_id=model.router_id
-                )
+                state = await self.router_rate_limiter.get_rate_limit_state(user_id=user.id, router_policy=user.policy_for(router_id=model.router_id))
 
             router_limits = []
             for limit_type in LimitType:

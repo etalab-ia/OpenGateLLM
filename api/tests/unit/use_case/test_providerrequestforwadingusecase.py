@@ -7,10 +7,11 @@ import pytest
 from api.domain import ForwardablePayload
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
+from api.domain.plan.entities import PlanPolicy
 from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderEndpoint, ProviderJsonResponse, ProviderResponse, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
-from api.domain.role.entities import Limit, LimitType
+from api.domain.role.entities import LimitType
 from api.domain.router import (
     ProviderReservation,
     RouterRateLimiter,
@@ -144,9 +145,9 @@ def user_with_router_access():
     return AuthenticatedUserFactory(
         id=1,
         without_permission=True,
-        limits=[
-            Limit(router_id=1, type=LimitType.RPM, value=100),
-            Limit(router_id=999, type=LimitType.TPM, value=50),
+        policies=[
+            PlanPolicy(router_id=1, rpm=100),
+            PlanPolicy(router_id=999, tpm=50),
         ],
     )
 
@@ -219,7 +220,7 @@ class TestGetUsableRouter:
     @pytest.mark.asyncio
     async def test_should_return_user_has_no_access_error_when_user_cannot_access_router(self, use_case, router):
         # Arrange
-        user = AuthenticatedUserFactory(id=1, without_permission=True, limits=[])
+        user = AuthenticatedUserFactory(id=1, without_permission=True, policies=[])
         use_case.router_repository.get_router_by_name_or_alias.return_value = router
 
         # Act
@@ -269,8 +270,7 @@ class TestGetRemainingRateLimits:
         assert result.headers == rate_limit_state.build_limit_headers(1)
         use_case.router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(
             user_id=user_with_router_access.id,
-            router_limits=[Limit(router_id=1, type=LimitType.RPM, value=100)],
-            router_id=router.id,
+            router_policy=PlanPolicy(router_id=1, rpm=100),
         )
 
     @pytest.mark.asyncio
@@ -292,8 +292,7 @@ class TestGetRemainingRateLimits:
         assert result.headers["x-ratelimit-remaining-tokens"] == "9"
         use_case.router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(
             user_id=user_with_router_access.id,
-            router_limits=[Limit(router_id=1, type=LimitType.RPM, value=100)],
-            router_id=router.id,
+            router_policy=PlanPolicy(router_id=1, rpm=100),
         )
 
     @pytest.mark.asyncio
@@ -309,8 +308,7 @@ class TestGetRemainingRateLimits:
         assert result is rate_limit_state
         use_case.router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(
             user_id=user_with_router_access.id,
-            router_limits=[Limit(router_id=1, type=LimitType.RPM, value=100)],
-            router_id=router.id,
+            router_policy=PlanPolicy(router_id=1, rpm=100),
         )
 
 
@@ -444,8 +442,7 @@ class TestForwardRequestToProvider:
         use_case.usage_repository.save_record.assert_called_once_with(record=use_case.usage_context.get_record.return_value)
         use_case.router_rate_limiter.update_rate_limit_state.assert_called_once_with(
             user_id=user_with_router_access.id,
-            router_limits=[Limit(router_id=router.id, type=LimitType.RPM, value=100)],
-            router_id=router.id,
+            router_policy=PlanPolicy(router_id=router.id, rpm=100),
             prompt_tokens=1,
             completion_tokens=1,
             cached_tokens=0,
@@ -479,8 +476,7 @@ class TestForwardRequestToProvider:
         use_case.usage_context.record_usage.assert_called_once_with(usage=expected_usage, latency=12000, ttft=None)
         use_case.router_rate_limiter.update_rate_limit_state.assert_called_once_with(
             user_id=user_with_router_access.id,
-            router_limits=[Limit(router_id=router.id, type=LimitType.RPM, value=100)],
-            router_id=router.id,
+            router_policy=PlanPolicy(router_id=router.id, rpm=100),
             prompt_tokens=67,
             completion_tokens=38,
             cached_tokens=0,
@@ -553,8 +549,7 @@ class TestForwardRequestToProvider:
         use_case.usage_repository.save_record.assert_called_once_with(record=use_case.usage_context.get_record.return_value)
         use_case.router_rate_limiter.update_rate_limit_state.assert_called_once_with(
             user_id=user_with_router_access.id,
-            router_limits=[Limit(router_id=router.id, type=LimitType.RPM, value=100)],
-            router_id=router.id,
+            router_policy=PlanPolicy(router_id=router.id, rpm=100),
             prompt_tokens=1,
             completion_tokens=0,
             cached_tokens=0,

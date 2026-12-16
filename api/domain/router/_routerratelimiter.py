@@ -1,17 +1,17 @@
 from abc import ABC, abstractmethod
 
-from api.domain.role.entities import Limit
+from api.domain.plan.entities import PlanPolicy
 from api.domain.router.entities import RouterRateLimitState
 
 
 class RouterRateLimiter(ABC):
     @abstractmethod
-    async def get_rate_limit_state(self, user_id: int, router_limits: list[Limit], router_id: int) -> RouterRateLimitState:
+    async def get_rate_limit_state(self, user_id: int, router_policy: PlanPolicy) -> RouterRateLimitState:
         pass
 
     @abstractmethod
     def update_rate_limit_state(
-        self, user_id: int, router_limits: list[Limit], router_id: int, prompt_tokens: int, completion_tokens: int, cached_tokens: int
+        self, user_id: int, router_policy: PlanPolicy, prompt_tokens: int, completion_tokens: int, cached_tokens: int
     ) -> None:
         pass
 

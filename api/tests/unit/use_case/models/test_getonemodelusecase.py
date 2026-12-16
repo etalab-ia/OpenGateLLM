@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.domain.model.errors import ModelNotFoundError
-from api.domain.role.entities import Limit, LimitType
+from api.domain.plan.entities import PlanPolicy
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, ModelViewFactory
 from api.use_cases.models import GetOneModelCommand, GetOneModelUseCase, GetOneModelUseCaseSuccess
 
@@ -28,7 +28,7 @@ def model():
 @pytest.fixture
 def default_command():
     return GetOneModelCommand(
-        authenticated_user=AuthenticatedUserFactory(id=1, limits=[Limit(router_id=1, value=100, type=LimitType.RPM)], permissions=[]),
+        authenticated_user=AuthenticatedUserFactory(id=1, policies=[PlanPolicy(router_id=1, rpm=100)], permissions=[]),
         name="gpt-4",
     )
 
@@ -64,7 +64,7 @@ class TestGetOneModelUseCase:
         self, mock_model_query, model, use_case, default_command
     ):
         # Arrange
-        default_command.authenticated_user = AuthenticatedUserFactory(id=2, limits=[], permissions=[])
+        default_command.authenticated_user = AuthenticatedUserFactory(id=2, policies=[], permissions=[])
         mock_model_query.get_model_by_name_or_alias.return_value = model
 
         # Act

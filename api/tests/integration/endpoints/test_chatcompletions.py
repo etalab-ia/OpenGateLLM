@@ -8,9 +8,10 @@ import respx
 
 from api.dependencies import create_chat_completions_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
+from api.domain.plan.entities import PlanPolicy
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError, ProviderAdapterValidationResponseError
-from api.domain.role.entities import Limit, LimitType
+from api.domain.role.entities import LimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
@@ -136,8 +137,7 @@ class TestCreateChatCompletions:
     ) -> RouterRateLimitState:
         return await router_rate_limiter.get_rate_limit_state(
             user_id=user_id,
-            router_limits=[Limit(router_id=router_id, type=limit_type, value=value) for limit_type, value in limits.items()],
-            router_id=router_id,
+            router_policy=PlanPolicy(router_id=router_id, **{limit_type.value: value for limit_type, value in limits.items()}),
         )
 
     @respx.mock
