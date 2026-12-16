@@ -1,13 +1,14 @@
 import datetime as dt
 from typing import Any, Optional
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, MetaData, UniqueConstraint, false, func, text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, MetaData, UniqueConstraint, false, func, text
 from sqlalchemy.orm import Mapped, declarative_base, mapped_column, relationship
 from sqlalchemy.types import JSON
 
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.role.entities import LimitType, PermissionType
 from api.domain.router.entities import RouterType
+from api.domain.user.entities import DEFAULT_USER_PRIORITY, HIGHEST_USER_PRIORITY, LOWEST_USER_PRIORITY
 from api.infrastructure.configuration import DEFAULT_TIMEOUT
 
 Base = declarative_base(
@@ -155,7 +156,7 @@ class User(Base):
     expires: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
     created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
     updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
-    priority: Mapped[int] = mapped_column(default=0)
+    priority: Mapped[int] = mapped_column(default=DEFAULT_USER_PRIORITY, server_default=str(DEFAULT_USER_PRIORITY))
 
     usage: Mapped[list["Usage"]] = relationship(back_populates="user", passive_deletes=True)
     token: Mapped[list["Token"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
@@ -168,6 +169,7 @@ class User(Base):
     __table_args__ = (
         UniqueConstraint("sub", "iss", name="unique_user_sub_iss"),
         UniqueConstraint("id", "organization_id", name="unique_user_id_organization_id"),
+        CheckConstraint(f"priority BETWEEN {HIGHEST_USER_PRIORITY} AND {LOWEST_USER_PRIORITY}", name="user_priority_check"),
     )
 
 

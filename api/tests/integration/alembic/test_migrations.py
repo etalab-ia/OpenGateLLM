@@ -6,6 +6,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 import pytest
 from sqlalchemy import Engine, create_engine, func, make_url, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 import yaml
@@ -193,6 +194,37 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
     assert all(plan_name == role_name for _, plan_name, role_name in user_plans)
     assert len(user_plans) == 5
     assert is_nullable == "NO"
+
+
+def test_should_bound_the_priority_and_reset_it_when_users_already_have_one(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "ec25b02dc103")
+    with empty_database.begin() as connection:
+        role_id, plan_id, organization_id = (
+            connection.execute(text(f"INSERT INTO {table} (name, created, updated) VALUES ('test', now(), now()) RETURNING id")).scalar()
+            for table in ("role", "plan", "organization")
+        )
+    references = {"role": role_id, "plan": plan_id, "org": organization_id}
+    insert_with_priority = text(
+        'INSERT INTO "user" (email, role_id, plan_id, organization_id, priority) VALUES (:email, :role, :plan, :org, :priority)'
+    )
+    insert_without_priority = text('INSERT INTO "user" (email, role_id, plan_id, organization_id) VALUES (:email, :role, :plan, :org)')
+    with empty_database.begin() as connection:
+        connection.execute(insert_with_priority, {"email": "old-default@test", "priority": 0, **references})
+        connection.execute(insert_with_priority, {"email": "old-chosen@test", "priority": 12, **references})
+
+    # Act
+    command.upgrade(alembic_config, "b4d17c9e2f60")
+
+    # Assert
+    with empty_database.begin() as connection:
+        connection.execute(insert_without_priority, {"email": "new@test", **references})
+        priorities = dict(connection.execute(text('SELECT email, priority FROM "user"')).all())
+    assert priorities == {"old-default@test": 5, "old-chosen@test": 5, "new@test": 5}
+
+    for out_of_range_priority in (0, 11):
+        with pytest.raises(IntegrityError, match="user_priority_check"), empty_database.begin() as connection:
+            connection.execute(insert_with_priority, {"email": "rejected@test", "priority": out_of_range_priority, **references})
 
 
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):

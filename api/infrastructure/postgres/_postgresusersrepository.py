@@ -11,7 +11,7 @@ from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserRepository
-from api.domain.user.entities import User, UserPage, UserSortField
+from api.domain.user.entities import User, UserPage, UserPriority, UserSortField
 from api.domain.user.errors import UserAlreadyExistsError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
 from api.infrastructure.postgres.decorators import with_lock
@@ -81,7 +81,7 @@ class PostgresUserRepository(UserRepository):
         iss: str | None = None,
         claims: dict[str, Any] | None = None,
         expires: datetime | None = None,
-        priority: int = 0,
+        priority: UserPriority = UserPriority(),
     ) -> User | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
         try:
             result = await self.postgres_session.execute(
@@ -97,7 +97,7 @@ class PostgresUserRepository(UserRepository):
                     plan_id=plan_id,
                     organization_id=organization_id,
                     expires=expires,
-                    priority=priority,
+                    priority=priority.value,
                 )
                 .returning(*_USER_COLUMNS)
             )
@@ -207,7 +207,7 @@ class PostgresUserRepository(UserRepository):
                 plan_id=user.plan_id,
                 organization_id=user.organization_id,
                 expires=user.expires,
-                priority=user.priority,
+                priority=user.priority.value,
             )
             .returning(*_USER_COLUMNS)
             .where(UserTable.id == user.id)

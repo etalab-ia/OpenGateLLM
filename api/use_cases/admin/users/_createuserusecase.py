@@ -8,7 +8,7 @@ from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserAuthorization, UserPasswordEncoder, UserRepository
-from api.domain.user.entities import User
+from api.domain.user.entities import User, UserPriority
 from api.domain.user.errors import UserAlreadyExistsError, UserCannotCreateUserError
 
 
@@ -22,7 +22,7 @@ class CreateUserCommand:
     password: str
     name: str | None = None
     expires: UtcDatetime | None = None
-    priority: int = 0
+    priority: UserPriority = UserPriority()
 
 
 @dataclass

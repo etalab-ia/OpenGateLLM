@@ -27,7 +27,7 @@ def _valid_body(**overrides) -> dict:
         "plan_id": 1,
         "organization_id": 1,
         "expires": None,
-        "priority": 0,
+        "priority": 5,
     }
     body.update(overrides)
     return body
@@ -94,6 +94,19 @@ class TestUpdateUser:
 
         assert response.status_code == 200, response.text
         assert response.json()["expires"] == expires
+
+    @pytest.mark.parametrize("priority", [0, 11])
+    async def test_should_reject_the_priority_when_it_is_out_of_range(self, client: AsyncClient, priority):
+        # Act
+        response = await client.patch(
+            url=f"{URL}/1",
+            headers={"Authorization": f"Bearer {self.key.token}"},
+            json=_valid_body(priority=priority),
+        )
+
+        # Assert
+        assert response.status_code == 422, response.text
+        assert [error["loc"] for error in response.json()["detail"]] == [["body", "priority"]]
 
     async def test_keeps_password_when_password_is_omitted(self, client: AsyncClient, db_session):
         user = UserSQLFactory()

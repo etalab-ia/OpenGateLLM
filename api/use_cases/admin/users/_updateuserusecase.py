@@ -10,7 +10,7 @@ from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserAuthorization, UserPasswordEncoder, UserRepository
-from api.domain.user.entities import User
+from api.domain.user.entities import User, UserPriority
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserCannotUpdateUserError, UserNotFoundError
 
 
@@ -24,7 +24,7 @@ class UpdateUserCommand:
     plan_id: int
     organization_id: int
     expires: UtcDatetime | None
-    priority: int
+    priority: UserPriority
     current_password: str | None = None
     new_password: str | None = None
 
