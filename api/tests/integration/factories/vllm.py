@@ -79,6 +79,46 @@ class VllmChatCompletionsResponseFactory(factory.DictFactory):
     usage = {"completion_tokens": 56, "prompt_tokens": 9, "prompt_tokens_details": None, "total_tokens": 65}
 
 
+class VllmResponsesResponseFactory(factory.DictFactory):
+    _status_code = 200
+
+    # body
+    id = factory.Faker("bothify", text="resp_???###")
+    object = "response"
+    created_at = factory.LazyFunction(lambda: int(fake.unix_time()))
+    model = factory.Faker("bothify", text="????/???-?#")
+    status = "completed"
+    parallel_tool_calls = True
+    tool_choice = "auto"
+    tools = factory.LazyFunction(lambda: [])
+    output = factory.LazyFunction(
+        lambda: [
+            {
+                "id": "rs_1",
+                "type": "reasoning",
+                "summary": [],
+                "content": [{"type": "reasoning_text", "text": fake.sentence()}],
+            },
+            {
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "status": "completed",
+                "content": [{"type": "output_text", "text": fake.paragraph(), "annotations": []}],
+            },
+        ]
+    )
+    usage = factory.LazyFunction(
+        lambda: {
+            "input_tokens": 9,
+            "output_tokens": 56,
+            "total_tokens": 65,
+            "input_tokens_details": {"cached_tokens": 0},
+            "output_tokens_details": {"reasoning_tokens": 0},
+        }
+    )
+
+
 class VllmEmbeddingsResponseFactory(factory.DictFactory):
     class Meta:
         exclude = ["dimensions"]

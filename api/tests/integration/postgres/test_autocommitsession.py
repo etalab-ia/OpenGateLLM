@@ -27,7 +27,11 @@ from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL
 from api.tests.integration.factories import sql as sql_factories
 from api.tests.integration.factories.mistral import MistralOcrResponseFactory
 from api.tests.integration.factories.tei import TeiEmbeddingsResponseFactory, TeiRerankResponseFactory
-from api.tests.integration.factories.vllm import VllmAudioTranscriptionsResponseFactory, VllmChatCompletionsResponseFactory
+from api.tests.integration.factories.vllm import (
+    VllmAudioTranscriptionsResponseFactory,
+    VllmChatCompletionsResponseFactory,
+    VllmResponsesResponseFactory,
+)
 from api.tests.integration.globalcontext import override_global_context
 from api.tests.integration.postgresfixtures import TEST_POSTGRES_URL, bind_sql_factories
 
@@ -89,12 +93,12 @@ FORWARD_SCENARIOS = [
         url=f"/v1{EndpointRoute.RESPONSES}",
         router_type=RouterType.TEXT_GENERATION,
         provider_type=ProviderType.VLLM,
-        provider_path="/v1/chat/completions",
+        provider_path="/v1/responses",
         build_response=lambda: httpx.Response(
-            VllmChatCompletionsResponseFactory._status_code,
-            json=VllmChatCompletionsResponseFactory(),
+            VllmResponsesResponseFactory._status_code,
+            json=VllmResponsesResponseFactory(),
         ),
-        request_body={"model": ROUTER_NAME, "input": [{"role": "user", "content": "Hello."}]},
+        request_body={"model": ROUTER_NAME, "input": "Hello."},
         provider_kwargs={"model_hosting_zone": HostingZone.FRA},
     ),
     ForwardScenario(
