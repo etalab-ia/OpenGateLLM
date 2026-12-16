@@ -63,6 +63,39 @@ class TestCanReadMyProject:
 
 
 @pytest.mark.asyncio(loop_scope="session")
+class TestCanReadMyProjects:
+    @pytest_asyncio.fixture(autouse=True)
+    async def member_of_a_platform_organization(self, openfga_client):
+        await openfga_client.write_tuples(
+            [
+                ClientTuple(user="platform:api", relation="platform", object=f"organization:{ORGANIZATION_ID}"),
+                ClientTuple(user=f"user:{MEMBER_ID}", relation="user", object=f"organization:{ORGANIZATION_ID}"),
+            ]
+        )
+
+    async def test_should_allow_a_member_of_the_organization(self, project_authorization):
+        # Act
+        allowed = await project_authorization.can_read_my_projects(user_id=MEMBER_ID, organization_id=ORGANIZATION_ID)
+
+        # Assert
+        assert allowed is True
+
+    async def test_should_deny_a_user_who_is_not_a_member_of_the_organization(self, project_authorization):
+        # Act
+        allowed = await project_authorization.can_read_my_projects(user_id=NON_MEMBER_ID, organization_id=ORGANIZATION_ID)
+
+        # Assert
+        assert allowed is False
+
+    async def test_should_deny_a_platform_admin_who_is_not_a_member_of_the_organization(self, project_authorization, platform_admin_id):
+        # Act
+        allowed = await project_authorization.can_read_my_projects(user_id=platform_admin_id, organization_id=ORGANIZATION_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestCanReadProject:
     async def test_should_allow_a_platform_admin(self, project_authorization, platform_admin_id):
         # Act
