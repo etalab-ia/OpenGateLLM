@@ -137,3 +137,33 @@ class TestGetProjectsPage:
         # Assert
         assert result.total == 0
         assert result.data == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestDeleteProject:
+    async def test_should_delete_and_return_the_project_when_it_exists(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory(name="to-delete")
+        await db_session.flush()
+
+        # Act
+        result = await repository.delete_project(project_id=project.id)
+
+        # Assert
+        assert result == Project(
+            id=project.id,
+            name="to-delete",
+            organization_id=project.organization_id,
+            default=project.default,
+            created=project.created,
+            updated=project.updated,
+        )
+        assert await db_session.scalar(select(ProjectTable).where(ProjectTable.id == project.id)) is None
+
+    @pytest.mark.usefixtures("db_session")
+    async def test_should_return_project_not_found_when_the_project_is_unknown(self, repository):
+        # Act
+        result = await repository.delete_project(project_id=UNKNOWN_PROJECT_ID)
+
+        # Assert
+        assert result == ProjectNotFoundError(id=UNKNOWN_PROJECT_ID)

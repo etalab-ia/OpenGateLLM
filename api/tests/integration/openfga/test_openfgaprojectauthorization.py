@@ -29,6 +29,19 @@ async def test_should_link_the_project_to_its_organization_when_registering_the_
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_should_unlink_the_project_from_its_organization_when_unregistering_the_project(project_authorization, openfga_client):
+    # Arrange
+    await project_authorization.register_project(project_id=PROJECT_ID, organization_id=ORGANIZATION_ID)
+
+    # Act
+    await project_authorization.unregister_project(project_id=PROJECT_ID, organization_id=ORGANIZATION_ID)
+
+    # Assert
+    response = await openfga_client.read(ReadRequestTupleKey(object=f"project:{PROJECT_ID}"))
+    assert response.tuples == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestCanReadMyProject:
     @pytest_asyncio.fixture(autouse=True)
     async def project_of_a_platform_organization(self, openfga_client):
@@ -108,6 +121,24 @@ class TestCanReadProject:
     async def test_should_deny_a_user_who_is_not_a_platform_admin(self, project_authorization):
         # Act
         allowed = await project_authorization.can_read_project(user_id=NON_MEMBER_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanDeleteProject:
+    async def test_should_allow_a_platform_admin(self, project_authorization, platform_admin_id):
+        # Act
+        allowed = await project_authorization.can_delete_project(user_id=platform_admin_id)
+
+        # Assert
+        assert allowed is True
+
+    @pytest.mark.usefixtures("platform_admin_id")
+    async def test_should_deny_a_user_who_is_not_a_platform_admin(self, project_authorization):
+        # Act
+        allowed = await project_authorization.can_delete_project(user_id=NON_MEMBER_ID)
 
         # Assert
         assert allowed is False
