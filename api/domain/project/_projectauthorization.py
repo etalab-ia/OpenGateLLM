@@ -11,5 +11,9 @@ class ProjectAuthorization(ABC):
         pass
 
     @abstractmethod
+    async def can_read_my_projects(self, user_id: int, organization_id: int) -> bool:
+        pass
+
+    @abstractmethod
     async def register_project(self, project_id: int, organization_id: int) -> None:
         pass

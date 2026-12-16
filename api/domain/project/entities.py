@@ -1,6 +1,15 @@
-from api.domain import BaseModel, UtcDatetime
+from enum import StrEnum
+
+from api.domain import BaseModel, EntitiesPage, UtcDatetime
 
 DEFAULT_PROJECT_NAME: str = "Default project"
+
+
+class ProjectSortField(StrEnum):
+    ID = "id"
+    NAME = "name"
+    CREATED = "created"
+    UPDATED = "updated"
 
 
 class Project(BaseModel):
@@ -10,3 +19,6 @@ class Project(BaseModel):
     default: bool
     created: UtcDatetime
     updated: UtcDatetime
+
+
+ProjectPage = EntitiesPage["Project"]

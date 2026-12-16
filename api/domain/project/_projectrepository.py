@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 
+from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
-from api.domain.project.entities import Project
+from api.domain.project.entities import Project, ProjectPage, ProjectSortField
 from api.domain.project.errors import ProjectNotFoundError
 
 
@@ -15,5 +16,5 @@ class ProjectRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_projects(self, organization_id: int) -> list[Project]:
+    async def get_projects_page(self, organization_id: int, limit: int, offset: int, sort_by: ProjectSortField, sort_order: SortOrder) -> ProjectPage:
         pass
