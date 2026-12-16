@@ -14,3 +14,11 @@ class ProjectResponse(BaseModel):
     default: Annotated[bool, Field(description="Whether the project is the default project of its organization.")]
     created: Annotated[UnixTimestamp, Field(description="Time of creation, as Unix timestamp.")]
     updated: Annotated[UnixTimestamp, Field(description="Time of last update, as Unix timestamp.")]
+
+
+class ProjectsResponse(BaseModel):
+    object: Annotated[Literal["list"], Field(default="list", description="Type of the object.")]
+    total: Annotated[int, Field(description="Total number of projects.")]
+    offset: Annotated[int, Field(description="Offset of the projects list.")]
+    limit: Annotated[int, Field(description="Limit of the projects list.")]
+    data: Annotated[list[ProjectResponse], Field(description="List of projects.")]
