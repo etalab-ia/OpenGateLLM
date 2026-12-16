@@ -18,6 +18,8 @@ from api.infrastructure.http.adapters.ocr import OcrAdapter
 from api.infrastructure.http.adapters.rerank import RerankAdapter
 from api.infrastructure.http.adapters.rerank.tei import TeiRerankAdapter
 from api.infrastructure.http.adapters.rerank.vllm import VllmRerankAdapter
+from api.infrastructure.http.adapters.responses import ResponsesAdapter
+from api.infrastructure.http.adapters.responses.edenai import EdenaiResponsesAdapter
 from api.tests.unit.use_case.factories import ProviderFactory
 
 
@@ -351,8 +353,31 @@ class TestHttpProviderAdapterBuilder:
         assert isinstance(result, EdenaiModelsAdapter)
 
     @pytest.mark.parametrize(
+        "provider_type,adapter_class",
+        [
+            (ProviderType.OPENAI, ResponsesAdapter),
+            (ProviderType.VLLM, ResponsesAdapter),
+            (ProviderType.ALBERT, ResponsesAdapter),
+            (ProviderType.MISTRAL, ResponsesAdapter),
+            (ProviderType.EDENAI, EdenaiResponsesAdapter),
+        ],
+    )
+    def test_should_return_responses_adapter_for_providers_serving_the_responses_api(
+        self, http_provider_adapter_builder: HttpProviderAdapterBuilder, provider_type: ProviderType, adapter_class: type
+    ):
+        # Arrange
+        provider = ProviderFactory(type=provider_type, url="https://provider.test")
+
+        # Act
+        result = http_provider_adapter_builder.build(endpoint=ProviderEndpoint.RESPONSES, provider=provider)
+
+        # Assert
+        assert isinstance(result, adapter_class)
+
+    @pytest.mark.parametrize(
         "provider_type,endpoint",
         [
+            (ProviderType.TEI, ProviderEndpoint.RESPONSES),
             (ProviderType.EDENAI, ProviderEndpoint.AUDIO_TRANSCRIPTIONS),
             (ProviderType.EDENAI, ProviderEndpoint.EMBEDDINGS),
             (ProviderType.EDENAI, ProviderEndpoint.OCR),

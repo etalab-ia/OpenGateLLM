@@ -9,22 +9,13 @@ def _usage(**overrides) -> Usage:
 
 
 class TestResponsesUsage:
-    def test_should_expose_the_openai_token_fields_from_the_opengatellm_usage(self):
+    def test_should_expose_the_openai_token_fields_next_to_the_opengatellm_ones(self):
         # Act
         usage = ResponsesUsage.model_validate(_usage())
 
         # Assert
-        assert usage.input_tokens == 3
-        assert usage.output_tokens == 2
-        assert usage.total_tokens == 5
-
-    def test_should_keep_the_opengatellm_fields_next_to_the_openai_ones(self):
-        # Act
-        usage = ResponsesUsage.model_validate(_usage())
-
-        # Assert
-        assert usage.prompt_tokens == 3
-        assert usage.completion_tokens == 2
+        assert (usage.input_tokens, usage.output_tokens, usage.total_tokens) == (3, 2, 5)
+        assert (usage.prompt_tokens, usage.completion_tokens) == (3, 2)
         assert usage.cost == 0.1
         assert usage.impacts.kWh == 1.0
         assert usage.impacts.kgCO2eq == 2.0
