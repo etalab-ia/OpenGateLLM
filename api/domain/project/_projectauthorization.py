@@ -25,3 +25,11 @@ class ProjectAuthorization(ABC):
     @abstractmethod
     async def unregister_project(self, project_id: int, organization_id: int) -> None:
         pass
+
+    @abstractmethod
+    async def add_project_admin(self, project_id: int, user_id: int) -> None:
+        pass
+
+    @abstractmethod
+    async def add_project_user(self, project_id: int, user_id: int) -> None:
+        pass

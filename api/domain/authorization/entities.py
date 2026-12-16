@@ -54,6 +54,8 @@ class OrganizationRelation(StrEnum):
 
 class ProjectRelation(StrEnum):
     ORGANIZATION = "organization"
+    ADMIN = "admin"
+    USER = "user"
     CAN_READ = "can_read"
 
 
