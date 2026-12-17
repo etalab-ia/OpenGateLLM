@@ -137,7 +137,7 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
     # Arrange
     command.upgrade(alembic_config, "80875d6c87ca")
     with empty_database.begin() as connection:
-        connection.execute(text("INSERT INTO plan (name, created, updated) VALUES ('role_c', now(), now())"))
+        existing_plan_id = connection.execute(text("INSERT INTO plan (name, created, updated) VALUES ('role_c', now(), now()) RETURNING id")).scalar()
         organization_id = connection.execute(
             text("INSERT INTO organization (name, created, updated) VALUES ('org', now(), now()) RETURNING id")
         ).scalar()
@@ -177,8 +177,9 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
     command.upgrade(alembic_config, "head")
 
     # Assert
-    with empty_database.connect() as connection:
-        plan_names = connection.execute(text("SELECT name FROM plan ORDER BY name")).scalars().all()
+    with empty_database.begin() as connection:
+        plans = connection.execute(text("SELECT name, id FROM plan ORDER BY name")).all()
+        next_plan_id = connection.execute(text("INSERT INTO plan (name, created, updated) VALUES ('after', now(), now()) RETURNING id")).scalar()
         policies = connection.execute(
             text(
                 "SELECT plan.name, r.name, pp.tpm, pp.tpd, pp.rpm, pp.rpd FROM plan_policy pp "
@@ -194,7 +195,9 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
             text("SELECT is_nullable FROM information_schema.columns WHERE table_name = 'user' AND column_name = 'plan_id'")
         ).scalar()
 
-    assert plan_names == ["role_a", "role_b", "role_c"]
+    assert existing_plan_id == role_a
+    assert plans == [("role_a", role_c + 1), ("role_b", role_b), ("role_c", existing_plan_id)]
+    assert next_plan_id == role_c + 2
     assert policies == [("role_a", "router_1", 100, None, 10, 0), ("role_a", "router_2", None, 1000, None, 0)]
     assert all(plan_name == role_name for _, plan_name, role_name in user_plans)
     assert len(user_plans) == 5

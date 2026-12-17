@@ -22,7 +22,9 @@ def upgrade() -> None:
     """Upgrade schema.
 
     Creates one plan per role (same name, same limits) and gives every user the plan of their role. A plan whose name
-    already existed before this migration is reused untouched: its policies are not rewritten. A missing limit keeps
+    already existed before this migration is reused untouched: its policies are not rewritten. A created plan takes
+    the id of its role, so SSO role ids carry over as plan ids, unless a plan created before this migration already
+    holds that id: it then takes a sequence id above every role and plan id. A missing limit keeps
     its meaning for roles: a missing TPM or TPD is unlimited (NULL), a missing RPM or RPD blocks (0), as the rate
     limiter treats them today.
 
@@ -31,12 +33,26 @@ def upgrade() -> None:
     """
     op.add_column("user", sa.Column("plan_id", sa.Integer(), nullable=True))
 
+    # Explicit ids do not advance the sequence: move it past every role id first, so that neither the fallback ids
+    # below nor the plans created later can take the id of a role's plan.
+    op.execute(
+        """
+        SELECT setval(
+            pg_get_serial_sequence('plan', 'id'),
+            GREATEST(COALESCE((SELECT max(id) FROM plan), 0), COALESCE((SELECT max(id) FROM role), 0)) + 1,
+            false
+        )
+        """
+    )
     # Policies are written only for the plans this statement creates, returned by the CTE.
     op.execute(
         """
         WITH new_plan AS (
-            INSERT INTO plan (name, created, updated)
-            SELECT name, now(), now() FROM role WHERE name NOT IN (SELECT name FROM plan)
+            INSERT INTO plan (id, name, created, updated)
+            SELECT
+                CASE WHEN role.id IN (SELECT id FROM plan) THEN nextval(pg_get_serial_sequence('plan', 'id')) ELSE role.id END,
+                role.name, now(), now()
+            FROM role WHERE role.name NOT IN (SELECT name FROM plan)
             RETURNING id, name
         )
         INSERT INTO plan_policy (plan_id, router_id, tpm, tpd, rpm, rpd, created)
