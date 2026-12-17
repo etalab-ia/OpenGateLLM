@@ -58,7 +58,7 @@
 | api/alembic/versions/2026\_12\_09\_1517-80875d6c87ca\_add\_plan\_tables.py                                      |       15 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_11\_1100-9e3c6a1d4b20\_add\_project\_default.py                                  |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_11\_1200-5d2b8e4f1a7c\_backfill\_organization\_default\_project.py               |        9 |        0 |        0 |        0 |    100.00% |           |
-| api/alembic/versions/2026\_12\_11\_1630-ec25b02dc103\_add\_user\_plan\_id.py                                    |       16 |        0 |        0 |        0 |    100.00% |           |
+| api/alembic/versions/2026\_12\_11\_1630-ec25b02dc103\_add\_user\_plan\_id.py                                    |       17 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_15\_1700-b4d17c9e2f60\_bound\_user\_priority.py                                  |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_15\_1800-1c7e9b3d5a20\_drop\_limit\_table.py                                     |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/app.py                                                                                                      |       63 |        5 |       12 |        4 |     88.00% |28, 58-59, 88, 95 |
@@ -305,7 +305,7 @@
 | api/use\_cases/admin/users/\_updateuserusecase.py                                                               |       75 |        3 |       30 |        5 |     92.38% |74-\>77, 91, 92-\>95, 130, 135 |
 | api/use\_cases/audio/\_createaudiotranscriptionsusecase.py                                                      |       38 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authloginusecase.py                                                                       |       33 |        0 |        6 |        0 |    100.00% |           |
-| api/use\_cases/auth/\_authssologinusecase.py                                                                    |       90 |        0 |       22 |        2 |     98.21% |130-\>152, 135-\>152 |
+| api/use\_cases/auth/\_authssologinusecase.py                                                                    |       93 |        0 |       22 |        2 |     98.26% |138-\>160, 143-\>160 |
 | api/use\_cases/chat/\_createchatcompletionsusecase.py                                                           |      108 |        0 |       26 |        1 |     99.25% | 171-\>187 |
 | api/use\_cases/embeddings/\_createembeddingsusecase.py                                                          |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/health/\_gethealthmodelsusecase.py                                                               |       36 |        0 |        6 |        1 |     97.62% |   43-\>46 |
@@ -324,7 +324,7 @@
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       69 |        2 |       22 |        1 |     96.70% |     52-54 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **9984** |  **535** | **1862** |  **219** | **93.01%** |           |
+| **TOTAL**                                                                                                       | **9988** |  **535** | **1862** |  **219** | **93.01%** |           |
 
 
 ## Setup coverage badge
