@@ -2,7 +2,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from api.domain.role.entities import Limit, LimitType, PermissionType
+from api.domain.plan.entities import PlanPolicy
+from api.domain.role.entities import PermissionType
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, ModelViewFactory
 from api.use_cases.models import GetModelsCommand, GetModelsUseCase, GetModelsUseCaseSucess
 
@@ -32,7 +33,7 @@ def default_command():
     return GetModelsCommand(
         authenticated_user=AuthenticatedUserFactory(
             id=1,
-            limits=[Limit(router_id=1, value=100, type=LimitType.RPM), Limit(router_id=2, value=None, type=LimitType.RPM)],
+            policies=[PlanPolicy(router_id=1, rpm=100), PlanPolicy(router_id=2, rpm=None)],
             permissions=[],
         )
     )
@@ -55,7 +56,7 @@ class TestGetModelsUseCase:
     @pytest.mark.asyncio
     async def test_should_return_all_models_when_the_user_is_admin(self, mock_model_query, sample_models, use_case, default_command):
         # Arrange
-        default_command.authenticated_user = AuthenticatedUserFactory(id=1, limits=[], permissions=[PermissionType.ADMIN])
+        default_command.authenticated_user = AuthenticatedUserFactory(id=1, policies=[], permissions=[PermissionType.ADMIN])
         mock_model_query.get_models.return_value = sample_models
 
         # Act
@@ -70,7 +71,7 @@ class TestGetModelsUseCase:
         self, mock_model_query, sample_models, use_case, default_command
     ):
         # Arrange
-        default_command.authenticated_user = AuthenticatedUserFactory(id=1, limits=[], permissions=[])
+        default_command.authenticated_user = AuthenticatedUserFactory(id=1, policies=[], permissions=[])
         mock_model_query.get_models.return_value = sample_models
 
         # Act
@@ -85,7 +86,7 @@ class TestGetModelsUseCase:
         # Arrange
         default_command.authenticated_user = AuthenticatedUserFactory(
             id=1,
-            limits=[Limit(router_id=1, value=0, type=LimitType.RPM), Limit(router_id=2, value=10, type=LimitType.RPM)],
+            policies=[PlanPolicy(router_id=1, rpm=0), PlanPolicy(router_id=2, rpm=10)],
             permissions=[],
         )
         mock_model_query.get_models.return_value = sample_models

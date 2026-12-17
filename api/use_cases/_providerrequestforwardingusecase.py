@@ -171,8 +171,7 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
 
         remaining_rate_limits = await self.router_rate_limiter.get_rate_limit_state(
             user_id=authenticated_user.id,
-            router_limits=authenticated_user.limits_for(router_id=router.id),
-            router_id=router.id,
+            router_policy=authenticated_user.policy_for(router_id=router.id),
         )
         exceeded_limit_types = remaining_rate_limits.exceeded_limits(prompt_tokens=estimated_prompt_tokens)
         if exceeded_limit_types:
@@ -290,8 +289,7 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
 
         self.router_rate_limiter.update_rate_limit_state(
             user_id=authenticated_user.id,
-            router_limits=authenticated_user.limits_for(router_id=router.id),
-            router_id=router.id,
+            router_policy=authenticated_user.policy_for(router_id=router.id),
             prompt_tokens=usage.prompt_tokens,
             completion_tokens=usage.completion_tokens,
             cached_tokens=usage.prompt_tokens_details.cached_tokens,

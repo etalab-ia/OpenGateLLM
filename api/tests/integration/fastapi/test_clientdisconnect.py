@@ -110,7 +110,7 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
 def _authenticated_user() -> AuthenticatedUserView:
     # An admin, so the use case skips the router rate limits
     return AuthenticatedUserView(
-        id=USER_ID, email="alice@example.com", name="Alice", organization_id=1, permissions=[PermissionType.ADMIN], limits=[], expires=None
+        id=USER_ID, email="alice@example.com", name="Alice", organization_id=1, permissions=[PermissionType.ADMIN], policies=[], expires=None
     )
 
 

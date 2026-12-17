@@ -1,6 +1,7 @@
 import pytest
 
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.plan.entities import PlanPolicy
+from api.domain.role.entities import PermissionType
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.postgres import PostgresAuthenticatedUserQuery
@@ -17,10 +18,6 @@ from api.tests.integration.factories.sql import (
 @pytest.fixture
 def query(db_session):
     return PostgresAuthenticatedUserQuery(postgres_session=db_session)
-
-
-def _limits_as_set(view: AuthenticatedUserView) -> set:
-    return {(limit.router_id, limit.type, limit.value) for limit in view.limits}
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -47,12 +44,7 @@ class TestGetAuthenticatedUserById:
         assert result.name == "Alice"
         assert result.organization_id == user.organization_id
         assert set(result.permissions) == {PermissionType.ADMIN, PermissionType.READ_METRIC}
-        assert _limits_as_set(result) == {
-            (router.id, LimitType.TPM, 100),
-            (router.id, LimitType.TPD, None),
-            (router.id, LimitType.RPM, 10),
-            (router.id, LimitType.RPD, 0),
-        }
+        assert result.policies == [PlanPolicy(router_id=router.id, tpm=100, tpd=None, rpm=10, rpd=0)]
 
     async def test_should_return_different_limits_when_same_role_different_plans(self, query, db_session):
         # Arrange
@@ -71,8 +63,8 @@ class TestGetAuthenticatedUserById:
         result_b = await query.get_user_by_id(user_id=user_b.id)
 
         # Assert
-        assert {value for _, _, value in _limits_as_set(result_a)} == {100}
-        assert {value for _, _, value in _limits_as_set(result_b)} == {200}
+        assert result_a.policies == [PlanPolicy(router_id=router.id, tpm=100, tpd=100, rpm=100, rpd=100)]
+        assert result_b.policies == [PlanPolicy(router_id=router.id, tpm=200, tpd=200, rpm=200, rpd=200)]
 
     async def test_should_return_null_limits_when_policy_columns_are_null(self, query, db_session):
         # Arrange
@@ -86,8 +78,7 @@ class TestGetAuthenticatedUserById:
         result = await query.get_user_by_id(user_id=user.id)
 
         # Assert
-        assert len(result.limits) == 4
-        assert all(limit.value is None for limit in result.limits)
+        assert result.policies == [PlanPolicy(router_id=router.id, tpm=None, tpd=None, rpm=None, rpd=None)]
         assert result.can_access_router(router.id) is True
 
     async def test_should_block_router_when_policy_has_zero_value(self, query, db_session):
@@ -118,9 +109,9 @@ class TestGetAuthenticatedUserById:
         result = await query.get_user_by_id(user_id=user.id)
 
         # Assert
-        assert len(result.limits) == 8
-        assert len([limit for limit in result.limits if limit.router_id == router_a.id]) == 4
-        assert len([limit for limit in result.limits if limit.router_id == router_b.id]) == 4
+        assert len(result.policies) == 2
+        assert result.policy_for(router_a.id) == PlanPolicy(router_id=router_a.id, tpm=1, tpd=2, rpm=3, rpd=4)
+        assert result.policy_for(router_b.id) == PlanPolicy(router_id=router_b.id, tpm=5, tpd=6, rpm=7, rpd=8)
 
     async def test_should_return_admin_true_when_user_has_admin_permission(self, query, db_session):
         # Arrange
