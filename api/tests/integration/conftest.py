@@ -1,8 +1,9 @@
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 import os
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from openfga_sdk.client.models import ClientTuple
 import pytest
 import pytest_asyncio
 import redis.asyncio as redis
@@ -120,3 +121,11 @@ async def _reset_dependency_overrides_between_tests(app):
 async def client(app) -> AsyncGenerator[AsyncClient, None]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
+
+
+@pytest_asyncio.fixture
+async def grant_platform_admin(openfga_client) -> Callable[[int], Awaitable[None]]:  # noqa: F811
+    async def grant(user_id: int) -> None:
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{user_id}", relation="admin", object="platform:api")])
+
+    return grant

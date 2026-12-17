@@ -12,7 +12,6 @@ from api.domain.key.entities import Key
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderChunkResponse
-from api.domain.role.entities import PermissionType
 from api.domain.router import ProviderReservation, RouterConcurrencyLimiter, RouterRateLimiter, RouterRepository, RouterWaitingQueue
 from api.domain.router.entities import RouterType
 from api.domain.usage import UsageRepository
@@ -136,7 +135,8 @@ def _authenticated_user() -> AuthenticatedUserView:
         email="alice@example.com",
         name="Alice",
         organization_id=1,
-        permissions=[PermissionType.ADMIN],
+        permissions=[],
+        is_admin=True,
         policies=[],
         expires=None,
         priority=UserPriority(),

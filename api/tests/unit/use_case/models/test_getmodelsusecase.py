@@ -3,7 +3,6 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import PermissionType
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, ModelViewFactory
 from api.use_cases.models import GetModelsCommand, GetModelsUseCase, GetModelsUseCaseSucess
 
@@ -56,7 +55,7 @@ class TestGetModelsUseCase:
     @pytest.mark.asyncio
     async def test_should_return_all_models_when_the_user_is_admin(self, mock_model_query, sample_models, use_case, default_command):
         # Arrange
-        default_command.authenticated_user = AuthenticatedUserFactory(id=1, policies=[], permissions=[PermissionType.ADMIN])
+        default_command.authenticated_user = AuthenticatedUserFactory(id=1, policies=[], admin=True)
         mock_model_query.get_models.return_value = sample_models
 
         # Act
