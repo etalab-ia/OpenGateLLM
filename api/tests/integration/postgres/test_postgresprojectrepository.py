@@ -1,8 +1,9 @@
 import pytest
 from sqlalchemy import select
 
+from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
-from api.domain.project.entities import Project
+from api.domain.project.entities import Project, ProjectSortField
 from api.domain.project.errors import ProjectNotFoundError
 from api.infrastructure.postgres import PostgresProjectRepository
 from api.infrastructure.postgres.models import Project as ProjectTable
@@ -78,27 +79,61 @@ class TestGetProjectById:
 
 
 @pytest.mark.asyncio(loop_scope="session")
-class TestGetProjects:
-    async def test_should_return_only_the_projects_of_the_organization(self, repository, db_session):
+class TestGetProjectsPage:
+    async def test_should_return_only_the_projects_of_the_organization_with_their_total(self, repository, db_session):
         # Arrange
         organization = OrganizationSQLFactory()
-        projects = ProjectSQLFactory.create_batch(2, organization=organization)
+        projects = ProjectSQLFactory.create_batch(3, organization=organization)
         ProjectSQLFactory()
         await db_session.flush()
 
         # Act
-        result = await repository.get_projects(organization_id=organization.id)
+        result = await repository.get_projects_page(
+            organization_id=organization.id, limit=2, offset=1, sort_by=ProjectSortField.ID, sort_order=SortOrder.ASC
+        )
 
         # Assert
-        assert [project.id for project in result] == [project.id for project in projects]
+        assert result.total == 3
+        assert [project.id for project in result.data] == [project.id for project in projects[1:]]
 
-    async def test_should_return_an_empty_list_when_the_organization_has_no_project(self, repository, db_session):
+    async def test_should_sort_the_projects_by_the_requested_field_and_order(self, repository, db_session):
         # Arrange
         organization = OrganizationSQLFactory()
+        ProjectSQLFactory(organization=organization, name="Project A")
+        ProjectSQLFactory(organization=organization, name="Project C")
+        ProjectSQLFactory(organization=organization, name="Project B")
         await db_session.flush()
 
         # Act
-        result = await repository.get_projects(organization_id=organization.id)
+        result = await repository.get_projects_page(
+            organization_id=organization.id, limit=10, offset=0, sort_by=ProjectSortField.NAME, sort_order=SortOrder.DESC
+        )
 
         # Assert
-        assert result == []
+        assert [project.name for project in result.data] == ["Project C", "Project B", "Project A"]
+
+    async def test_should_return_the_total_when_the_offset_is_past_the_last_project(self, repository, db_session):
+        # Arrange
+        organization = OrganizationSQLFactory()
+        ProjectSQLFactory.create_batch(2, organization=organization)
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_projects_page(
+            organization_id=organization.id, limit=10, offset=5, sort_by=ProjectSortField.ID, sort_order=SortOrder.ASC
+        )
+
+        # Assert
+        assert result.total == 2
+        assert result.data == []
+
+    @pytest.mark.usefixtures("db_session")
+    async def test_should_return_an_empty_page_when_the_organization_is_unknown(self, repository):
+        # Act
+        result = await repository.get_projects_page(
+            organization_id=UNKNOWN_ORGANIZATION_ID, limit=10, offset=0, sort_by=ProjectSortField.ID, sort_order=SortOrder.ASC
+        )
+
+        # Assert
+        assert result.total == 0
+        assert result.data == []

@@ -1,4 +1,4 @@
-from api.domain.authorization.entities import AuthorizationObject, PlatformRelation, ProjectRelation, RelationTuple
+from api.domain.authorization.entities import AuthorizationObject, OrganizationRelation, PlatformRelation, ProjectRelation, RelationTuple
 from api.domain.project import ProjectAuthorization
 from api.infrastructure.openfga._openfgaauthorizationclient import OpenFgaAuthorizationClient
 
@@ -18,6 +18,13 @@ class OpenFgaProjectAuthorization(ProjectAuthorization):
         project_object = AuthorizationObject.project(project_id)
 
         return await self.openfga_client.check(subject=user_subject, relation=ProjectRelation.CAN_READ, object=project_object)
+
+    async def can_read_my_projects(self, user_id: int, organization_id: int) -> bool:
+        user_subject = AuthorizationObject.user(user_id)
+        organization_object = AuthorizationObject.organization(organization_id)
+
+        # temporary solution until we implement the user-project relation in OpenFGA. For now, we check if the user has access to the organization, which give read access to all projects in that organization.
+        return await self.openfga_client.check(subject=user_subject, relation=OrganizationRelation.USER, object=organization_object)
 
     async def register_project(self, project_id: int, organization_id: int) -> None:
         organization_subject = AuthorizationObject.organization(organization_id)

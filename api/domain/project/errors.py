@@ -9,3 +9,8 @@ class ProjectNotFoundError:
 @dataclass
 class UserCannotReadProjectError:
     user_id: int
+
+
+@dataclass
+class UserCannotReadProjectsError:
+    user_id: int
