@@ -524,9 +524,13 @@ def create_organization_use_case_factory(
 def delete_organization_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> DeleteOrganizationUseCase:
     return DeleteOrganizationUseCase(
-        organization_repository=_organization_repository(session=postgres_session), organization_authorization=organization_authorization
+        organization_repository=_organization_repository(session=postgres_session),
+        organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 

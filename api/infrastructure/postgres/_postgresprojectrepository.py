@@ -33,6 +33,12 @@ class PostgresProjectRepository(ProjectRepository):
 
         return Project.model_validate(row, from_attributes=True)
 
+    async def get_projects(self, organization_id: int) -> list[Project]:
+        statement = select(ProjectTable).where(ProjectTable.organization_id == organization_id).order_by(ProjectTable.id)
+        rows = await self.postgres_session.scalars(statement)
+
+        return [Project.model_validate(row, from_attributes=True) for row in rows]
+
     async def get_projects_page(self, organization_id: int, limit: int, offset: int, sort_by: ProjectSortField, sort_order: SortOrder) -> ProjectPage:
         sort_column = {
             ProjectSortField.ID: ProjectTable.id,

@@ -2,14 +2,17 @@ from unittest.mock import create_autospec
 
 from httpx import AsyncClient
 from openfga_sdk.client.models import ClientTuple
+from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 
 from api.dependencies import delete_organization_use_case_factory
 from api.domain.organization.errors import OrganizationHasUsersError, OrganizationNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.postgres.models import Project as ProjectTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, UserSQLFactory
 from api.use_cases.admin.organizations import DeleteOrganizationUseCase
 
 URL = f"/v1{EndpointRoute.ADMIN_ORGANIZATIONS}"
@@ -24,9 +27,13 @@ class TestDeleteOrganization:
 
     async def test_happy_path(self, client: AsyncClient, db_session, grant_platform_admin, openfga_client):
         organization = OrganizationSQLFactory(name="to-delete")
+        projects = [ProjectSQLFactory(organization=organization, default=True), ProjectSQLFactory(organization=organization)]
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
-        await openfga_client.write_tuples([ClientTuple(user="platform:api", relation="platform", object=f"organization:{organization.id}")])
+        await openfga_client.write_tuples(
+            [ClientTuple(user="platform:api", relation="platform", object=f"organization:{organization.id}")]
+            + [ClientTuple(user=f"organization:{organization.id}", relation="organization", object=f"project:{project.id}") for project in projects]
+        )
 
         response = await client.delete(
             url=f"{URL}/{organization.id}",
@@ -39,6 +46,10 @@ class TestDeleteOrganization:
         assert data["id"] == organization.id
         assert data["name"] == "to-delete"
         assert data["users"] == 0
+        assert (await db_session.scalars(select(ProjectTable).where(ProjectTable.organization_id == organization.id))).all() == []
+        for project in projects:
+            stored = await openfga_client.read(ReadRequestTupleKey(object=f"project:{project.id}"))
+            assert stored.tuples == []
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",

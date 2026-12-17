@@ -16,6 +16,10 @@ class ProjectRepository(ABC):
         pass
 
     @abstractmethod
+    async def get_projects(self, organization_id: int) -> list[Project]:
+        pass
+
+    @abstractmethod
     async def get_projects_page(self, organization_id: int, limit: int, offset: int, sort_by: ProjectSortField, sort_order: SortOrder) -> ProjectPage:
         pass
 
