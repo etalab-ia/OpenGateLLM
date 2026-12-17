@@ -28,7 +28,7 @@ from api.tests.integration.globalcontext import override_global_context
 
 URL = f"/v1{EndpointRoute.RESPONSES}"
 
-DEFAULT_MODEL_NAME = "chat-router"
+DEFAULT_MODEL_NAME = "responses-router"
 SAMPLE_VALIDATION_ERRORS = [{"type": "missing", "loc": ["messages"], "msg": "Field required", "input": {}}]
 
 
