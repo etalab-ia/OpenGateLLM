@@ -5,7 +5,7 @@ import pytest
 
 from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.project.entities import Project
-from api.domain.project.errors import ProjectNotFoundError, UserCannotDeleteProjectError
+from api.domain.project.errors import ProjectIsDefaultError, ProjectNotFoundError, UserCannotDeleteProjectError
 from api.use_cases.admin.projects import DeleteProjectCommand, DeleteProjectUseCase, DeleteProjectUseCaseSuccess
 
 AUTHENTICATED_USER_ID = 7
@@ -98,6 +98,21 @@ class TestDeleteProjectUseCase:
 
         # Assert
         assert result == ProjectNotFoundError(id=PROJECT_ID)
+        mock_project_repository.delete_project.assert_not_awaited()
+        mock_project_authorization.unregister_project.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_return_an_error_without_deleting_when_the_project_is_the_default_one(
+        self, use_case, mock_project_repository, mock_project_authorization
+    ):
+        # Arrange
+        mock_project_repository.get_project_by_id.return_value = PROJECT.model_copy(update={"default": True})
+
+        # Act
+        result = await use_case.execute(COMMAND)
+
+        # Assert
+        assert result == ProjectIsDefaultError(id=PROJECT_ID)
         mock_project_repository.delete_project.assert_not_awaited()
         mock_project_authorization.unregister_project.assert_not_awaited()
 

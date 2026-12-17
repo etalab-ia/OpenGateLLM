@@ -173,6 +173,16 @@ class PlanHasUsersHTTPException(HTTPException):
         super().__init__(status_code=409, detail=f"Plan {plan_id} still has users and cannot be removed.")
 
 
+class ProjectIsDefaultHTTPException(HTTPException):
+    status_code = 409
+    detail = "Project {project_id} is the default project of its organization and cannot be removed."
+
+    def __init__(self, project_id: int) -> None:
+        super().__init__(
+            status_code=self.status_code, detail=f"Project {project_id} is the default project of its organization and cannot be removed."
+        )
+
+
 class ProjectNotFoundHTTPException(HTTPException):
     status_code = 404
     detail = "Project {project_id} not found."
