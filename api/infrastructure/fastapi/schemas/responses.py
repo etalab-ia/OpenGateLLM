@@ -10,7 +10,7 @@ from api.domain.usage.entities import EnvironmentalImpacts, Usage
 class CreateResponsesBody(BaseModel):
     input: Annotated[list[dict] | str, Field(description="A list of messages comprising the conversation so far.")]
     instructions: Annotated[str | None, Field(default=None, description="System or developer guidance for input.")]
-    model: Annotated[Annotated[str, StringConstraints(min_length=1)], Field(description="ID of the model to use. Call `/v1/models` endpoint to get the list of available models, only `text-generation` model type is supported.")]  # fmt: off
+    model: Annotated[Annotated[str, StringConstraints(min_length=1)], Field(description="ID of the model to use. Call `/v1/models` endpoint to get the list of available models. For now only `text-generation` model type is supported.")]  # fmt: off
 
 
 class ResponsesUsage(ResponseUsage):
