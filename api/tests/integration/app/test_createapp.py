@@ -102,7 +102,7 @@ class TestCreateApp:
 @pytest.mark.asyncio(loop_scope="session")
 class TestCreateAppRequestDependencies:
     async def test_accepts_a_key_signed_with_the_secret_of_the_configuration_given_to_create_app(
-        self, client: AsyncClient, db_session, test_configuration: Configuration
+        self, client: AsyncClient, db_session, test_configuration: Configuration, openfga_client
     ):
         # Arrange
         key = await create_key(db_session, secret_key=test_configuration.settings.auth_secret_key, never_expires=True)

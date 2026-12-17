@@ -1,12 +1,12 @@
 from contextvars import ContextVar, Token
 from datetime import UTC, datetime, timedelta
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 from fastapi.security import HTTPAuthorizationCredentials
 import jwt
 import pytest
 
-from api.domain.role.entities import PermissionType
+from api.domain.user import UserAuthorization
 from api.infrastructure.fastapi import RequestContext
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import request_context
@@ -17,9 +17,10 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     NotAdminUserHTTPException,
 )
 from api.infrastructure.jwt import JwtKeyEncoder
+from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaUserAuthorization
 from api.infrastructure.postgres import PostgresAuthenticatedUserQuery, PostgresKeyRepository
 from api.tests.helpers import TEST_AUTH_SECRET_KEY, create_key
-from api.tests.integration.factories.sql import KeySQLFactory, PermissionSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import KeySQLFactory, UserSQLFactory
 
 
 def _encode_api_key(
@@ -71,6 +72,11 @@ def authenticated_user_query(db_session) -> PostgresAuthenticatedUserQuery:
 
 
 @pytest.fixture
+def user_authorization(openfga_client) -> OpenFgaUserAuthorization:
+    return OpenFgaUserAuthorization(openfga_client=OpenFgaAuthorizationClient(client=openfga_client))
+
+
+@pytest.fixture
 def reset_request_context() -> ContextVar[RequestContext]:
     context_token: Token = request_context.set(RequestContext())
     yield request_context
@@ -92,6 +98,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
     ):
         # Arrange
@@ -104,6 +111,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -113,6 +121,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
     ):
         # Arrange
@@ -125,6 +134,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -134,6 +144,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
     ):
         # Arrange
@@ -146,6 +157,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -155,6 +167,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
     ):
         # Arrange
@@ -167,6 +180,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -176,6 +190,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -191,6 +206,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -200,6 +216,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -215,6 +232,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -224,6 +242,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
     ):
@@ -238,6 +257,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -247,6 +267,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
     ):
@@ -266,6 +287,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -275,6 +297,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -292,6 +315,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -301,6 +325,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -326,6 +351,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -339,6 +365,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -364,6 +391,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -373,6 +401,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -389,6 +418,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -398,6 +428,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -414,23 +445,23 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
-    async def test_should_raise_not_admin_user_when_only_admin_is_required(
+    async def test_should_raise_not_admin_user_when_the_role_is_admin_but_the_user_has_no_platform_tuple(
         self,
         admin_access_controller: AccessController,
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
     ):
         # Arrange
-        role = RoleSQLFactory()
-        PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
-        user = UserSQLFactory(role=role)
+        user = UserSQLFactory(admin_user=True)
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
 
@@ -441,6 +472,7 @@ class TestAccessController:
                 api_key=api_key,
                 key_repository=key_repository,
                 authenticated_user_query=authenticated_user_query,
+                user_authorization=user_authorization,
                 request_context=reset_request_context,
             )
 
@@ -450,6 +482,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -465,6 +498,7 @@ class TestAccessController:
             api_key=api_key,
             key_repository=key_repository,
             authenticated_user_query=authenticated_user_query,
+            user_authorization=user_authorization,
             request_context=reset_request_context,
         )
 
@@ -484,12 +518,16 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
+        grant_platform_admin,
     ):
         # Arrange
-        user = UserSQLFactory(admin_user=True)
+        user = UserSQLFactory()
+        await db_session.flush()
+        await grant_platform_admin(user.id)
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
 
@@ -499,6 +537,7 @@ class TestAccessController:
             api_key=api_key,
             key_repository=key_repository,
             authenticated_user_query=authenticated_user_query,
+            user_authorization=user_authorization,
             request_context=reset_request_context,
         )
 
@@ -510,12 +549,41 @@ class TestAccessController:
         assert context.user.id == user.id
         assert context.user.is_admin is True
 
+    async def test_should_not_fail_open_when_openfga_is_unavailable(
+        self,
+        access_controller: AccessController,
+        request_obj: Mock,
+        key_repository: PostgresKeyRepository,
+        authenticated_user_query: PostgresAuthenticatedUserQuery,
+        reset_request_context: ContextVar[RequestContext],
+        secret_key: str,
+        db_session,
+    ):
+        # Arrange
+        user = UserSQLFactory()
+        key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
+        api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.token)
+        failing_authorization = create_autospec(UserAuthorization, instance=True, spec_set=True)
+        failing_authorization.is_platform_admin.side_effect = RuntimeError("OpenFGA is down")
+
+        # Act / Assert
+        with pytest.raises(RuntimeError):
+            await access_controller(
+                request=request_obj,
+                api_key=api_key,
+                key_repository=key_repository,
+                authenticated_user_query=authenticated_user_query,
+                user_authorization=failing_authorization,
+                request_context=reset_request_context,
+            )
+
     async def test_should_validate_legacy_key_when_expires_is_in_expires_at(
         self,
         access_controller: AccessController,
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -542,6 +610,7 @@ class TestAccessController:
             api_key=api_key,
             key_repository=key_repository,
             authenticated_user_query=authenticated_user_query,
+            user_authorization=user_authorization,
             request_context=reset_request_context,
         )
 
@@ -558,6 +627,7 @@ class TestAccessController:
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
+        user_authorization: OpenFgaUserAuthorization,
         reset_request_context: ContextVar[RequestContext],
         secret_key: str,
         db_session,
@@ -585,6 +655,7 @@ class TestAccessController:
             api_key=api_key,
             key_repository=key_repository,
             authenticated_user_query=authenticated_user_query,
+            user_authorization=user_authorization,
             request_context=reset_request_context,
         )
 

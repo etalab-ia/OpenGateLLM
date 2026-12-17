@@ -15,10 +15,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from api.app import create_app
-from api.dependencies import get_autocommit_postgres_session, get_postgres_session, get_redis_client
+from api.dependencies import _authorization_client, get_autocommit_postgres_session, get_postgres_session, get_redis_client
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.router.entities import RouterType
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.openfga import OpenFgaAuthorizationClient
 from api.infrastructure.postgres import AutocommitSession, TransactionRequiredError
 from api.infrastructure.postgres.models import Base
 from api.lifespan import create_autocommit_postgres_session_factory
@@ -159,11 +160,13 @@ async def probe_engine(test_postgres_engine):
 
 
 @pytest_asyncio.fixture
-async def seed_forward_auth(probe_engine, scenario):
+async def seed_forward_auth(probe_engine, scenario, grant_platform_admin):
     seed_factory = async_sessionmaker(probe_engine, class_=AsyncSession, expire_on_commit=False)
     async with seed_factory() as seed_session:
         with bind_sql_factories(seed_session):
             admin = sql_factories.UserSQLFactory(admin_user=True)
+            await seed_session.flush()
+            await grant_platform_admin(admin.id)
             key = await create_key(seed_session, user=admin, name="forward_probe_key")
             sql_factories.RouterSQLFactory(
                 user=admin,
@@ -209,7 +212,7 @@ class TestAutocommitSession:
 
 @pytest.mark.asyncio(loop_scope="session")
 class TestModelForwardReleasesConnection:
-    def _build_app(self, probe_engine, autocommit_session_factory, test_configuration, test_redis_pool):
+    def _build_app(self, probe_engine, autocommit_session_factory, test_configuration, test_redis_pool, openfga_client):
         app = create_app(test_configuration, skip_lifespan=True)
         transactional_factory = async_sessionmaker(probe_engine, class_=AsyncSession, expire_on_commit=False)
 
@@ -238,6 +241,7 @@ class TestModelForwardReleasesConnection:
         app.dependency_overrides[get_postgres_session] = override_get_postgres_session
         app.dependency_overrides[get_autocommit_postgres_session] = override_get_autocommit_postgres_session
         app.dependency_overrides[get_redis_client] = override_get_redis_client
+        app.dependency_overrides[_authorization_client] = lambda: OpenFgaAuthorizationClient(client=openfga_client)
         return app
 
     @pytest.fixture(autouse=True)
@@ -277,13 +281,14 @@ class TestModelForwardReleasesConnection:
 
     @respx.mock
     async def test_autocommit_wiring_releases_the_connection_during_the_forward(
-        self, scenario, probe_engine, seed_forward_auth, test_configuration, test_redis_pool
+        self, scenario, probe_engine, seed_forward_auth, test_configuration, test_redis_pool, openfga_client
     ):
         app = self._build_app(
             probe_engine,
             create_autocommit_postgres_session_factory(engine=probe_engine),
             test_configuration,
             test_redis_pool,
+            openfga_client,
         )
 
         response, captured = await self._post_and_probe_during_forward(app, probe_engine, seed_forward_auth, scenario)
@@ -294,13 +299,14 @@ class TestModelForwardReleasesConnection:
 
     @respx.mock
     async def test_transactional_wiring_pins_an_idle_in_transaction_connection(
-        self, scenario, probe_engine, seed_forward_auth, test_configuration, test_redis_pool
+        self, scenario, probe_engine, seed_forward_auth, test_configuration, test_redis_pool, openfga_client
     ):
         app = self._build_app(
             probe_engine,
             async_sessionmaker(probe_engine, class_=AsyncSession, expire_on_commit=False),
             test_configuration,
             test_redis_pool,
+            openfga_client,
         )
 
         response, captured = await self._post_and_probe_during_forward(app, probe_engine, seed_forward_auth, scenario)

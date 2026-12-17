@@ -113,7 +113,7 @@ class TestGetAuthenticatedUserById:
         assert result.policy_for(router_a.id) == PlanPolicy(router_id=router_a.id, tpm=1, tpd=2, rpm=3, rpd=4)
         assert result.policy_for(router_b.id) == PlanPolicy(router_id=router_b.id, tpm=5, tpd=6, rpm=7, rpd=8)
 
-    async def test_should_return_admin_true_when_user_has_admin_permission(self, query, db_session):
+    async def test_should_not_read_the_admin_from_the_role_permissions(self, query, db_session):
         # Arrange
         user = UserSQLFactory(admin_user=True)
         await db_session.flush()
@@ -123,7 +123,7 @@ class TestGetAuthenticatedUserById:
 
         # Assert
         assert isinstance(result, AuthenticatedUserView)
-        assert result.is_admin is True
+        assert result.is_admin is False
 
     async def test_should_return_user_not_found_when_id_does_not_exist(self, query, db_session):
         # Act
