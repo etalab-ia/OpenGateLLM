@@ -895,10 +895,9 @@ def create_responses_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
