@@ -1,13 +1,17 @@
 from collections.abc import Callable
 
-from fastapi import FastAPI, Security
+from fastapi import Depends, FastAPI, Security
 from prometheus_client import Counter, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator, metrics
 from prometheus_fastapi_instrumentator.metrics import Info
 
+from api.dependencies import _get_monitoring_authorization
+from api.domain.monitoring import MonitoringAuthorization
 from api.domain.usage.entities import UsageRecord
+from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
-from api.infrastructure.fastapi.dependencies import request_context
+from api.infrastructure.fastapi.dependencies import get_authenticated_user, request_context
+from api.infrastructure.fastapi.endpoints.exceptions import UnauthorizedActionHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 
 
@@ -217,6 +221,15 @@ def inference_tokens_total(metric_namespace: str = "") -> Callable[[Info], None]
     return instrumentation
 
 
+async def check_can_read_metrics(
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+    monitoring_authorization: MonitoringAuthorization = Depends(_get_monitoring_authorization),
+) -> None:
+    # /metrics is served by the instrumentator, not by a use case: the OpenFGA check runs here, after AccessController.
+    if not await monitoring_authorization.can_read_metrics(user_id=authenticated_user.id):
+        raise UnauthorizedActionHTTPException(authenticated_user.id)
+
+
 def setup_prometheus(app: FastAPI, metric_namespace: str = "ogl", include_in_schema: bool = True) -> None:
     app.instrumentator = (
         Instrumentator()
@@ -234,6 +247,6 @@ def setup_prometheus(app: FastAPI, metric_namespace: str = "ogl", include_in_sch
             endpoint=EndpointRoute.METRICS,
             include_in_schema=include_in_schema,
             tags=[RouterName.MONITORING.title()],
-            dependencies=[Security(dependency=AccessController(only_admin=True))],
+            dependencies=[Security(dependency=AccessController()), Depends(dependency=check_can_read_metrics)],
         )
     )

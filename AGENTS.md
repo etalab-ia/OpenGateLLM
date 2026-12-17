@@ -163,6 +163,7 @@ Thin: build the command, call the use case, `match` the result, map errors to `*
 - `case RoleNotFoundError(id=role_id, name=name)` captures `None`s: pass the fields through, and map the ones the use case actually sets.
 - Model-forward endpoints use `@cancel_on_disconnect` and declare `request: Request` plus the body as a parameter.
 - Authorization: OpenFGA routes use a bare `AccessController()` and check in the use case; others use `only_admin=True`. **Never both on one route.**
+  Exception: `/metrics` has no use case (the Prometheus instrumentator serves it), so its OpenFGA check runs in the `check_can_read_metrics` dependency after a bare `AccessController()` and raises the 403 itself.
 
 ## Model-forward and streaming
 
