@@ -31,6 +31,7 @@ tests:
           can_create_organization: true
           can_read_organization: true
           can_read_project: true
+          can_delete_project: true
           can_create_user: true
           can_read_user: true
           can_update_user: true
@@ -57,6 +58,7 @@ tests:
           can_create_organization: false
           can_read_organization: false
           can_read_project: false
+          can_delete_project: false
           can_create_user: false
           can_read_user: false
           can_update_user: false
