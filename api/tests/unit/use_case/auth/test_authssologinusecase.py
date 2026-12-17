@@ -119,6 +119,7 @@ def _existing_user(**overrides):
         "sub": SUBJECT,
         "iss": ISSUER_URL,
         "role_id": DEFAULT_ROLE_ID,
+        "plan_id": DEFAULT_PLAN_ID,
         "organization_id": DEFAULT_ORGANIZATION_ID,
         "claims": {"name": "Test User"},
     }
@@ -231,7 +232,7 @@ class TestAuthSsoLoginUseCase:
         organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=5, user_id=1)
 
     @pytest.mark.asyncio
-    async def test_should_keep_existing_plan_when_user_logs_in_again(
+    async def test_should_update_plan_when_get_plan_id_returns_another_plan(
         self,
         use_case,
         key_repository,
@@ -245,17 +246,15 @@ class TestAuthSsoLoginUseCase:
         user_repository.get_user_by_iss_and_sub.return_value = user
         user_repository.update_user.side_effect = lambda user: user
         key_repository.upsert_key.return_value = _playground_key()
-        use_case.get_role_id = AsyncMock(return_value=20)
+        use_case.get_plan_id = AsyncMock(return_value=30)
 
         # Act
         result = await use_case.execute(default_command)
 
         # Assert
         assert isinstance(result, AuthSsoLoginUseCaseSuccess)
-        user_repository.create_user.assert_not_awaited()
         updated = user_repository.update_user.await_args.kwargs["user"]
-        assert updated.role_id == 20
-        assert updated.plan_id == 7
+        assert updated.plan_id == 30
 
     @pytest.mark.asyncio
     async def test_should_update_email_when_session_email_changed_for_existing_user(

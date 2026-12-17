@@ -102,6 +102,13 @@ class AuthSsoLoginUseCase:
         """
         return self.auth_sso_default_organization_id
 
+    async def get_plan_id(self, claims: dict[str, Any]) -> int:
+        """
+        Dummy function, override is file to implement your own plan resolution logic.
+        See https://docs.opengatellm.org/features/users_management/sso#custom-access-policy for more information.
+        """
+        return self.auth_sso_default_plan_id
+
     async def execute(self, command: AuthSsoLoginCommand) -> AuthSsoLoginUseCaseResult:
         if self.auth_login_type != "oidc":
             return SsoInvalidSessionError()
@@ -120,6 +127,7 @@ class AuthSsoLoginUseCase:
             user_name = await self.get_user_name(claims=command.claims)
             organization_id = await self.get_organization_id(claims=command.claims)
             role_id = await self.get_role_id(claims=command.claims)
+            plan_id = await self.get_plan_id(claims=command.claims)
         except Exception as e:
             return SsoProviderNotAvailableError()
 
@@ -135,7 +143,7 @@ class AuthSsoLoginUseCase:
                     case UserNotFoundError():
                         result = await self.user_repository.create_user(
                             role_id=role_id,
-                            plan_id=self.auth_sso_default_plan_id,
+                            plan_id=plan_id,
                             email=email,
                             name=user_name,
                             organization_id=organization_id,
@@ -154,6 +162,7 @@ class AuthSsoLoginUseCase:
             name=user_name,
             organization_id=organization_id,
             role_id=role_id,
+            plan_id=plan_id,
             iss=command.iss,
             sub=command.sub,
             claims=command.claims,
@@ -165,6 +174,7 @@ class AuthSsoLoginUseCase:
                     "name": user_name,
                     "organization_id": organization_id,
                     "role_id": role_id,
+                    "plan_id": plan_id,
                     "iss": command.iss,
                     "sub": command.sub,
                     "claims": command.claims,

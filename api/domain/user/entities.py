@@ -55,6 +55,7 @@ class User(BaseModel):
         claims: dict[str, Any],
         organization_id: int,
         role_id: int | None,
+        plan_id: int,
     ) -> bool:
         return (
             self.email != email
@@ -62,6 +63,7 @@ class User(BaseModel):
             or self.name != name
             or self.organization_id != organization_id
             or self.role_id != role_id
+            or self.plan_id != plan_id
             or self.iss != iss
             or self.sub != sub
         )
