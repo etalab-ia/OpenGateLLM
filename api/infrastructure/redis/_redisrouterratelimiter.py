@@ -7,8 +7,7 @@ from limits.aio import storage, strategies
 from limits.util import WindowStats
 from redis.asyncio import ConnectionPool, Redis, RedisError
 
-from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import PlanPolicy, PlanPolicyLimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.infrastructure.configuration import LimitingStrategy
@@ -37,7 +36,7 @@ class RedisRouterRateLimiter(RouterRateLimiter):
     async def get_rate_limit_state(self, user_id: int, router_policy: PlanPolicy) -> RouterRateLimitState:
         state = RouterRateLimitState(rpm=RpmRateLimitState(), rpd=RpdRateLimitState(), tpm=TpmRateLimitState(), tpd=TpdRateLimitState())
 
-        for limit_type in LimitType:
+        for limit_type in PlanPolicyLimitType:
             window_state = getattr(state, limit_type.value)
             value = getattr(router_policy, limit_type.value)
             window_state.value = value
@@ -64,15 +63,15 @@ class RedisRouterRateLimiter(RouterRateLimiter):
 
     async def _charge(self, user_id: int, router_policy: PlanPolicy, prompt_tokens: int, completion_tokens: int, cached_tokens: int) -> None:
         router_id = router_policy.router_id
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.RPM, value=router_policy.rpm)
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.RPD, value=router_policy.rpd)
+        await self._hit(user_id=user_id, router_id=router_id, type=PlanPolicyLimitType.RPM, value=router_policy.rpm)
+        await self._hit(user_id=user_id, router_id=router_id, type=PlanPolicyLimitType.RPD, value=router_policy.rpd)
 
         total_tokens = round(prompt_tokens + completion_tokens - self.cached_tokens_discount * cached_tokens)
         if not total_tokens:
             return
 
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.TPM, value=router_policy.tpm, cost=total_tokens)
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.TPD, value=router_policy.tpd, cost=total_tokens)
+        await self._hit(user_id=user_id, router_id=router_id, type=PlanPolicyLimitType.TPM, value=router_policy.tpm, cost=total_tokens)
+        await self._hit(user_id=user_id, router_id=router_id, type=PlanPolicyLimitType.TPD, value=router_policy.tpd, cost=total_tokens)
 
     async def reset(self) -> None:
         try:
@@ -80,14 +79,14 @@ class RedisRouterRateLimiter(RouterRateLimiter):
         except RedisError:
             logger.error(msg="Redis error during rate limit reset.", exc_info=True)
 
-    async def _get_limit(self, type: LimitType, value: int | None = None) -> RateLimitItemPerMinute | RateLimitItemPerDay | None:
+    async def _get_limit(self, type: PlanPolicyLimitType, value: int | None = None) -> RateLimitItemPerMinute | RateLimitItemPerDay | None:
         if value is None:
             return None
 
         match type:
-            case LimitType.TPM | LimitType.RPM:
+            case PlanPolicyLimitType.TPM | PlanPolicyLimitType.RPM:
                 return RateLimitItemPerMinute(amount=value)
-            case LimitType.TPD | LimitType.RPD:
+            case PlanPolicyLimitType.TPD | PlanPolicyLimitType.RPD:
                 return RateLimitItemPerDay(amount=value)
 
     async def _delete_key_without_ttl(self, limit: RateLimitItemPerMinute | RateLimitItemPerDay, key: str) -> bool:
@@ -103,7 +102,7 @@ class RedisRouterRateLimiter(RouterRateLimiter):
         await self.redis_client.delete(full_key)
         return True
 
-    async def _get_window_stats(self, user_id: int, router_id: int, type: LimitType, value: int | None = None) -> WindowStats | None:
+    async def _get_window_stats(self, user_id: int, router_id: int, type: PlanPolicyLimitType, value: int | None = None) -> WindowStats | None:
         try:
             limit = await self._get_limit(type=type, value=value)
             if limit is None:
@@ -124,7 +123,7 @@ class RedisRouterRateLimiter(RouterRateLimiter):
 
         return None
 
-    async def _hit(self, user_id: int, router_id: int, type: LimitType, value: int | None = None, cost: int = 1) -> None:
+    async def _hit(self, user_id: int, router_id: int, type: PlanPolicyLimitType, value: int | None = None, cost: int = 1) -> None:
         """
         Charge a cost on the limit of the given type and router, or what is left of it when the cost exceeds it.
         A Redis error is logged, never raised.
@@ -132,7 +131,7 @@ class RedisRouterRateLimiter(RouterRateLimiter):
         Args:
             user_id(int): The user ID to charge.
             router_id (int): The router ID to charge.
-            type(LimitType): The type of limit to charge.
+            type(PlanPolicyLimitType): The type of limit to charge.
             value(Optional[int]): The value of the limit. If not provided, nothing is charged.
             cost(int): The cost to charge, defaults to 1.
         """

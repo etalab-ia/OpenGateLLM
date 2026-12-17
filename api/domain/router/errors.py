@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from api.domain import RouterType
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import PlanPolicyLimitType
 
 
 @dataclass
@@ -50,7 +50,7 @@ class UserCannotUpdateRouterError:
 @dataclass
 class RouterRateLimitExceededError:
     id: int
-    limit_type: LimitType
+    limit_type: PlanPolicyLimitType
     headers: dict[str, str]
 
 

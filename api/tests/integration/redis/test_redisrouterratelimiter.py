@@ -4,8 +4,7 @@ from fastapi import BackgroundTasks
 import pytest
 from redis.asyncio import Redis as AsyncRedis
 
-from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import PlanPolicy, PlanPolicyLimitType
 from api.infrastructure.configuration import LimitingStrategy
 from api.infrastructure.redis import RedisRouterRateLimiter
 from api.infrastructure.redis._keys import PREFIX__REDIS_RATE_LIMIT
@@ -98,7 +97,7 @@ class TestRedisRouterRateLimiter:
         # Arrange
         user_id, router_id = 1, 1
         limits = limits_factory(router_id=router_id, tpm=100)
-        key = f"LIMITS:LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{LimitType.TPM.value}:{user_id}:{router_id}/100/1/minute"
+        key = f"LIMITS:LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{PlanPolicyLimitType.TPM.value}:{user_id}:{router_id}/100/1/minute"
         await redis_client.set(key, 500)
 
         # Act
@@ -114,7 +113,7 @@ class TestRedisRouterRateLimiter:
         # Arrange
         user_id, router_id = 1, 1
         limits = limits_factory(router_id=router_id, tpm=100)
-        key = f"LIMITS:LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{LimitType.TPM.value}:{user_id}:{router_id}/100/1/minute"
+        key = f"LIMITS:LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{PlanPolicyLimitType.TPM.value}:{user_id}:{router_id}/100/1/minute"
         await redis_client.set(key, 500, ex=60)
 
         # Act
@@ -130,7 +129,7 @@ class TestRedisRouterRateLimiter:
         # Arrange
         user_id, router_id = 1, 1
         limits = limits_factory(router_id=router_id, tpm=100)
-        key = f"LIMITS:{{LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{LimitType.TPM.value}:{user_id}:{router_id}/100/1/minute}}"
+        key = f"LIMITS:{{LIMITER/{PREFIX__REDIS_RATE_LIMIT}:{PlanPolicyLimitType.TPM.value}:{user_id}:{router_id}/100/1/minute}}"
         await redis_client.set(key, 500)
 
         # Act
@@ -156,8 +155,8 @@ class TestRedisRouterRateLimiter:
         assert result.tpm.value == 50
         assert result.tpm.remaining == 50
         assert result.tpm.reset > time.time()
-        assert LimitType.RPM.value in result.exceeded_limits(prompt_tokens=0)
-        assert LimitType.TPM.value not in result.exceeded_limits(prompt_tokens=0)
+        assert PlanPolicyLimitType.RPM.value in result.exceeded_limits(prompt_tokens=0)
+        assert PlanPolicyLimitType.TPM.value not in result.exceeded_limits(prompt_tokens=0)
 
     async def test_update_rate_limit_state_decrements_rpm_remaining(self, rate_limiter: RedisRouterRateLimiter, background_tasks: BackgroundTasks):
         # Arrange
@@ -279,7 +278,7 @@ class TestRedisRouterRateLimiter:
         # Assert
         assert result.rpm.remaining == 0
         assert result.rpm.reset > time.time()
-        assert LimitType.RPM.value in result.exceeded_limits(prompt_tokens=0)
+        assert PlanPolicyLimitType.RPM.value in result.exceeded_limits(prompt_tokens=0)
 
     async def test_get_rate_limit_state_exceeds_tpm_when_prompt_is_larger_than_remaining(
         self, rate_limiter: RedisRouterRateLimiter, background_tasks: BackgroundTasks
@@ -296,8 +295,8 @@ class TestRedisRouterRateLimiter:
 
         # Assert
         assert result.tpm.remaining == 20
-        assert LimitType.TPM.value in result.exceeded_limits(prompt_tokens=25)
-        assert LimitType.RPM.value not in result.exceeded_limits(prompt_tokens=25)
+        assert PlanPolicyLimitType.TPM.value in result.exceeded_limits(prompt_tokens=25)
+        assert PlanPolicyLimitType.RPM.value not in result.exceeded_limits(prompt_tokens=25)
 
     @pytest.mark.parametrize("strategy", list(LimitingStrategy))
     async def test_should_exhaust_tpm_and_tpd_when_charged_tokens_exceed_remaining(
@@ -321,8 +320,8 @@ class TestRedisRouterRateLimiter:
         # Assert
         assert result.tpm.remaining == 0
         assert result.tpd.remaining == 0
-        assert LimitType.TPM.value in result.exceeded_limits(prompt_tokens=1)
-        assert LimitType.TPD.value in result.exceeded_limits(prompt_tokens=1)
+        assert PlanPolicyLimitType.TPM.value in result.exceeded_limits(prompt_tokens=1)
+        assert PlanPolicyLimitType.TPD.value in result.exceeded_limits(prompt_tokens=1)
 
     async def test_reset_clears_rate_limit_state(
         self, rate_limiter: RedisRouterRateLimiter, background_tasks: BackgroundTasks, redis_client: AsyncRedis

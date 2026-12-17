@@ -3,11 +3,11 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from api.domain import BaseModel
-from api.infrastructure.fastapi.schemas.admin.roles import LimitType
+from api.domain.plan.entities import PlanPolicyLimitType
 
 
 class LimitResponse(BaseModel):
-    type: Annotated[LimitType, Field(description="The limit type.")]
+    type: Annotated[PlanPolicyLimitType, Field(description="The limit type.")]
     value: Annotated[int | None, Field(description="The limit value. If None, the limit is unlimited.")]
     remaining: Annotated[int, Field(description="What is left of the limit in the current window. Not tracked when `value` is None: check `value` first.")]  # fmt: off
 

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from api.domain.model import ModelQuery
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import PlanPolicyLimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState
 from api.domain.router.views import RouterLimitsView, RouterLimitView
@@ -41,7 +41,7 @@ class GetLimitsUseCase:
                 state = await self.router_rate_limiter.get_rate_limit_state(user_id=user.id, router_policy=user.policy_for(router_id=model.router_id))
 
             router_limits = []
-            for limit_type in LimitType:
+            for limit_type in PlanPolicyLimitType:
                 window = getattr(state, limit_type.value)
                 router_limits.append(RouterLimitView(type=limit_type, value=window.value, remaining=window.remaining))
 

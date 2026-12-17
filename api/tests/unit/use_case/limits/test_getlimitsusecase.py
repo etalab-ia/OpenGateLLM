@@ -3,8 +3,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.model import ModelQuery
-from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import PlanPolicy, PlanPolicyLimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.domain.router.views import RouterLimitsView, RouterLimitView
@@ -53,10 +52,10 @@ class TestGetLimitsUseCase:
                 router_id=1,
                 model="model-1",
                 limits=[
-                    RouterLimitView(type=LimitType.TPM, value=None, remaining=0),
-                    RouterLimitView(type=LimitType.TPD, value=10000, remaining=5000),
-                    RouterLimitView(type=LimitType.RPM, value=20, remaining=1),
-                    RouterLimitView(type=LimitType.RPD, value=10000, remaining=40),
+                    RouterLimitView(type=PlanPolicyLimitType.TPM, value=None, remaining=0),
+                    RouterLimitView(type=PlanPolicyLimitType.TPD, value=10000, remaining=5000),
+                    RouterLimitView(type=PlanPolicyLimitType.RPM, value=20, remaining=1),
+                    RouterLimitView(type=PlanPolicyLimitType.RPD, value=10000, remaining=40),
                 ],
             )
         ]

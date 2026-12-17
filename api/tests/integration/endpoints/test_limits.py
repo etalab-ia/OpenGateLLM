@@ -2,7 +2,7 @@ from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import PlanPolicyLimitType
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
@@ -24,7 +24,7 @@ class TestGetLimits:
     async def test_happy_path(self, client: AsyncClient, db_session):
         # Arrange
         router = RouterSQLFactory(user=self.router_owner, name="router_1", providers=1)
-        limits = {LimitType.TPM: None, LimitType.TPD: 10000, LimitType.RPM: 20, LimitType.RPD: 10000}
+        limits = {PlanPolicyLimitType.TPM: None, PlanPolicyLimitType.TPD: 10000, PlanPolicyLimitType.RPM: 20, PlanPolicyLimitType.RPD: 10000}
         PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: value for limit_type, value in limits.items()})
         await db_session.flush()
 
