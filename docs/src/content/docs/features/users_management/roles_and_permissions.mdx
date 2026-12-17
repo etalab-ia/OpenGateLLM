@@ -5,7 +5,7 @@ sidebar:
 ---
 import { Aside, LinkButton } from '@astrojs/starlight/components';
 
-A role holds **permissions only**. It says what a user may do on the platform, not how much they may consume. Rate limits belong to [plans](/features/usage/rate_limiting/): a plan sets, for each model router, the limits `tpm`, `tpd`, `rpm` and `rpd` of its users.
+A role holds **permissions only**. It says what a user may do on the platform, not how much they may consume. Rate limits belong to [plans](/features/users_management/plans/): a plan sets, for each model router, the limits `tpm`, `tpd`, `rpm` and `rpd` of its users.
 
 Every user has one role and one plan:
 
@@ -33,11 +33,11 @@ Create and update roles with the `POST /v1/admin/roles` and `PATCH /v1/admin/rol
 }
 ```
 
-Role responses hold the `id`, the `name`, the `permissions` and the creation and update dates. They have no `limits`.
+Role responses hold the `object` (`"role"`), the `id`, the `name`, the `permissions`, `users` (the number of users assigned to the role) and the creation and update dates.
 
 <Aside type="caution">
 `limits` was removed from the role responses and request bodies, with no alias. See the [upgrade note](/deployment/upgrade_to_plans/) to move your clients.
 </Aside>
 
 <LinkButton href="/reference/" icon="external">API Reference</LinkButton>
-<LinkButton href="/features/usage/rate_limiting/" icon="external">Rate limiting and plans</LinkButton>
+<LinkButton href="/features/users_management/plans/" icon="external">Plans</LinkButton>

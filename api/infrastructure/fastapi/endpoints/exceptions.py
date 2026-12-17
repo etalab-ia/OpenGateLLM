@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from humanize import naturalsize
 
-from api.domain.plan.entities import PlanPolicyLimitType
+from api.domain.plan.entities import LimitType
 
 
 # 400
@@ -411,15 +411,15 @@ class RateLimitExceededHTTPException(HTTPException):
     status_code = 429
     detail = "Token/request limit per minute/day exceeded."
 
-    def __init__(self, limit_type: PlanPolicyLimitType, headers: dict[str, str]) -> None:
+    def __init__(self, limit_type: LimitType, headers: dict[str, str]) -> None:
         match limit_type:
-            case PlanPolicyLimitType.TPM:
+            case LimitType.TPM:
                 detail = "Token limit per minute exceeded."
-            case PlanPolicyLimitType.TPD:
+            case LimitType.TPD:
                 detail = "Token limit per day exceeded."
-            case PlanPolicyLimitType.RPM:
+            case LimitType.RPM:
                 detail = "Request limit per minute exceeded."
-            case PlanPolicyLimitType.RPD:
+            case LimitType.RPD:
                 detail = "Request limit per day exceeded."
         super().__init__(status_code=self.status_code, detail=detail, headers=headers)
 

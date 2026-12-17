@@ -1,0 +1,113 @@
+---
+title: Plans
+sidebar:
+  label: "[lucide:clipboard-list] Plans"
+---
+import { Aside, LinkButton } from '@astrojs/starlight/components';
+
+A plan sets how much its users may consume, and on which models. It holds one **policy** per model router, with four limits: `tpm` (tokens per minute), `tpd` (tokens per day), `rpm` (requests per minute) and `rpd` (requests per day).
+
+Every user has exactly one plan, set by their `plan_id`. Every user of a plan gets the same limits, counted separately for each user. Permissions do not come from the plan: they come from the user's [role](/features/users_management/roles_and_permissions/).
+
+| | Carries | Set with |
+|---|---------|----------|
+| Role | Permissions | `role_id` of the user |
+| Plan | Limits per router (`tpm`, `tpd`, `rpm`, `rpd`) | `plan_id` of the user |
+
+## Policies
+
+A policy targets one router with its `router_id`. A plan has at most one policy per router.
+
+```json
+{"router_id": 1, "tpm": 100000, "tpd": null, "rpm": 60, "rpd": 1000}
+```
+
+Each limit is a whole number of `0` or more, or `null`. The policies also decide which models the users of the plan can see and call:
+
+| Policy of the plan on a router | Effect for its users |
+|--------------------------------|----------------------|
+| No policy for the router | The model is hidden and its requests are refused. |
+| `0` on any of its limits | The model is hidden and its requests are refused. |
+| `null` on a limit | No limit of that type. |
+| A positive value | At most that many tokens or requests per window. |
+
+So a plan with no policies gives access to no model. To give unlimited access to a model, add a policy for its router with every limit set to `null`.
+
+Users with the `admin` permission see every model and are never limited, whatever their plan.
+
+See [Rate limiting](/features/usage/rate_limiting/) for how requests and tokens are counted, the response headers and the 429 errors.
+
+## Manage plans
+
+Plans are managed with the admin API. Every plan endpoint requires the `admin` permission.
+
+| Action | Endpoint |
+|--------|----------|
+| Create a plan | `POST /v1/admin/plans` |
+| List the plans | `GET /v1/admin/plans` |
+| Get a plan | `GET /v1/admin/plans/{plan_id}` |
+| Update a plan | `PATCH /v1/admin/plans/{plan_id}` |
+| Delete a plan | `DELETE /v1/admin/plans/{plan_id}` |
+
+### Create a plan
+
+The body holds a unique `name` and, optionally, a list of `policies`. Without `policies`, the plan has none.
+
+```bash
+curl -X POST "http://localhost:8000/v1/admin/plans" \
+  -H "Authorization: Bearer <ADMIN_API_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "standard",
+    "policies": [
+      {"router_id": 1, "tpm": 100000, "tpd": 1000000, "rpm": 60, "rpd": 1000},
+      {"router_id": 2, "tpm": null, "tpd": null, "rpm": null, "rpd": null}
+    ]
+  }'
+```
+
+A limit left out of a policy is `null`, so unlimited.
+
+### Update a plan
+
+An update replaces the whole plan: send the `name` and every policy the plan keeps. A router left out of `policies` loses its policy, so its model is no longer available to the users of the plan. An empty list removes every policy.
+
+The change applies to every user of the plan.
+
+### List and get plans
+
+`GET /v1/admin/plans` returns the plans by page, with the `offset` and `limit` query parameters (default `0` and `10`, `limit` at most `100`). Sort them with `sort_by` (`id`, `name` or `created`) and `sort_order` (`asc` or `desc`).
+
+A plan response holds the `object` (`"plan"`), the `id`, the `name`, the `policies` and the creation and update dates. A list response wraps the plans in `data`, with the `total` number of plans, the `offset` and the `limit`.
+
+### Delete a plan
+
+A plan can only be deleted when no user has it: move its users to another plan first. The API otherwise answers 409.
+
+### Errors
+
+| Status | When |
+|--------|------|
+| 403 | The user does not have the `admin` permission. |
+| 404 | The plan, or a router of `policies`, does not exist. |
+| 409 | Another plan already has that name, or the plan to delete still has users. |
+| 422 | The body is invalid: a negative limit, an unknown field, or several policies for the same router. |
+
+## Assign a plan to a user
+
+Set the `plan_id` of the user when you create or update them with `POST /v1/admin/users` and `PATCH /v1/admin/users/{user_id}`. It is required in both bodies. The user's limits change on their next request.
+
+New users created on their first [SSO](/features/users_management/sso/) login get the plan of the `auth_sso_default_plan_id` setting. Later logins keep the plan an administrator set.
+
+The admin user created at the first start gets the `bootstrap_admin` plan, which has no policies: as an admin, they are never limited.
+
+<Aside type="note">
+Deleting a router also deletes the policies that target it, in every plan.
+</Aside>
+
+<Aside type="caution">
+Plans replace the limits that roles held before. If you upgrade from a release with role limits, read the [upgrade note](/deployment/upgrade_to_plans/).
+</Aside>
+
+<LinkButton href="/reference/" icon="external">API Reference</LinkButton>
+<LinkButton href="/features/usage/rate_limiting/" icon="external">Rate limiting</LinkButton>

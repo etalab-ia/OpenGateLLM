@@ -7,7 +7,7 @@ import pytest
 from api.domain import ForwardablePayload
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
-from api.domain.plan.entities import PlanPolicy, PlanPolicyLimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderEndpoint, ProviderJsonResponse, ProviderResponse, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
@@ -265,7 +265,7 @@ class TestGetRemainingRateLimits:
         # Assert
         assert isinstance(result, RouterRateLimitExceededError)
         assert result.id == router.id
-        assert result.limit_type == PlanPolicyLimitType.RPM
+        assert result.limit_type == LimitType.RPM
         assert result.headers == rate_limit_state.build_limit_headers(1)
         use_case.router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(
             user_id=user_with_router_access.id,
@@ -287,7 +287,7 @@ class TestGetRemainingRateLimits:
         # Assert
         assert isinstance(result, RouterRateLimitExceededError)
         assert result.id == router.id
-        assert result.limit_type == PlanPolicyLimitType.TPM
+        assert result.limit_type == LimitType.TPM
         assert result.headers["x-ratelimit-remaining-tokens"] == "9"
         use_case.router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(
             user_id=user_with_router_access.id,
@@ -632,7 +632,7 @@ class TestExecute:
     @pytest.mark.asyncio
     async def test_should_return_rate_limit_error_without_forwarding_the_request(self, use_case, command, admin_user, router):
         # Arrange
-        error = RouterRateLimitExceededError(id=router.id, limit_type=PlanPolicyLimitType.RPM, headers={})
+        error = RouterRateLimitExceededError(id=router.id, limit_type=LimitType.RPM, headers={})
         use_case._get_remaining_rate_limits.return_value = error
 
         # Act

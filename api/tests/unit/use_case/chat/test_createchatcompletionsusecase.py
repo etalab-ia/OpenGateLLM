@@ -8,7 +8,7 @@ import pytest
 from api.domain.chat.entities import ChatCompletion, CreateChatCompletionsBody
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
-from api.domain.plan.entities import PlanPolicyLimitType
+from api.domain.plan.entities import LimitType
 from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderResponse, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
@@ -249,7 +249,7 @@ class TestCreateChatCompletionsUseCaseExecute:
     @pytest.mark.asyncio
     async def test_should_return_the_error_when_the_rate_limit_is_exceeded(self, use_case, make_command):
         # Arrange
-        error = RouterRateLimitExceededError(id=1, limit_type=PlanPolicyLimitType.RPM, headers={})
+        error = RouterRateLimitExceededError(id=1, limit_type=LimitType.RPM, headers={})
         use_case._get_remaining_rate_limits.return_value = error
 
         # Act

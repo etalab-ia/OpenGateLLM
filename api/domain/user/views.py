@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from pydantic import BaseModel, ConfigDict
 
 from api.domain import UtcDatetime
-from api.domain.plan.entities import PlanPolicy, PlanPolicyLimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.role.entities import PermissionType
 
 
@@ -37,4 +37,4 @@ class AuthenticatedUserView(BaseModel):
         if policy is None:
             return False
 
-        return all(getattr(policy, limit_type.value) != 0 for limit_type in PlanPolicyLimitType)
+        return all(getattr(policy, limit_type.value) != 0 for limit_type in LimitType)

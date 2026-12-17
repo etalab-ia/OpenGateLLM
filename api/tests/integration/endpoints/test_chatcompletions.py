@@ -8,7 +8,7 @@ import respx
 
 from api.dependencies import create_chat_completions_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.plan.entities import PlanPolicy, PlanPolicyLimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError, ProviderAdapterValidationResponseError
 from api.domain.router import RouterRateLimiter
@@ -125,14 +125,14 @@ class TestCreateChatCompletions:
         assert usage_chunk["model"] == DEFAULT_MODEL_NAME
         assert usage_chunk["usage"]["completion_tokens"] > 0
 
-    async def _create_router_with_limits(self, db_session, limits: dict[PlanPolicyLimitType, int]):
+    async def _create_router_with_limits(self, db_session, limits: dict[LimitType, int]):
         router = await self._create_router(db_session)
-        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in PlanPolicyLimitType})
+        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in LimitType})
         await db_session.flush()
         return router
 
     async def _get_rate_limit_state(
-        self, router_rate_limiter: RouterRateLimiter, router_id: int, user_id: int, limits: dict[PlanPolicyLimitType, int]
+        self, router_rate_limiter: RouterRateLimiter, router_id: int, user_id: int, limits: dict[LimitType, int]
     ) -> RouterRateLimitState:
         return await router_rate_limiter.get_rate_limit_state(
             user_id=user_id,
@@ -141,7 +141,7 @@ class TestCreateChatCompletions:
 
     @respx.mock
     async def test_streamed_request_charges_the_router_limits(self, client: AsyncClient, db_session, router_rate_limiter):
-        limits = {PlanPolicyLimitType.RPM: 100, PlanPolicyLimitType.RPD: 200, PlanPolicyLimitType.TPM: 1000, PlanPolicyLimitType.TPD: 2000}
+        limits = {LimitType.RPM: 100, LimitType.RPD: 200, LimitType.TPM: 1000, LimitType.TPD: 2000}
         router = await self._create_router_with_limits(db_session, limits=limits)
         mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, lines=STREAM_LINES)
 
@@ -151,14 +151,14 @@ class TestCreateChatCompletions:
         events = [line for line in response.text.split("\n\n") if line.strip()]
         total_tokens = json.loads(events[-2].removeprefix("data: "))["usage"]["total_tokens"]  # the usage chunk
         state = await self._get_rate_limit_state(router_rate_limiter, router_id=router.id, user_id=self.user.id, limits=limits)
-        assert state.rpm.remaining == limits[PlanPolicyLimitType.RPM] - 1
-        assert state.rpd.remaining == limits[PlanPolicyLimitType.RPD] - 1
-        assert state.tpm.remaining == limits[PlanPolicyLimitType.TPM] - total_tokens
-        assert state.tpd.remaining == limits[PlanPolicyLimitType.TPD] - total_tokens
+        assert state.rpm.remaining == limits[LimitType.RPM] - 1
+        assert state.rpd.remaining == limits[LimitType.RPD] - 1
+        assert state.tpm.remaining == limits[LimitType.TPM] - total_tokens
+        assert state.tpd.remaining == limits[LimitType.TPD] - total_tokens
 
     @respx.mock
     async def test_rate_limited_streamed_request_does_not_charge_the_router_limits(self, client: AsyncClient, db_session, router_rate_limiter):
-        limits = {PlanPolicyLimitType.RPM: 1, PlanPolicyLimitType.RPD: 200}
+        limits = {LimitType.RPM: 1, LimitType.RPD: 200}
         router = await self._create_router_with_limits(db_session, limits=limits)
         router_id = router.id
         user_id = self.user.id
@@ -170,7 +170,7 @@ class TestCreateChatCompletions:
 
         assert rate_limited_response.status_code == 429, rate_limited_response.text
         state = await self._get_rate_limit_state(router_rate_limiter, router_id=router_id, user_id=user_id, limits=limits)
-        assert state.rpd.remaining == limits[PlanPolicyLimitType.RPD] - 1
+        assert state.rpd.remaining == limits[LimitType.RPD] - 1
 
     @respx.mock
     async def test_streamed_provider_error_is_forwarded_with_its_status(self, client: AsyncClient, db_session):
@@ -226,7 +226,7 @@ class TestCreateChatCompletions:
             ),
             (NoAvailableProviderError(router_id=1), 503, "Model is too busy, please try again later."),
             (TooBusyModelError(status_code=503, detail="provider busy"), 503, "Model is too busy, please try again later."),
-            (RouterRateLimitExceededError(id=1, limit_type=PlanPolicyLimitType.RPM, headers={}), 429, "Request limit per minute exceeded."),
+            (RouterRateLimitExceededError(id=1, limit_type=LimitType.RPM, headers={}), 429, "Request limit per minute exceeded."),
             (StatusCodeModelError(status_code=400, detail="bad request"), 400, "bad request"),
             (UnknownModelError(status_code=500, detail="upstream failure"), 500, "upstream failure"),
             (TextNotTokenizableError(), 422, TextNotTokenizableHTTPException.detail),

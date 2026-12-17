@@ -7,7 +7,7 @@ from pydantic import Field, field_validator
 from api.domain import BaseModel, EntitiesPage, UtcDatetime
 
 
-class PlanPolicyLimitType(StrEnum):
+class LimitType(StrEnum):
     TPM = "tpm"
     TPD = "tpd"
     RPM = "rpm"

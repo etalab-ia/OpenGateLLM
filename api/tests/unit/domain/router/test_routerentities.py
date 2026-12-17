@@ -5,7 +5,7 @@ import pytest
 
 from api.domain import RouterType
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
-from api.domain.plan.entities import PlanPolicyLimitType
+from api.domain.plan.entities import LimitType
 from api.domain.provider.entities import ProviderCapabilities, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
@@ -247,7 +247,7 @@ class TestRouterRateLimitStateExceededLimits:
         state = self._state_with_tpm(remaining=9)
 
         # Act & Assert
-        assert state.exceeded_limits(prompt_tokens=10) == [PlanPolicyLimitType.TPM]
+        assert state.exceeded_limits(prompt_tokens=10) == [LimitType.TPM]
 
     def test_should_report_nothing_when_the_prompt_is_worth_exactly_the_remaining_tokens(self):
         # Arrange
@@ -261,14 +261,14 @@ class TestRouterRateLimitStateExceededLimits:
         state = self._state_with_tpm(remaining=0)
 
         # Act & Assert
-        assert state.exceeded_limits(prompt_tokens=0) == [PlanPolicyLimitType.TPM]
+        assert state.exceeded_limits(prompt_tokens=0) == [LimitType.TPM]
 
     def test_should_report_tpd_when_the_prompt_is_larger_than_the_remaining_daily_tokens(self):
         # Arrange
         state = self._state_with_tpd(remaining=9)
 
         # Act & Assert
-        assert state.exceeded_limits(prompt_tokens=10) == [PlanPolicyLimitType.TPD]
+        assert state.exceeded_limits(prompt_tokens=10) == [LimitType.TPD]
 
     def test_should_report_nothing_when_no_limit_is_configured(self):
         # Arrange

@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from api.dependencies import create_ocr_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.plan.entities import PlanPolicy, PlanPolicyLimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider.entities import HostingZone, ProviderEndpoint, ProviderType
 from api.domain.provider.errors import (
     NoAvailableProviderError,
@@ -96,7 +96,7 @@ class TestCreateOCR:
         assert data["usage"]["prompt_tokens"] == 0
         assert data["usage"]["completion_tokens"] == 10  # tokens of the extracted markdown (mock tokenizer: 10 per non-empty text)
 
-    async def _create_router_with_limits(self, db_session, limits: dict[PlanPolicyLimitType, int]):
+    async def _create_router_with_limits(self, db_session, limits: dict[LimitType, int]):
         router = RouterSQLFactory(
             user=self.router_owner,
             name=DEFAULT_MODEL_NAME,
@@ -106,12 +106,12 @@ class TestCreateOCR:
             providers__url=DEFAULT_PROVIDER_URL,
             providers__model_hosting_zone=HostingZone.FRA,
         )
-        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in PlanPolicyLimitType})
+        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in LimitType})
         await db_session.flush()
         return router
 
     async def _get_rate_limit_state(
-        self, router_rate_limiter: RouterRateLimiter, router_id: int, user_id: int, limits: dict[PlanPolicyLimitType, int]
+        self, router_rate_limiter: RouterRateLimiter, router_id: int, user_id: int, limits: dict[LimitType, int]
     ) -> RouterRateLimitState:
         return await router_rate_limiter.get_rate_limit_state(
             user_id=user_id,
@@ -121,7 +121,7 @@ class TestCreateOCR:
     @respx.mock
     async def test_saves_the_usage_row_of_the_answered_request(self, client: AsyncClient, db_session):
         # Arrange
-        limits = {PlanPolicyLimitType.RPM: 100, PlanPolicyLimitType.RPD: 200, PlanPolicyLimitType.TPM: 1000, PlanPolicyLimitType.TPD: 2000}
+        limits = {LimitType.RPM: 100, LimitType.RPD: 200, LimitType.TPM: 1000, LimitType.TPD: 2000}
         router = await self._create_router_with_limits(db_session, limits=limits)
         mock_ocr_responses(
             respx_mock=respx,
@@ -151,7 +151,7 @@ class TestCreateOCR:
     @respx.mock
     async def test_charges_the_router_limits(self, client: AsyncClient, db_session, router_rate_limiter):
         # Arrange
-        limits = {PlanPolicyLimitType.RPM: 100, PlanPolicyLimitType.RPD: 200, PlanPolicyLimitType.TPM: 1000, PlanPolicyLimitType.TPD: 2000}
+        limits = {LimitType.RPM: 100, LimitType.RPD: 200, LimitType.TPM: 1000, LimitType.TPD: 2000}
         router = await self._create_router_with_limits(db_session, limits=limits)
         mock_ocr_responses(
             respx_mock=respx,
@@ -167,15 +167,15 @@ class TestCreateOCR:
         assert response.status_code == 200, response.text
         total_tokens = response.json()["usage"]["total_tokens"]
         state = await self._get_rate_limit_state(router_rate_limiter, router_id=router.id, user_id=self.user.id, limits=limits)
-        assert state.rpm.remaining == limits[PlanPolicyLimitType.RPM] - 1
-        assert state.rpd.remaining == limits[PlanPolicyLimitType.RPD] - 1
-        assert state.tpm.remaining == limits[PlanPolicyLimitType.TPM] - total_tokens
-        assert state.tpd.remaining == limits[PlanPolicyLimitType.TPD] - total_tokens
+        assert state.rpm.remaining == limits[LimitType.RPM] - 1
+        assert state.rpd.remaining == limits[LimitType.RPD] - 1
+        assert state.tpm.remaining == limits[LimitType.TPM] - total_tokens
+        assert state.tpd.remaining == limits[LimitType.TPD] - total_tokens
 
     @respx.mock
     async def test_rate_limited_request_does_not_charge_the_router_limits(self, client: AsyncClient, db_session, router_rate_limiter):
         # Arrange: RPM=1, so the first request passes and the second is rejected
-        limits = {PlanPolicyLimitType.RPM: 1, PlanPolicyLimitType.RPD: 200, PlanPolicyLimitType.TPM: 1000, PlanPolicyLimitType.TPD: 2000}
+        limits = {LimitType.RPM: 1, LimitType.RPD: 200, LimitType.TPM: 1000, LimitType.TPD: 2000}
         router = await self._create_router_with_limits(db_session, limits=limits)
         router_id = router.id
         user_id = self.user.id
@@ -196,9 +196,9 @@ class TestCreateOCR:
         assert rate_limited_response.status_code == 429, rate_limited_response.text
         state = await self._get_rate_limit_state(router_rate_limiter, router_id=router_id, user_id=user_id, limits=limits)
         assert state.rpm.remaining == 0
-        assert state.rpd.remaining == limits[PlanPolicyLimitType.RPD] - 1
-        assert state.tpm.remaining == limits[PlanPolicyLimitType.TPM] - total_tokens
-        assert state.tpd.remaining == limits[PlanPolicyLimitType.TPD] - total_tokens
+        assert state.rpd.remaining == limits[LimitType.RPD] - 1
+        assert state.tpm.remaining == limits[LimitType.TPM] - total_tokens
+        assert state.tpd.remaining == limits[LimitType.TPD] - total_tokens
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
@@ -234,7 +234,7 @@ class TestCreateOCR:
                 "Model is too busy, please try again later.",
             ),
             (
-                RouterRateLimitExceededError(id=1, limit_type=PlanPolicyLimitType.RPM, headers={}),
+                RouterRateLimitExceededError(id=1, limit_type=LimitType.RPM, headers={}),
                 429,
                 "Request limit per minute exceeded.",
             ),

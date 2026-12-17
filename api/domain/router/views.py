@@ -1,7 +1,7 @@
 from pydantic import ConfigDict
 
 from api.domain import BaseModel
-from api.domain.plan.entities import PlanPolicyLimitType
+from api.domain.plan.entities import LimitType
 
 
 class RouterLimitView(BaseModel):
@@ -9,7 +9,7 @@ class RouterLimitView(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    type: PlanPolicyLimitType
+    type: LimitType
     value: int | None
     remaining: int
 
