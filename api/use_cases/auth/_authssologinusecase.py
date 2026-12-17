@@ -11,8 +11,9 @@ from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository
 from api.domain.role import RoleRepository
+from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user import UserRepository
+from api.domain.user import UserAuthorization, UserRepository
 from api.domain.user.entities import User
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 
@@ -55,6 +56,7 @@ class AuthSsoLoginUseCase:
         organization_authorization: OrganizationAuthorization,
         project_repository: ProjectRepository,
         project_authorization: ProjectAuthorization,
+        user_authorization: UserAuthorization,
         auth_login_type: Literal["password", "oidc"],
         auth_sso_default_role_id: int,
         auth_sso_default_organization_id: int,
@@ -68,6 +70,7 @@ class AuthSsoLoginUseCase:
         self.organization_authorization = organization_authorization
         self.project_repository = project_repository
         self.project_authorization = project_authorization
+        self.user_authorization = user_authorization
 
         self.auth_login_type = auth_login_type
         self.auth_sso_default_role_id = auth_sso_default_role_id
@@ -188,6 +191,20 @@ class AuthSsoLoginUseCase:
                         await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
                 case error:
                     return error
+
+        # temporary: the role still decides admin; the SSO sub-issue replacing get_role_id with get_permissions takes this over
+        result = await self.role_repository.get_role_with_permissions_by_id(role_id=user.role_id)
+        match result:
+            case RoleNotFoundError() as error:
+                return error
+            case role:
+                role_is_admin = PermissionType.ADMIN in role.permissions
+
+        user_is_admin = await self.user_authorization.is_platform_admin(user_id=user.id)
+        if role_is_admin and not user_is_admin:
+            await self.user_authorization.grant_platform_admin(user_id=user.id)
+        elif user_is_admin and not role_is_admin:
+            await self.user_authorization.revoke_platform_admin(user_id=user.id)
 
         expires = datetime.fromtimestamp(timestamp=command.exp, tz=UTC)
         key = await self.key_repository.upsert_key(user_id=user.id, name=SYSTEM_PLAYGROUND_KEY_NAME, expire=expires)

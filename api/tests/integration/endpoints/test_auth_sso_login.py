@@ -10,6 +10,7 @@ import respx
 from api.dependencies import (
     _get_organization_authorization,
     _get_project_authorization,
+    _get_user_authorization,
     _key_encoder,
     auth_sso_login_use_case_factory,
     get_postgres_session,
@@ -77,6 +78,7 @@ def _oidc_auth_sso_login_use_case_factory(default_role_id: int, default_organiza
         key_encoder=Depends(_key_encoder),
         organization_authorization=Depends(_get_organization_authorization),
         project_authorization=Depends(_get_project_authorization),
+        user_authorization=Depends(_get_user_authorization),
     ) -> AuthSsoLoginUseCase:
         return AuthSsoLoginUseCase(
             key_repository=PostgresKeyRepository(key_encoder=key_encoder, postgres_session=postgres_session),
@@ -87,6 +89,7 @@ def _oidc_auth_sso_login_use_case_factory(default_role_id: int, default_organiza
             organization_authorization=organization_authorization,
             project_repository=PostgresProjectRepository(postgres_session=postgres_session),
             project_authorization=project_authorization,
+            user_authorization=user_authorization,
             auth_login_type="oidc",
             auth_sso_default_role_id=default_role_id,
             auth_sso_default_organization_id=default_organization_id,
@@ -99,7 +102,7 @@ def _oidc_auth_sso_login_use_case_factory(default_role_id: int, default_organiza
 @pytest.mark.asyncio(loop_scope="session")
 class TestAuthSsoLogin:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, db_session, app):
+    async def setup(self, db_session, app, openfga_client):
         role = RoleSQLFactory()
         plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
