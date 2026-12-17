@@ -6,7 +6,7 @@ from sqlalchemy.orm import Mapped, declarative_base, mapped_column, relationship
 from sqlalchemy.types import JSON
 
 from api.domain.provider.entities import HostingZone, ProviderType
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.domain.router.entities import RouterType
 from api.domain.user.entities import DEFAULT_USER_PRIORITY, HIGHEST_USER_PRIORITY, LOWEST_USER_PRIORITY
 from api.infrastructure.configuration import DEFAULT_TIMEOUT
@@ -75,7 +75,6 @@ class Role(Base):
     updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
 
     user: Mapped[list["User"]] = relationship(back_populates="role", passive_deletes=True)
-    limits: Mapped[list["Limit"]] = relationship(back_populates="role", cascade="all, delete-orphan", passive_deletes=True)
     permissions: Mapped[list["Permission"]] = relationship(back_populates="role", cascade="all, delete-orphan", passive_deletes=True)
 
 
@@ -90,22 +89,6 @@ class Permission(Base):
     role: Mapped["Role"] = relationship(back_populates="permissions")
 
     __table_args__ = (UniqueConstraint("role_id", "permission", name="unique_permission_per_role"),)
-
-
-class Limit(Base):
-    __tablename__ = "limit"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    role_id: Mapped[int] = mapped_column(ForeignKey(column="role.id", ondelete="CASCADE"))
-    router_id: Mapped[int] = mapped_column(ForeignKey(column="router.id", ondelete="CASCADE"))
-    type: Mapped[LimitType]
-    value: Mapped[int | None]
-    created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
-
-    role: Mapped["Role"] = relationship(back_populates="limits")
-    router: Mapped["Router"] = relationship(back_populates="limit")
-
-    __table_args__ = (UniqueConstraint("role_id", "router_id", "type", name="unique_rate_limit_per_role"),)
 
 
 class Plan(Base):
@@ -236,7 +219,6 @@ class Router(Base):
     provider: Mapped[list["Provider"]] = relationship(
         back_populates="router", cascade="all, delete-orphan", passive_deletes=True, order_by="Provider.id"
     )
-    limit: Mapped[list["Limit"]] = relationship(back_populates="router", cascade="all, delete-orphan", passive_deletes=True)
     plan_policy: Mapped[list["PlanPolicy"]] = relationship(back_populates="router", cascade="all, delete-orphan", passive_deletes=True)
     usage: Mapped[list["Usage"]] = relationship(back_populates="router", passive_deletes=True)
 

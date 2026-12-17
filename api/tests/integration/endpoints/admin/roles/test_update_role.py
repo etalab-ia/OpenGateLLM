@@ -3,15 +3,13 @@ from unittest.mock import AsyncMock
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
 
 from api.dependencies import update_role_use_case_factory
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
-from api.infrastructure.postgres.models import Limit as LimitTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, PermissionSQLFactory, RoleSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PermissionSQLFactory, RoleSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROLES}"
 
@@ -50,13 +48,9 @@ class TestUpdateRole:
         assert data["permissions"] == [PermissionType.PROVIDE_MODELS]
         assert "limits" not in data
 
-    async def test_should_ignore_limits_and_keep_existing_limit_rows_when_the_body_still_sends_them(
-        self, client: AsyncClient, db_session, grant_platform_admin
-    ):
+    async def test_should_ignore_limits_when_the_body_still_sends_them(self, client: AsyncClient, db_session, grant_platform_admin):
         # Arrange
         role = RoleSQLFactory()
-        router = RouterSQLFactory()
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=100)
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
@@ -64,16 +58,12 @@ class TestUpdateRole:
         response = await client.patch(
             url=f"{URL}/{role.id}",
             headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(limits=[{"router_id": router.id, "type": "rpm", "value": 10}]),
+            json=_valid_body(limits=[{"router_id": 1, "type": "rpm", "value": 10}]),
         )
 
         # Assert
         assert response.status_code == 200, response.text
         assert "limits" not in response.json()
-        limits = (await db_session.execute(select(LimitTable).where(LimitTable.role_id == role.id))).scalars().all()
-        assert len(limits) == 1
-        assert limits[0].type == LimitType.TPM
-        assert limits[0].value == 100
 
     async def test_should_clear_permissions_when_they_are_sent_as_an_empty_list(self, client: AsyncClient, db_session, grant_platform_admin):
         role = RoleSQLFactory()

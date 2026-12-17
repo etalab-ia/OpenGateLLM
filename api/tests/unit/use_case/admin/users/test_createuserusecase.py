@@ -23,7 +23,7 @@ def mock_user_repository():
 @pytest.fixture
 def mock_role_repository():
     repository = create_autospec(RoleRepository, instance=True, spec_set=True)
-    repository.get_role_with_permissions_and_limits_by_id.return_value = RoleFactory(id=10, permissions=[])
+    repository.get_role_with_permissions_by_id.return_value = RoleFactory(id=10, permissions=[])
     return repository
 
 
@@ -110,7 +110,7 @@ class TestCreateUserUseCase:
         assert result.user.email == "newuser@test.com"
 
         mock_user_authorization.can_create_user.assert_awaited_once_with(user_id=1, organization_id=5)
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.assert_awaited_once_with(role_id=10)
+        mock_role_repository.get_role_with_permissions_by_id.assert_awaited_once_with(role_id=10)
         mock_user_password_encoder.encode_password.assert_called_once_with(password="s3cr3t")
         mock_user_repository.create_user.assert_awaited_once_with(
             email="newuser@test.com",
@@ -139,7 +139,7 @@ class TestCreateUserUseCase:
         assert isinstance(result, UserCannotCreateUserError)
         assert result.user_id == 1
         mock_user_authorization.can_create_user.assert_awaited_once_with(user_id=1, organization_id=5)
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.assert_not_awaited()
+        mock_role_repository.get_role_with_permissions_by_id.assert_not_awaited()
         mock_user_repository.create_user.assert_not_awaited()
         mock_organization_authorization.add_organization_user.assert_not_awaited()
         mock_user_authorization.grant_platform_admin.assert_not_awaited()
@@ -149,7 +149,7 @@ class TestCreateUserUseCase:
         self, use_case, mock_user_repository, mock_role_repository, mock_user_authorization, mock_organization_authorization, default_command
     ):
         # Arrange
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = RoleFactory(id=10, permissions=[PermissionType.ADMIN])
+        mock_role_repository.get_role_with_permissions_by_id.return_value = RoleFactory(id=10, permissions=[PermissionType.ADMIN])
         mock_user_repository.create_user.return_value = UserFactory(id=42, role_id=10, organization_id=5)
 
         # Act
@@ -165,7 +165,7 @@ class TestCreateUserUseCase:
         self, use_case, mock_user_repository, mock_role_repository, mock_user_authorization, mock_organization_authorization, default_command
     ):
         # Arrange
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = RoleNotFoundError(id=10)
+        mock_role_repository.get_role_with_permissions_by_id.return_value = RoleNotFoundError(id=10)
 
         # Act
         result = await use_case.execute(default_command)
@@ -182,7 +182,7 @@ class TestCreateUserUseCase:
         self, use_case, mock_user_repository, mock_role_repository, mock_user_authorization, mock_organization_authorization, default_command
     ):
         # Arrange
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = RoleFactory(id=10, permissions=[PermissionType.ADMIN])
+        mock_role_repository.get_role_with_permissions_by_id.return_value = RoleFactory(id=10, permissions=[PermissionType.ADMIN])
         mock_user_repository.create_user.return_value = UserAlreadyExistsError(email="newuser@test.com")
 
         # Act

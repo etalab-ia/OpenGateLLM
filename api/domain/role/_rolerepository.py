@@ -11,11 +11,11 @@ class RoleRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_role_with_permissions_and_limits_by_id(self, role_id: int) -> Role | RoleNotFoundError:
+    async def get_role_with_permissions_by_id(self, role_id: int) -> Role | RoleNotFoundError:
         pass
 
     @abstractmethod
-    async def get_role_with_permissions_and_limits_by_name(self, role_name: str) -> Role | RoleNotFoundError:
+    async def get_role_with_permissions_by_name(self, role_name: str) -> Role | RoleNotFoundError:
         pass
 
     @abstractmethod
