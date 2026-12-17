@@ -56,10 +56,11 @@
 | api/alembic/versions/2026\_12\_02\_1216-a837d4b78bd9\_add\_edenai\_type.py                                      |       10 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_09\_1200-c3f1a7d2e9b4\_create\_project\_table.py                                 |       13 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_09\_1517-80875d6c87ca\_add\_plan\_tables.py                                      |       15 |        0 |        0 |        0 |    100.00% |           |
-| api/alembic/versions/2026\_12\_10\_1630-ec25b02dc103\_add\_user\_plan\_id.py                                    |       16 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_11\_1100-9e3c6a1d4b20\_add\_project\_default.py                                  |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_11\_1200-5d2b8e4f1a7c\_backfill\_organization\_default\_project.py               |        9 |        0 |        0 |        0 |    100.00% |           |
+| api/alembic/versions/2026\_12\_11\_1630-ec25b02dc103\_add\_user\_plan\_id.py                                    |       16 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_15\_1700-b4d17c9e2f60\_bound\_user\_priority.py                                  |       14 |        0 |        0 |        0 |    100.00% |           |
+| api/alembic/versions/2026\_12\_15\_1800-1c7e9b3d5a20\_drop\_limit\_table.py                                     |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/app.py                                                                                                      |       63 |        5 |       12 |        4 |     88.00% |28, 58-59, 88, 95 |
 | api/dependencies.py                                                                                             |      258 |      108 |        4 |        0 |     57.25% |104-113, 117-119, 123-125, 130, 134, 139, 143, 147, 151, 155, 159, 163, 167, 171, 179, 183, 187, 191, 201, 205, 209, 213, 217, 221, 225, 229, 237, 241, 245, 249, 253, 257, 261, 265, 269, 273, 277, 281-292, 307, 331, 350, 367, 389, 407, 424, 434, 441, 445, 449, 453, 458, 462, 467, 472, 476, 484, 498, 516, 528, 537, 546, 555, 564, 571, 578, 589, 602, 609, 617, 629, 649, 666, 677, 688, 699, 706, 714, 721, 728, 735, 742, 750, 760, 770, 777, 784, 793, 806, 819, 831, 841, 851 |
 | api/domain/audio/entities.py                                                                                    |       31 |        1 |        0 |        0 |     96.77% |       186 |
@@ -252,7 +253,7 @@
 | api/infrastructure/postgres/\_postgresusersrepository.py                                                        |      125 |        9 |       46 |        4 |     91.23% |114, 132-136, 175, 227, 241 |
 | api/infrastructure/postgres/\_providermapping.py                                                                |        4 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/postgres/decorators.py                                                                       |       25 |        1 |        6 |        1 |     93.55% |        36 |
-| api/infrastructure/postgres/models.py                                                                           |      149 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/postgres/models.py                                                                           |      138 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_keys.py                                                                              |        2 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_redisoutagerecorder.py                                                               |       40 |        0 |        6 |        0 |    100.00% |           |
 | api/infrastructure/redis/\_redisrouterconcurrencylimiter.py                                                     |       95 |        1 |       10 |        1 |     98.10% |        67 |
@@ -320,7 +321,7 @@
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       69 |        2 |       22 |        1 |     96.70% |     52-54 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **9850** |  **529** | **1846** |  **216** | **93.00%** |           |
+| **TOTAL**                                                                                                       | **9853** |  **529** | **1846** |  **216** | **93.00%** |           |
 
 
 ## Setup coverage badge

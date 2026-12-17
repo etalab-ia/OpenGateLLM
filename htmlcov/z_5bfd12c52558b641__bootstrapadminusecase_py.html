@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_fa3de2aebccf57ee__createkeyusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-16 13:52 +0000
+            created at 2026-12-17 08:51 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -162,7 +162,7 @@
     <p class="run"><span class="n"><a id="t78" href="#t78">78</a></span><span class="t">                <span class="key">await</span> <span class="nam">self</span><span class="op">.</span><span class="nam">bootstrap_authorization</span><span class="op">.</span><span class="nam">grant_platform_admin</span><span class="op">(</span><span class="nam">user_id</span><span class="op">=</span><span class="nam">user</span><span class="op">.</span><span class="nam">id</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t79" href="#t79">79</a></span><span class="t">                <span class="key">return</span> <span class="nam">BootstrapAdminUseCaseSkipped</span><span class="op">(</span><span class="nam">user_id</span><span class="op">=</span><span class="nam">user</span><span class="op">.</span><span class="nam">id</span><span class="op">,</span> <span class="nam">email</span><span class="op">=</span><span class="nam">user</span><span class="op">.</span><span class="nam">email</span><span class="op">,</span> <span class="nam">role_id</span><span class="op">=</span><span class="nam">user</span><span class="op">.</span><span class="nam">role_id</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t80" href="#t80">80</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t81" href="#t81">81</a></span><span class="t">        <span class="nam">result</span> <span class="op">=</span> <span class="key">await</span> <span class="nam">self</span><span class="op">.</span><span class="nam">role_repository</span><span class="op">.</span><span class="nam">get_role_with_permissions_and_limits_by_name</span><span class="op">(</span><span class="nam">role_name</span><span class="op">=</span><span class="nam">self</span><span class="op">.</span><span class="nam">BOOTSTRAP_ADMIN_ROLE_NAME</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t81" href="#t81">81</a></span><span class="t">        <span class="nam">result</span> <span class="op">=</span> <span class="key">await</span> <span class="nam">self</span><span class="op">.</span><span class="nam">role_repository</span><span class="op">.</span><span class="nam">get_role_with_permissions_by_name</span><span class="op">(</span><span class="nam">role_name</span><span class="op">=</span><span class="nam">self</span><span class="op">.</span><span class="nam">BOOTSTRAP_ADMIN_ROLE_NAME</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t82" href="#t82">82</a></span><span class="t">        <span class="key">match</span> <span class="nam">result</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t83" href="#t83">83</a></span><span class="t">            <span class="key">case</span> <span class="nam">Role</span><span class="op">(</span><span class="op">)</span> <span class="key">as</span> <span class="nam">role</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t84" href="#t84">84</a></span><span class="t">                <span class="key">if</span> <span class="nam">PermissionType</span><span class="op">.</span><span class="nam">ADMIN</span> <span class="key">not</span> <span class="key">in</span> <span class="nam">role</span><span class="op">.</span><span class="nam">permissions</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
@@ -240,7 +240,7 @@
             <a class="nav" href="z_fa3de2aebccf57ee__createkeyusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-16 13:52 +0000
+            created at 2026-12-17 08:51 +0000
         </p>
     </div>
 </footer>
