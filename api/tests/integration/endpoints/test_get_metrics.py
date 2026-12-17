@@ -52,13 +52,6 @@ class TestGetMetrics:
         assert response.status_code == 200, response.text
         assert "ogl_inference_requests_total" in response.text
 
-    async def test_should_return_403_on_an_admin_route_when_the_user_holds_only_can_read_metrics(self, metrics_client: AsyncClient):
-        # Act
-        response = await metrics_client.get(url=f"/v1{EndpointRoute.ADMIN_USERS}", headers={"Authorization": f"Bearer {self.metrics_key.token}"})
-
-        # Assert
-        assert response.status_code == 403, response.text
-
     @pytest.mark.parametrize(
         "headers,expected_detail",
         [

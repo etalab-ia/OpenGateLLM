@@ -225,7 +225,6 @@ async def check_can_read_metrics(
     authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
     monitoring_authorization: MonitoringAuthorization = Depends(_get_monitoring_authorization),
 ) -> None:
-    # /metrics is served by the instrumentator, not by a use case: the OpenFGA check runs here, after AccessController.
     if not await monitoring_authorization.can_read_metrics(user_id=authenticated_user.id):
         raise UnauthorizedActionHTTPException(authenticated_user.id)
 
