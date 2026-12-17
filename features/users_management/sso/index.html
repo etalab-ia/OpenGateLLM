@@ -63,7 +63,7 @@ You can use the <a href="https://oauth2-proxy.github.io/oauth2-proxy/configurati
 <div class="sl-heading-wrapper level-h2"><h2 id="access-policy">Access policy</h2><a class="sl-anchor-link" href="#access-policy"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Access policy”</span></a></div>
 <div class="sl-heading-wrapper level-h3"><h3 id="default-access-policy">Default access policy</h3><a class="sl-anchor-link" href="#default-access-policy"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Default access policy”</span></a></div>
 <p>By default, every user authenticated by the identity provider can access the Playground. No extra email, organization, or role filters are applied.</p>
-<p>New users are created on first SSO login with the default role, organization and plan from the <a href="/configuration/configuration_file/#settings">configuration file</a> (<code dir="auto">auth_sso_default_role_id</code>, <code dir="auto">auth_sso_default_organization_id</code>, <code dir="auto">auth_sso_default_plan_id</code>). The plan is assigned on creation only: later logins keep the plan an administrator set.
+<p>New users are created on first SSO login with the default role, organization and plan from the <a href="/configuration/configuration_file/#settings">configuration file</a> (<code dir="auto">auth_sso_default_role_id</code>, <code dir="auto">auth_sso_default_organization_id</code>, <code dir="auto">auth_sso_default_plan_id</code>). Like the role, the plan is synced on every login: a plan an administrator set on an SSO user is replaced by <code dir="auto">auth_sso_default_plan_id</code> at their next login. To pick the plan from the claims, override <code dir="auto">get_plan_id</code> (see <a href="#custom-access-policy">Custom access policy</a>).
 <code dir="auto">auth_sso_default_organization_id</code> must point at an existing organization — every user belongs to one, see the <a href="/features/users_management/organizations/">organizations documentation</a>.
 <code dir="auto">auth_sso_default_plan_id</code> must point at an existing plan. It is required with <code dir="auto">auth_login_type: oidc</code>: when you upgrade a deployment that uses SSO, add it to the configuration file before you start the new release, or the API will not start. The upgrade creates one plan per existing role, with the role’s name, so you can pick the plan named after <code dir="auto">auth_sso_default_role_id</code>.</p>
 <p>On each login, the API also keeps the local user in sync with the identity provider:</p>
@@ -76,7 +76,7 @@ You can use the <a href="https://oauth2-proxy.github.io/oauth2-proxy/configurati
 <p>See <a href="#access-policy-evaluation">Access policy evaluation</a> for more details</p>
 </blockquote>
 <div class="sl-heading-wrapper level-h3"><h3 id="custom-access-policy">Custom access policy</h3><a class="sl-anchor-link" href="#custom-access-policy"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Custom access policy”</span></a></div>
-<p>SSO access, user name, organization, and role resolution are handled by the API use case behind <code dir="auto">POST /v1/auth/sso/login</code>: <a href="https://github.com/etalab-ia/OpenGateLLM/blob/main/api/use_cases/auth/_authssologinusecase.py"><em>AuthSsoLoginUseCase</em></a>.</p>
+<p>SSO access, user name, organization, role, and plan resolution are handled by the API use case behind <code dir="auto">POST /v1/auth/sso/login</code>: <a href="https://github.com/etalab-ia/OpenGateLLM/blob/main/api/use_cases/auth/_authssologinusecase.py"><em>AuthSsoLoginUseCase</em></a>.</p>
 <p>To customize this behavior, override the use case file in the API container and mount your customized file over the built-in use case path.</p>
 <p>Example with Docker Compose:</p>
 <div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#85E89D;--1:#1E7734">services</span><span style="--0:#E1E4E8;--1:#24292E">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#85E89D;--1:#1E7734">api</span><span style="--0:#E1E4E8;--1:#24292E">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#E1E4E8;--1:#24292E">    </span></span><span style="--0:#E1E4E8;--1:#24292E">[</span><span style="--0:#79B8FF;--1:#005CC5">...</span><span style="--0:#E1E4E8;--1:#24292E">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#85E89D;--1:#1E7734">volumes</span><span style="--0:#E1E4E8;--1:#24292E">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#E1E4E8;--1:#24292E">      </span></span><span style="--0:#E1E4E8;--1:#24292E">- </span><span style="--0:#9ECBFF;--1:#032F62">./custom_authssologinusecase.py:/api/use_cases/auth/_authssologinusecase.py</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:  api:    [...]    volumes:      - ./custom_authssologinusecase.py:/api/use_cases/auth/_authssologinusecase.py"><div></div></button></div></figure></div>
@@ -145,7 +145,7 @@ The OAuth2 Proxy service validate the session cookie and forward the request to 
     participant UC as AuthSsoLoginUseCase
     participant Users as UserRepository
 
-    UC-&gt;&gt;UC: Resolve name, organization_id, role_id from claims
+    UC-&gt;&gt;UC: Resolve name, organization_id, role_id, plan_id from claims
     UC-&gt;&gt;Users: get_user_by_iss_and_sub(iss, sub)
     alt User found by iss + sub
         Users--&gt;&gt;UC: User
@@ -155,7 +155,7 @@ The OAuth2 Proxy service validate the session cookie and forward the request to 
             Users--&gt;&gt;UC: User
             Note over UC: Existing account (password or another SSO).&lt;br/&gt;iss/sub will be linked on update.
         else User not found
-            UC-&gt;&gt;Users: create_user(email, name, org, role, iss, sub, claims)
+            UC-&gt;&gt;Users: create_user(email, name, org, role, plan, iss, sub, claims)
             alt Created
                 Users--&gt;&gt;UC: User
             else Error
@@ -163,7 +163,7 @@ The OAuth2 Proxy service validate the session cookie and forward the request to 
             end
         end
     end
-    opt Attributes changed (email, name, org, role, iss, sub, claims)
+    opt Attributes changed (email, name, org, role, plan, iss, sub, claims)
         UC-&gt;&gt;Users: update_user(...)
         Users--&gt;&gt;UC: User
     end
