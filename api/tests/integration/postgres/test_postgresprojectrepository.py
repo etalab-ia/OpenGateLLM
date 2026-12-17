@@ -79,6 +79,33 @@ class TestGetProjectById:
 
 
 @pytest.mark.asyncio(loop_scope="session")
+class TestGetProjects:
+    async def test_should_return_only_the_projects_of_the_organization(self, repository, db_session):
+        # Arrange
+        organization = OrganizationSQLFactory()
+        projects = ProjectSQLFactory.create_batch(2, organization=organization)
+        ProjectSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_projects(organization_id=organization.id)
+
+        # Assert
+        assert [project.id for project in result] == [project.id for project in projects]
+
+    async def test_should_return_an_empty_list_when_the_organization_has_no_project(self, repository, db_session):
+        # Arrange
+        organization = OrganizationSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_projects(organization_id=organization.id)
+
+        # Assert
+        assert result == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestGetProjectsPage:
     async def test_should_return_only_the_projects_of_the_organization_with_their_total(self, repository, db_session):
         # Arrange
