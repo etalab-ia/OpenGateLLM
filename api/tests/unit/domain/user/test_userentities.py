@@ -1,7 +1,7 @@
 from pydantic import ValidationError
 import pytest
 
-from api.domain.user.entities import UserPriority
+from api.domain.user.entities import PlatformAccess, PlatformPermission, UserPriority
 from api.tests.unit.use_case.factories import UserFactory
 
 _MATCHING_IDENTITY = {
@@ -28,6 +28,22 @@ class TestUserPriority:
 
     def test_should_be_five_when_it_is_the_default(self):
         assert UserPriority() == UserPriority(5)
+
+
+class TestPlatformAccess:
+    def test_should_drop_the_permissions_when_the_user_is_admin(self):
+        # Act
+        access = PlatformAccess(is_admin=True, permissions=frozenset({PlatformPermission.CAN_READ_USER}))
+
+        # Assert
+        assert access == PlatformAccess(is_admin=True, permissions=frozenset())
+
+    def test_should_keep_the_permissions_when_the_user_is_not_admin(self):
+        # Act
+        access = PlatformAccess(is_admin=False, permissions=frozenset({PlatformPermission.CAN_READ_USER}))
+
+        # Assert
+        assert access.permissions == frozenset({PlatformPermission.CAN_READ_USER})
 
 
 class TestUserNeedToUpdate:
