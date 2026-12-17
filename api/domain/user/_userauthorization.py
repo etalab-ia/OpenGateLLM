@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 
+from api.domain.user.entities import PlatformAccess
+
 
 class UserAuthorization(ABC):
     @abstractmethod
@@ -28,4 +30,20 @@ class UserAuthorization(ABC):
 
     @abstractmethod
     async def revoke_platform_admin(self, user_id: int) -> None:
+        pass
+
+    @abstractmethod
+    async def is_platform_admin(self, user_id: int) -> bool:
+        pass
+
+    @abstractmethod
+    async def get_platform_access(self, user_id: int) -> PlatformAccess:
+        pass
+
+    @abstractmethod
+    async def get_platform_accesses(self) -> dict[int, PlatformAccess]:
+        pass
+
+    @abstractmethod
+    async def change_platform_access(self, user_id: int, access: PlatformAccess) -> None:
         pass
