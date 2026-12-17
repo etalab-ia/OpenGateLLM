@@ -3,13 +3,23 @@ from fastapi import Depends, Path, Query, Security
 from api.dependencies import delete_project_use_case_factory, get_one_project_use_case_factory, get_projects_use_case_factory
 from api.domain import SortOrder
 from api.domain.project.entities import ProjectSortField
-from api.domain.project.errors import ProjectNotFoundError, UserCannotDeleteProjectError, UserCannotReadProjectError, UserCannotReadProjectsError
+from api.domain.project.errors import (
+    ProjectIsDefaultError,
+    ProjectNotFoundError,
+    UserCannotDeleteProjectError,
+    UserCannotReadProjectError,
+    UserCannotReadProjectsError,
+)
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
 from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.admin import router
-from api.infrastructure.fastapi.endpoints.exceptions import ProjectNotFoundHTTPException, UnauthorizedActionHTTPException
+from api.infrastructure.fastapi.endpoints.exceptions import (
+    ProjectIsDefaultHTTPException,
+    ProjectNotFoundHTTPException,
+    UnauthorizedActionHTTPException,
+)
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.fastapi.schemas.projects import ProjectResponse, ProjectsResponse
 from api.use_cases.admin.projects import (
@@ -98,7 +108,7 @@ async def get_project(
     path=EndpointRoute.ADMIN_PROJECTS + "/{project_id}",
     dependencies=[Security(dependency=AccessController())],
     status_code=200,
-    responses=get_documentation_responses([ProjectNotFoundHTTPException, UnauthorizedActionHTTPException]),
+    responses=get_documentation_responses([ProjectNotFoundHTTPException, ProjectIsDefaultHTTPException, UnauthorizedActionHTTPException]),
 )
 async def delete_project(
     organization_id: int = Path(description="The ID of the organization the project belongs to."),
@@ -118,5 +128,7 @@ async def delete_project(
             return ProjectResponse.model_validate(project, from_attributes=True)
         case ProjectNotFoundError(id=not_found_project_id):
             raise ProjectNotFoundHTTPException(not_found_project_id)
+        case ProjectIsDefaultError(id=default_project_id):
+            raise ProjectIsDefaultHTTPException(default_project_id)
         case UserCannotDeleteProjectError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)

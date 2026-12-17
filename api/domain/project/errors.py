@@ -7,6 +7,11 @@ class ProjectNotFoundError:
 
 
 @dataclass
+class ProjectIsDefaultError:
+    id: int
+
+
+@dataclass
 class UserCannotReadProjectError:
     user_id: int
 

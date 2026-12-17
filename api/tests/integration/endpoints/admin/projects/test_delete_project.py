@@ -8,7 +8,7 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from api.dependencies import delete_project_use_case_factory
-from api.domain.project.errors import ProjectNotFoundError, UserCannotDeleteProjectError
+from api.domain.project.errors import ProjectIsDefaultError, ProjectNotFoundError, UserCannotDeleteProjectError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import Project as ProjectTable
 from api.tests.helpers import INVALID_API_KEY, create_key
@@ -101,6 +101,7 @@ class TestDeleteProjectErrorMapping:
         "use_case_result,expected_status,expected_detail",
         [
             (ProjectNotFoundError(id=999), 404, "Project 999 not found."),
+            (ProjectIsDefaultError(id=999), 409, "Project 999 is the default project of its organization and cannot be removed."),
             (UserCannotDeleteProjectError(user_id=7), 403, "User 7 is not allowed to perform this action."),
         ],
     )
