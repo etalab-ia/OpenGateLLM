@@ -8,10 +8,9 @@ import respx
 
 from api.dependencies import create_chat_completions_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.plan.entities import PlanPolicy
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError, ProviderAdapterValidationResponseError
-from api.domain.role.entities import LimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError

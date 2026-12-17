@@ -8,10 +8,10 @@ import pytest
 from api.domain.chat.entities import ChatCompletion, CreateChatCompletionsBody
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
+from api.domain.plan.entities import LimitType
 from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderResponse, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
-from api.domain.role.entities import LimitType
 from api.domain.router import (
     ProviderReservation,
     RouterRateLimiter,

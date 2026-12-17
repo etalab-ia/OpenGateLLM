@@ -7,8 +7,7 @@ from limits.aio import storage, strategies
 from limits.util import WindowStats
 from redis.asyncio import ConnectionPool, Redis, RedisError
 
-from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.infrastructure.configuration import LimitingStrategy

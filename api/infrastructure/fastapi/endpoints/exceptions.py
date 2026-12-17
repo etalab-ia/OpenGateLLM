@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from humanize import naturalsize
 
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType
 
 
 # 400

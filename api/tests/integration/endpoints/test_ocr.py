@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from api.dependencies import create_ocr_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.plan.entities import PlanPolicy
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider.entities import HostingZone, ProviderEndpoint, ProviderType
 from api.domain.provider.errors import (
     NoAvailableProviderError,
@@ -16,7 +16,6 @@ from api.domain.provider.errors import (
     ProviderAdapterValidationResponseError,
     UnsupportedProviderEndpointError,
 )
-from api.domain.role.entities import LimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError

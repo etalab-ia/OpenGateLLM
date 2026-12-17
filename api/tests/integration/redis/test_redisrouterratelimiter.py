@@ -4,8 +4,7 @@ from fastapi import BackgroundTasks
 import pytest
 from redis.asyncio import Redis as AsyncRedis
 
-from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.infrastructure.configuration import LimitingStrategy
 from api.infrastructure.redis import RedisRouterRateLimiter
 from api.infrastructure.redis._keys import PREFIX__REDIS_RATE_LIMIT

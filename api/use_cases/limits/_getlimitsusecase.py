@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from api.domain.model import ModelQuery
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState
 from api.domain.router.views import RouterLimitsView, RouterLimitView

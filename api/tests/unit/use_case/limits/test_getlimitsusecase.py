@@ -3,8 +3,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.model import ModelQuery
-from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.domain.router.views import RouterLimitsView, RouterLimitView

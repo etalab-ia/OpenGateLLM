@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from pydantic import BaseModel, ConfigDict
 
 from api.domain import UtcDatetime
-from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.plan.entities import LimitType, PlanPolicy
+from api.domain.role.entities import PermissionType
 
 
 class AuthenticatedUserView(BaseModel):
