@@ -32,6 +32,9 @@ tuples:
   - user: user:frank
     relation: can_delete_organization
     object: platform:api
+  - user: user:grace
+    relation: can_read_metrics
+    object: platform:api
 
 tests:
   - name: a platform admin has every platform permission
@@ -62,6 +65,7 @@ tests:
           can_read_plan: true
           can_update_plan: true
           can_delete_plan: true
+          can_read_metrics: true
 
   - name: a user who is not a platform admin has no platform permission
     check:
@@ -91,6 +95,7 @@ tests:
           can_read_plan: false
           can_update_plan: false
           can_delete_plan: false
+          can_read_metrics: false
 
   - name: a user granted one platform permission holds that permission only
     check:
@@ -120,6 +125,17 @@ tests:
           can_read_plan: false
           can_update_plan: false
           can_delete_plan: false
+          can_read_metrics: false
+
+  - name: a user granted can_read_metrics can read the metrics and holds no admin right
+    check:
+      - user: user:grace
+        object: platform:api
+        assertions:
+          admin: false
+          can_read_metrics: true
+          can_read_user: false
+          can_create_role: false
 
   - name: a platform admin can act on the platform's organizations
     check:

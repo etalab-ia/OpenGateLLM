@@ -35,6 +35,8 @@ type platform
     define can_update_plan: [user] or admin
     define can_delete_plan: [user] or admin
 
+    define can_read_metrics: [user] or admin
+
 type organization
   relations
     define platform: [platform]
