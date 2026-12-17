@@ -19,6 +19,7 @@ from api.tests.integration.factories.sql import (
     PlanPolicySQLFactory,
     PlanSQLFactory,
     ProjectSQLFactory,
+    ProjectUserSQLFactory,
     ProviderSQLFactory,
     RoleSQLFactory,
     RouterAliasSQLFactory,
@@ -280,7 +281,7 @@ def _insert_a_row_in_every_table(engine: Engine) -> None:
         router = RouterSQLFactory(user=user)
         provider = ProviderSQLFactory(router=router)
         RouterAliasSQLFactory(router=router)
-        ProjectSQLFactory(organization=user.organization)
+        ProjectUserSQLFactory(project=ProjectSQLFactory(organization=user.organization), user=user)
         for permission in PermissionType:
             PermissionSQLFactory(role=user.role, permission=permission)
         PlanPolicySQLFactory(plan=PlanSQLFactory(), router=router)

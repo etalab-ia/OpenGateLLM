@@ -5,6 +5,7 @@ from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, MetaD
 from sqlalchemy.orm import Mapped, declarative_base, mapped_column, relationship
 from sqlalchemy.types import JSON
 
+from api.domain.project.entities import ProjectUserRole
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.role.entities import PermissionType
 from api.domain.router.entities import RouterType
@@ -194,6 +195,20 @@ class Project(Base):
     updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
 
     organization: Mapped["Organization"] = relationship(passive_deletes=True)
+
+
+class ProjectUser(Base):
+    __tablename__ = "project_user"
+    __table_args__ = (UniqueConstraint("project_id", "user_id", name="unique_project_user"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey(column="project.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey(column="user.id", ondelete="CASCADE"), index=True)
+    role: Mapped[ProjectUserRole]
+    created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
+
+    project: Mapped["Project"] = relationship(passive_deletes=True)
+    user: Mapped["User"] = relationship(passive_deletes=True)
 
 
 class Router(Base):

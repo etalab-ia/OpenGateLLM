@@ -6,6 +6,7 @@ from factory import fuzzy
 from factory.alchemy import SQLAlchemyModelFactory
 from faker import Faker
 
+from api.domain.project.entities import ProjectUserRole
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.role.entities import PermissionType
 from api.domain.router.entities import RouterType
@@ -15,6 +16,7 @@ from api.infrastructure.postgres.models import (
     Plan,
     PlanPolicy,
     Project,
+    ProjectUser,
     Provider,
     Role,
     Router,
@@ -142,6 +144,16 @@ class UserSQLFactory(BaseSQLFactory):
         admin_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, admin=True))
         regular_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, user=True))
         guest_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, guest=True))
+
+
+class ProjectUserSQLFactory(BaseSQLFactory):
+    class Meta:
+        model = ProjectUser
+
+    project = factory.SubFactory(ProjectSQLFactory)
+    user = factory.SubFactory(UserSQLFactory, organization=factory.SelfAttribute("..project.organization"))
+    role = ProjectUserRole.USER
+    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
 
 class KeySQLFactory(BaseSQLFactory):

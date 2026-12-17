@@ -22,3 +22,8 @@ class Project(BaseModel):
 
 
 ProjectPage = EntitiesPage["Project"]
+
+
+class ProjectUserRole(StrEnum):
+    ADMIN = "admin"
+    USER = "user"
