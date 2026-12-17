@@ -34,3 +34,6 @@ class ProjectUser(BaseModel):
     user_id: int
     role: ProjectUserRole
     created: UtcDatetime
+
+
+ProjectUserPage = EntitiesPage["ProjectUser"]
