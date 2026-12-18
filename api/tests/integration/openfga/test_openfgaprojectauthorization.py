@@ -42,32 +42,50 @@ async def test_should_unlink_the_project_from_its_organization_when_unregisterin
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_should_make_the_user_admin_of_the_project_when_adding_them_as_admin(project_authorization, openfga_client):
+    # Act
+    await project_authorization.add_project_admin(project_id=PROJECT_ID, user_id=MEMBER_ID)
+
+    # Assert
+    response = await openfga_client.read(ReadRequestTupleKey(object=f"project:{PROJECT_ID}"))
+    assert [(stored.key.user, stored.key.relation, stored.key.object) for stored in response.tuples] == [
+        (f"user:{MEMBER_ID}", "admin", f"project:{PROJECT_ID}")
+    ]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_make_the_user_user_of_the_project_when_adding_them_as_user(project_authorization, openfga_client):
+    # Act
+    await project_authorization.add_project_user(project_id=PROJECT_ID, user_id=MEMBER_ID)
+
+    # Assert
+    response = await openfga_client.read(ReadRequestTupleKey(object=f"project:{PROJECT_ID}"))
+    assert [(stored.key.user, stored.key.relation, stored.key.object) for stored in response.tuples] == [
+        (f"user:{MEMBER_ID}", "user", f"project:{PROJECT_ID}")
+    ]
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestCanReadMyProject:
     @pytest_asyncio.fixture(autouse=True)
-    async def project_of_a_platform_organization(self, openfga_client):
-        await openfga_client.write_tuples(
-            [
-                ClientTuple(user="platform:api", relation="platform", object=f"organization:{ORGANIZATION_ID}"),
-                ClientTuple(user=f"user:{MEMBER_ID}", relation="user", object=f"organization:{ORGANIZATION_ID}"),
-                ClientTuple(user=f"organization:{ORGANIZATION_ID}", relation="organization", object=f"project:{PROJECT_ID}"),
-            ]
-        )
+    async def project_user(self, openfga_client):
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="user", object=f"project:{PROJECT_ID}")])
 
-    async def test_should_allow_when_the_user_is_a_member_of_the_project_organization(self, project_authorization):
+    async def test_should_allow_when_the_user_is_a_user_of_the_project(self, project_authorization):
         # Act
         allowed = await project_authorization.can_read_my_project(user_id=MEMBER_ID, project_id=PROJECT_ID)
 
         # Assert
         assert allowed is True
 
-    async def test_should_deny_when_the_user_is_not_a_member_of_the_project_organization(self, project_authorization):
+    async def test_should_deny_when_the_user_is_not_in_the_project(self, project_authorization):
         # Act
         allowed = await project_authorization.can_read_my_project(user_id=NON_MEMBER_ID, project_id=PROJECT_ID)
 
         # Assert
         assert allowed is False
 
-    async def test_should_deny_a_platform_admin_who_is_not_a_member_of_the_project_organization(self, project_authorization, platform_admin_id):
+    async def test_should_deny_a_platform_admin_who_is_not_in_the_project(self, project_authorization, platform_admin_id):
         # Act
         allowed = await project_authorization.can_read_my_project(user_id=platform_admin_id, project_id=PROJECT_ID)
 
