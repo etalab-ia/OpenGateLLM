@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, RootModel, SecretStr, ValidationInfo, field_validator
 
 from api.domain import EntitiesPage, UtcDatetime
 
@@ -28,6 +28,44 @@ class UserPriority(RootModel[int]):
     @property
     def value(self) -> int:
         return self.root
+
+
+class PlatformPermission(StrEnum):
+    CAN_CREATE_ORGANIZATION = "can_create_organization"
+    CAN_READ_ORGANIZATION = "can_read_organization"
+    CAN_UPDATE_ORGANIZATION = "can_update_organization"
+    CAN_DELETE_ORGANIZATION = "can_delete_organization"
+
+    CAN_READ_PROJECT = "can_read_project"
+    CAN_DELETE_PROJECT = "can_delete_project"
+
+    CAN_CREATE_USER = "can_create_user"
+    CAN_READ_USER = "can_read_user"
+    CAN_UPDATE_USER = "can_update_user"
+    CAN_DELETE_USER = "can_delete_user"
+
+    CAN_CREATE_ROUTER = "can_create_router"
+    CAN_READ_ROUTER = "can_read_router"
+    CAN_UPDATE_ROUTER = "can_update_router"
+    CAN_DELETE_ROUTER = "can_delete_router"
+
+    CAN_CREATE_PLAN = "can_create_plan"
+    CAN_READ_PLAN = "can_read_plan"
+    CAN_UPDATE_PLAN = "can_update_plan"
+    CAN_DELETE_PLAN = "can_delete_plan"
+
+
+class PlatformAccess(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    is_admin: bool = False
+    permissions: frozenset[PlatformPermission] = frozenset()
+
+    @field_validator("permissions")
+    @classmethod
+    def _drop_permissions_of_an_admin(cls, permissions: frozenset[PlatformPermission], info: ValidationInfo) -> frozenset[PlatformPermission]:
+        # an admin holds every permission through the admin relation, so no permission is stored on its own
+        return frozenset() if info.data.get("is_admin") else permissions
 
 
 class User(BaseModel):

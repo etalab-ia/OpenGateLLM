@@ -20,6 +20,18 @@ tuples:
   - user: organization:2
     relation: organization
     object: project:2
+  - user: user:dave
+    relation: can_read_user
+    object: platform:api
+  - user: user:erin
+    relation: can_read_organization
+    object: platform:api
+  - user: user:frank
+    relation: can_update_organization
+    object: platform:api
+  - user: user:frank
+    relation: can_delete_organization
+    object: platform:api
 
 tests:
   - name: a platform admin has every platform permission
@@ -30,6 +42,8 @@ tests:
           admin: true
           can_create_organization: true
           can_read_organization: true
+          can_update_organization: true
+          can_delete_organization: true
           can_read_project: true
           can_delete_project: true
           can_create_user: true
@@ -57,10 +71,41 @@ tests:
           admin: false
           can_create_organization: false
           can_read_organization: false
+          can_update_organization: false
+          can_delete_organization: false
           can_read_project: false
           can_delete_project: false
           can_create_user: false
           can_read_user: false
+          can_update_user: false
+          can_delete_user: false
+          can_create_router: false
+          can_read_router: false
+          can_update_router: false
+          can_delete_router: false
+          can_create_role: false
+          can_read_role: false
+          can_update_role: false
+          can_delete_role: false
+          can_create_plan: false
+          can_read_plan: false
+          can_update_plan: false
+          can_delete_plan: false
+
+  - name: a user granted one platform permission holds that permission only
+    check:
+      - user: user:dave
+        object: platform:api
+        assertions:
+          admin: false
+          can_create_organization: false
+          can_read_organization: false
+          can_update_organization: false
+          can_delete_organization: false
+          can_read_project: false
+          can_delete_project: false
+          can_create_user: false
+          can_read_user: true
           can_update_user: false
           can_delete_user: false
           can_create_router: false
@@ -100,6 +145,33 @@ tests:
         object: organization:1
         assertions:
           can_read: true
+          can_update: false
+          can_delete: false
+
+  - name: a user who can read organizations can read every organization of the platform, and only read
+    check:
+      - user: user:erin
+        object: organization:1
+        assertions:
+          can_read: true
+          can_update: false
+          can_delete: false
+      - user: user:erin
+        object: organization:2
+        assertions:
+          can_read: false
+
+  - name: a user who can update and delete organizations can update and delete every organization of the platform
+    check:
+      - user: user:frank
+        object: organization:1
+        assertions:
+          can_read: false
+          can_update: true
+          can_delete: true
+      - user: user:frank
+        object: organization:2
+        assertions:
           can_update: false
           can_delete: false
 

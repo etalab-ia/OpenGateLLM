@@ -7,40 +7,42 @@ type platform
   relations
     define admin: [user]
 
-    define can_create_organization: admin
-    define can_read_organization: admin
+    define can_create_organization: [user] or admin
+    define can_read_organization: [user] or admin
+    define can_update_organization: [user] or admin
+    define can_delete_organization: [user] or admin
 
-    define can_read_project: admin
-    define can_delete_project: admin
+    define can_read_project: [user] or admin
+    define can_delete_project: [user] or admin
 
-    define can_create_user: admin
-    define can_read_user: admin
-    define can_update_user: admin
-    define can_delete_user: admin
+    define can_create_user: [user] or admin
+    define can_read_user: [user] or admin
+    define can_update_user: [user] or admin
+    define can_delete_user: [user] or admin
 
-    define can_create_router: admin
-    define can_read_router: admin
-    define can_update_router: admin
-    define can_delete_router: admin
+    define can_create_router: [user] or admin
+    define can_read_router: [user] or admin
+    define can_update_router: [user] or admin
+    define can_delete_router: [user] or admin
 
     define can_create_role: admin
     define can_read_role: admin
     define can_update_role: admin
     define can_delete_role: admin
 
-    define can_create_plan: admin
-    define can_read_plan: admin
-    define can_update_plan: admin
-    define can_delete_plan: admin
+    define can_create_plan: [user] or admin
+    define can_read_plan: [user] or admin
+    define can_update_plan: [user] or admin
+    define can_delete_plan: [user] or admin
 
 type organization
   relations
     define platform: [platform]
     define user: [user]
 
-    define can_read: user or admin from platform
-    define can_update: admin from platform
-    define can_delete: admin from platform
+    define can_read: user or can_read_organization from platform
+    define can_update: can_update_organization from platform
+    define can_delete: can_delete_organization from platform
 
 type project
   relations
