@@ -1,16 +1,16 @@
 from fastapi import APIRouter, Depends, Path, Query, Security
 
-from api.dependencies import get_my_project_use_case_factory, get_my_projects_use_case_factory
+from api.dependencies import get_my_project_use_case_factory, get_my_project_users_use_case_factory, get_my_projects_use_case_factory
 from api.domain import SortOrder
 from api.domain.project.entities import ProjectSortField
-from api.domain.project.errors import ProjectNotFoundError, UserCannotReadProjectError, UserCannotReadProjectsError
+from api.domain.project.errors import ProjectNotFoundError, UserCannotReadProjectError, UserCannotReadProjectsError, UserCannotReadProjectUsersError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
 from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.exceptions import ProjectNotFoundHTTPException, UnauthorizedActionHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
-from api.infrastructure.fastapi.schemas.projects import ProjectResponse, ProjectsResponse
+from api.infrastructure.fastapi.schemas.projects import ProjectResponse, ProjectsResponse, ProjectUserResponse, ProjectUsersResponse
 from api.use_cases.organizations import (
     GetMyProjectCommand,
     GetMyProjectsCommand,
@@ -18,6 +18,9 @@ from api.use_cases.organizations import (
     GetMyProjectsUseCaseSuccess,
     GetMyProjectUseCase,
     GetMyProjectUseCaseSuccess,
+    GetMyProjectUsersCommand,
+    GetMyProjectUsersUseCase,
+    GetMyProjectUsersUseCaseSuccess,
 )
 
 router = APIRouter(prefix="/v1", tags=[RouterName.PROJECTS.title()])
@@ -87,4 +90,36 @@ async def get_my_project(
         case ProjectNotFoundError(id=not_found_project_id):
             raise ProjectNotFoundHTTPException(not_found_project_id)
         case UserCannotReadProjectError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.get(
+    path=EndpointRoute.PROJECT_USERS,
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([UnauthorizedActionHTTPException]),
+)
+async def get_my_project_users(
+    project_id: int = Path(description="The ID of the project whose users to list."),
+    offset: int = Query(default=0, ge=0, description="Number of users to skip."),
+    limit: int = Query(default=10, ge=1, le=100, description="Maximum number of users to return."),
+    get_my_project_users_use_case: GetMyProjectUsersUseCase = Depends(get_my_project_users_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> ProjectUsersResponse:
+    """
+    List the users of a project the user belongs to, with their role.
+    """
+
+    command = GetMyProjectUsersCommand(authenticated_user_id=authenticated_user.id, project_id=project_id, offset=offset, limit=limit)
+    result = await get_my_project_users_use_case.execute(command)
+
+    match result:
+        case GetMyProjectUsersUseCaseSuccess(project_user_page=project_user_page):
+            return ProjectUsersResponse(
+                total=project_user_page.total,
+                offset=offset,
+                limit=limit,
+                data=[ProjectUserResponse.model_validate(project_user, from_attributes=True) for project_user in project_user_page.data],
+            )
+        case UserCannotReadProjectUsersError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
