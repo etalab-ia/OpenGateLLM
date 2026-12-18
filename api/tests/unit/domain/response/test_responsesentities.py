@@ -1,6 +1,13 @@
+import json
+
+from openai.types.responses import ResponseStreamEvent
+from pydantic import TypeAdapter, ValidationError
+import pytest
+
 from api.domain.provider.entities import ProviderResponse
-from api.domain.response.entities import CreateResponsesBody, Response
-from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
+from api.domain.response.entities import CreateResponsesBody, Response, ResponsesStreamReader
+from api.domain.usage.entities import Usage
+from api.tests.integration.factories.vllm import VllmResponsesResponseFactory, responses_stream_events, responses_stream_lines
 
 MODEL_NAME = "responses-router"
 
@@ -138,3 +145,248 @@ class TestResponseCompletions:
 
         # Assert
         assert completions == []
+
+
+def _stream_reader() -> ResponsesStreamReader:
+    return ResponsesStreamReader(model="responses-router", request_id="req-1")
+
+
+def _read_all(reader: ResponsesStreamReader, lines: list[str]) -> list[str]:
+    """The lines the client receives, in order: what the reader relays, then the usage event it holds back."""
+    relayed = []
+    for line in lines:
+        if (out := reader.read(line)) is not None:
+            relayed.append(out)
+    return relayed
+
+
+def _parse_event(relayed: str) -> tuple[str, dict]:
+    """An SSE event as the client sees it: `event: <type>` then `data: <json>`."""
+    event_line, data_line = relayed.split("\n")
+    assert event_line.startswith("event: ") and data_line.startswith("data: "), relayed
+    return event_line.removeprefix("event: "), json.loads(data_line.removeprefix("data: "))
+
+
+def _is_valid_openai_event(data: dict) -> bool:
+    try:
+        TypeAdapter(ResponseStreamEvent).validate_python(data)
+    except ValidationError:
+        return False
+    return True
+
+
+class TestResponsesStreamReader:
+    def test_should_relay_each_event_as_one_event_line_and_one_data_line(self):
+        # Arrange
+        reader = _stream_reader()
+        lines = responses_stream_lines()
+
+        # Act: `event:` and `data:` arrive as two lines and leave as one chunk, the endpoint adds the blank line
+        relayed = _read_all(reader, lines[:-2])
+
+        # Assert
+        assert len(relayed) == (len(lines) - 2) // 2
+        for chunk in relayed:
+            event, data = _parse_event(chunk)
+            assert event == data["type"]
+
+    def test_should_relay_the_events_unchanged_except_for_the_response_identity(self):
+        # Arrange
+        reader = _stream_reader()
+        lines = responses_stream_lines()
+
+        # Act
+        relayed = _read_all(reader, lines[:-2])
+
+        # Assert
+        for chunk, (event, original) in zip(relayed, responses_stream_events()[:-1], strict=True):
+            _, data = _parse_event(chunk)
+            expected = (
+                {**original, "response": {**original["response"], "id": "req-1", "model": "responses-router"}} if "response" in original else original
+            )
+            assert data == expected, event
+
+    def test_should_present_the_response_under_the_router_name_and_the_request_id(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        _, created = _parse_event(_read_all(reader, responses_stream_lines()[:2])[0])
+
+        # Assert: OpenAI puts the identity in `response`, never at the root of the event
+        assert created["response"]["id"] == "req-1"
+        assert created["response"]["model"] == "responses-router"
+        assert "id" not in created
+        assert "model" not in created
+
+    def test_should_relay_only_events_the_openai_sdk_accepts(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        relayed = _read_all(reader, responses_stream_lines()[:-2])
+
+        # Assert
+        assert all(_is_valid_openai_event(_parse_event(chunk)[1]) for chunk in relayed)
+
+    def test_should_collect_the_text_deltas_as_the_delivered_completions(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        _read_all(reader, responses_stream_lines(deltas=("Bon", "jour", " !")))
+
+        # Assert
+        assert reader.delivered_completions == ["Bon", "jour", " !"]
+        assert reader.has_delivered_chunks
+
+    def test_should_not_count_an_empty_stream_as_delivered(self):
+        assert not _stream_reader().has_delivered_chunks
+
+    def test_should_not_deliver_before_the_first_text_delta(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act: created, in_progress, output_item.added, content_part.added
+        _read_all(reader, responses_stream_lines()[:8])
+
+        # Assert
+        assert reader.delivered_completions == []
+        assert reader.first_token_at is None
+
+    def test_should_take_the_first_token_time_from_the_first_text_delta(self):
+        # Arrange
+        reader = _stream_reader()
+        lines = responses_stream_lines(deltas=("Bon", "jour"))
+
+        # Act
+        _read_all(reader, lines[:10])
+        first_token_at = reader.first_token_at
+        _read_all(reader, lines[10:12])
+
+        # Assert
+        assert first_token_at is not None
+        assert reader.first_token_at == first_token_at
+
+    def test_should_keep_the_terminal_event_from_the_client_and_capture_the_provider_usage(self):
+        # Arrange
+        reader = _stream_reader()
+        lines = responses_stream_lines()
+
+        # Act
+        last_relayed = reader.read(lines[-1])
+
+        # Assert
+        assert last_relayed is None
+        assert reader.provider_usage is not None
+        assert (reader.provider_usage.prompt_tokens, reader.provider_usage.completion_tokens, reader.provider_usage.total_tokens) == (32, 12, 44)
+        assert reader.provider_usage.prompt_tokens_details.cached_tokens == 16
+
+    @pytest.mark.parametrize("terminal", ["response.completed", "response.incomplete", "response.failed"])
+    def test_should_treat_every_terminal_event_as_the_end_of_the_stream(self, terminal):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        relayed = _read_all(reader, responses_stream_lines(terminal=terminal))
+
+        # Assert
+        assert reader.has_reached_stream_end
+        assert reader.provider_usage.completion_tokens == 12
+        assert all(_parse_event(chunk)[0] != terminal for chunk in relayed)
+
+    def test_should_not_capture_a_usage_from_events_that_announce_it_as_null(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act: `response.created` and `response.in_progress` carry `usage: null`
+        _read_all(reader, responses_stream_lines()[:4])
+
+        # Assert
+        assert reader.provider_usage is None
+        assert not reader.has_reached_stream_end
+
+    def test_should_report_no_usage_when_the_terminal_event_carries_none(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        _read_all(reader, responses_stream_lines(usage=None))
+
+        # Assert
+        assert reader.has_reached_stream_end
+        assert reader.provider_usage is None
+
+    def test_should_relay_an_unparseable_line_untouched_without_counting_it_as_delivered(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act / Assert
+        assert reader.read(": keep-alive") == ": keep-alive"
+        assert reader.read("data: {not json") == "data: {not json"
+        assert not reader.has_delivered_chunks
+
+    @pytest.mark.parametrize("terminal", ["response.completed", "response.incomplete", "response.failed"])
+    def test_should_rebuild_the_terminal_event_as_a_valid_openai_event_with_the_billed_usage(self, terminal):
+        # Arrange
+        reader = _stream_reader()
+        events = responses_stream_events(terminal=terminal)
+        _read_all(reader, responses_stream_lines(terminal=terminal))
+        billed = Usage(prompt_tokens=40, completion_tokens=7, total_tokens=47, cost=0.5)
+
+        # Act
+        event, data = _parse_event(reader.build_usage_line(usage=billed))
+
+        # Assert
+        original = events[-1][1]
+        assert event == terminal == data["type"]
+        assert data["sequence_number"] == original["sequence_number"]
+        assert data["response"]["id"] == "req-1"
+        assert data["response"]["model"] == "responses-router"
+        assert data["response"]["status"] == original["response"]["status"]
+        assert data["response"]["output"] == original["response"]["output"]
+        assert _is_valid_openai_event(data), data
+
+    def test_should_keep_the_incomplete_reason_and_the_error_in_the_rebuilt_event(self):
+        # Arrange
+        incomplete, failed = _stream_reader(), _stream_reader()
+        _read_all(incomplete, responses_stream_lines(terminal="response.incomplete"))
+        _read_all(failed, responses_stream_lines(terminal="response.failed"))
+
+        # Act
+        _, incomplete_data = _parse_event(incomplete.build_usage_line(usage=Usage()))
+        _, failed_data = _parse_event(failed.build_usage_line(usage=Usage()))
+
+        # Assert
+        assert incomplete_data["response"]["incomplete_details"] == {"reason": "max_output_tokens"}
+        assert failed_data["response"]["error"]["code"] == "server_error"
+
+    def test_should_expose_the_billed_usage_with_both_the_openai_and_the_gateway_names(self):
+        # Arrange
+        reader = _stream_reader()
+        _read_all(reader, responses_stream_lines())
+        billed = Usage(prompt_tokens=40, completion_tokens=7, total_tokens=47, cost=0.5)
+
+        # Act
+        _, data = _parse_event(reader.build_usage_line(usage=billed))
+
+        # Assert: same shape as the non-stream `usage`
+        usage = data["response"]["usage"]
+        assert (usage["input_tokens"], usage["output_tokens"], usage["total_tokens"]) == (40, 7, 47)
+        assert (usage["prompt_tokens"], usage["completion_tokens"]) == (40, 7)
+        assert usage["cost"] == 0.5
+        assert "impacts" in usage
+
+    def test_should_build_a_valid_terminal_event_when_the_provider_never_sent_one(self):
+        # Arrange: a stream cut before the terminal event
+        reader = _stream_reader()
+        _read_all(reader, responses_stream_lines()[:8])
+
+        # Act
+        event, data = _parse_event(reader.build_usage_line(usage=Usage(prompt_tokens=3, completion_tokens=0, total_tokens=3)))
+
+        # Assert
+        assert event == data["type"]
+        assert data["response"]["id"] == "req-1"
+        assert data["response"]["usage"]["input_tokens"] == 3
+        assert _is_valid_openai_event(data), data

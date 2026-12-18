@@ -89,3 +89,10 @@ def mock_audio_transcriptions_responses(respx_mock, provider_type: ProviderType,
 def mock_responses_responses(respx_mock, provider_type: ProviderType, body: factory.DictFactory, status_code: int):
     url = urljoin(DEFAULT_PROVIDER_URL, RESPONSES_ENDPOINT_BY_PROVIDER[provider_type])
     return respx_mock.post(url=url).mock(return_value=httpx.Response(status_code=status_code, json=body))
+
+
+def mock_responses_stream(respx_mock, provider_type: ProviderType, body: str, status_code: int = 200):
+    url = urljoin(DEFAULT_PROVIDER_URL, RESPONSES_ENDPOINT_BY_PROVIDER[provider_type])
+    return respx_mock.post(url=url).mock(
+        return_value=httpx.Response(status_code=status_code, text=body, headers={"Content-Type": "text/event-stream"})
+    )
