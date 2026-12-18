@@ -18,6 +18,7 @@ class ProviderEndpoint(StrEnum):
     MODELS = "/models"
     OCR = "/ocr"
     RERANK = "/rerank"
+    RESPONSES = "/responses"
 
 
 # Add world as a country code, default value of the carbon footprint computation framework

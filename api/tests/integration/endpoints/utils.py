@@ -38,6 +38,13 @@ OCR_ENDPOINT_BY_PROVIDER = {
     ProviderType.MISTRAL: "/v1/ocr",
 }
 
+RESPONSES_ENDPOINT_BY_PROVIDER = {
+    ProviderType.OPENAI: "/v1/responses",
+    ProviderType.VLLM: "/v1/responses",
+    ProviderType.ALBERT: "/v1/responses",
+    ProviderType.MISTRAL: "/v1/responses",
+}
+
 RERANK_ENDPOINT_BY_PROVIDER = {
     ProviderType.TEI: "/rerank",
     ProviderType.VLLM: "/v2/rerank",
@@ -77,4 +84,9 @@ def mock_ocr_responses(respx_mock, provider_type: ProviderType, body: factory.Di
 
 def mock_audio_transcriptions_responses(respx_mock, provider_type: ProviderType, body: factory.DictFactory, status_code: int):
     url = urljoin(DEFAULT_PROVIDER_URL, AUDIO_TRANSCRIPTIONS_ENDPOINT_BY_PROVIDER[provider_type])
+    return respx_mock.post(url=url).mock(return_value=httpx.Response(status_code=status_code, json=body))
+
+
+def mock_responses_responses(respx_mock, provider_type: ProviderType, body: factory.DictFactory, status_code: int):
+    url = urljoin(DEFAULT_PROVIDER_URL, RESPONSES_ENDPOINT_BY_PROVIDER[provider_type])
     return respx_mock.post(url=url).mock(return_value=httpx.Response(status_code=status_code, json=body))
