@@ -1,9 +1,12 @@
+from datetime import UTC, datetime
+import json
+from json import JSONDecodeError
 from typing import Annotated, Any
 
 from openai.types.responses import Response, ResponseOutputMessage, ResponseReasoningItem
 from pydantic import Field, field_validator
 
-from api.domain import ForwardablePayload
+from api.domain import BaseModel, ForwardablePayload, UtcDatetime
 from api.domain.provider.entities import ProviderJsonResponse
 from api.domain.usage.entities import Usage
 
@@ -12,6 +15,7 @@ class CreateResponsesBody(ForwardablePayload):
     model: str
     input: list[dict] | str
     instructions: str | None = None
+    stream: bool = False
 
     def get_prompts(self) -> list[str]:
         items = [{"content": self.input}] if isinstance(self.input, str) else self.input
@@ -54,3 +58,101 @@ class Response(Response, ProviderJsonResponse):
                     completions.extend(part.text for part in parts)
 
         return completions
+
+
+# Every one of these ends the stream and carries the final `response` object.
+_TERMINAL_EVENT_TYPES = {"response.completed", "response.incomplete", "response.failed"}
+
+
+class ResponsesChunk:
+    @staticmethod
+    def parse_chunk(chunk: str) -> dict | None:
+        chunk = chunk.removeprefix("data: ").strip()
+        if not chunk:
+            return None
+
+        try:
+            parsed = json.loads(chunk)
+        except JSONDecodeError:
+            return None
+
+        return parsed if isinstance(parsed, dict) else None
+
+    @staticmethod
+    def build_usage_chunk(last_chunk: dict, request_id: str, model: str, usage: Usage) -> dict:
+        response = last_chunk.get("response") or {}
+        output = last_chunk.get("output") or {}
+        # same shape as ResponsesUsage: the OpenAI names clients read, next to the gateway's tokens, cost and impacts
+        response_usage = {
+            **usage.model_dump(),
+            "input_tokens": usage.prompt_tokens,
+            "output_tokens": usage.completion_tokens,
+            "input_tokens_details": {"cached_tokens": usage.prompt_tokens_details.cached_tokens, "cache_write_tokens": 0},
+            "output_tokens_details": {"reasoning_tokens": 0},
+        }
+
+        return {
+            **last_chunk,
+            "response": {**response, "id": request_id, "output": {**output, "id": request_id}, "model": model, "usage": response_usage},
+        }
+
+
+class ResponsesStreamReader(BaseModel):
+    """Reads a provider's responses stream one SSE line at a time: tells what to relay, and keeps what was delivered.
+
+    An event is an `event:` line followed by a `data:` line whose `type` repeats the event name, so the `event:` line is
+    dropped and rebuilt with the data. The terminal event (`completed`, `incomplete`, `failed`) is held back: it carries the
+    provider's usage, and the use case sends it again with the usage it billed.
+    """
+
+    model: str
+    request_id: str
+    delivered_completions: list[str] = []
+    last_delivered_chunk: dict | None = None
+    provider_usage: Usage | None = None
+    first_token_at: UtcDatetime | None = None
+    has_reached_stream_end: bool = False
+
+    @property
+    def has_delivered_chunks(self) -> bool:
+        return self.last_delivered_chunk is not None
+
+    def read(self, line: str) -> str | None:
+        """The line to relay, rewritten under the router name, or None when it must not reach the client."""
+        if line.startswith("event: "):
+            return None
+        if not line.startswith("data: "):
+            return line
+
+        chunk = ResponsesChunk.parse_chunk(chunk=line)
+        event_type = chunk.get("type") if chunk is not None else None
+        if chunk is None or not isinstance(event_type, str):
+            return line
+
+        # clients read the id and the model of the response, which the provider names its own way
+        if isinstance(chunk.get("response"), dict):
+            chunk["response"] = {**chunk["response"], "id": self.request_id, "model": self.model}
+        if chunk.get("item_id"):
+            chunk = {**chunk, "item_id": self.request_id}
+        if chunk.get("item"):
+            chunk["item"] = {**chunk["item"], "id": self.request_id}
+
+        self.last_delivered_chunk = chunk
+        if event_type in _TERMINAL_EVENT_TYPES:
+            self.has_reached_stream_end = True
+            if usage := chunk["response"].get("usage") if isinstance(chunk.get("response"), dict) else None:
+                self.provider_usage = Usage.model_validate(Response.usage_from_provider(usage))
+            return None
+
+        if isinstance(delta := chunk.get("delta"), str) and delta:
+            self.delivered_completions.append(delta)
+            if self.first_token_at is None:
+                self.first_token_at = datetime.now(tz=UTC)
+
+        return f"event: {event_type}\ndata: {json.dumps(chunk)}"
+
+    def build_usage_line(self, usage: Usage) -> str:
+        last_chunk = self.last_delivered_chunk or {}
+        usage_chunk = ResponsesChunk.build_usage_chunk(last_chunk=last_chunk, request_id=self.request_id, model=self.model, usage=usage)
+
+        return f"event: {last_chunk.get('type', 'response.completed')}\ndata: {json.dumps(usage_chunk)}"
