@@ -2,7 +2,7 @@ from api.domain.provider.entities import ProviderEndpoint
 from api.domain.router.entities import RouterType
 from api.use_cases.responses import CreateResponsesUseCase
 
-MODEL_NAME = "chat-router"
+MODEL_NAME = "responses-router"
 
 
 class TestCreateResponsesUseCase:

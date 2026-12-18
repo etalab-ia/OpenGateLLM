@@ -2,7 +2,7 @@ from api.domain.provider.entities import ProviderResponse
 from api.domain.response.entities import CreateResponsesBody, Response
 from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
 
-MODEL_NAME = "chat-router"
+MODEL_NAME = "responses-router"
 
 
 def _body(**fields) -> CreateResponsesBody:
