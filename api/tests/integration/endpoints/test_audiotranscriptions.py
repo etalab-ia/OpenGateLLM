@@ -48,10 +48,12 @@ def _valid_data(**overrides) -> dict:
 @pytest.mark.asyncio(loop_scope="session")
 class TestCreateAudioTranscriptions:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, db_session, test_redis_pool):
+    async def setup(self, db_session, grant_platform_admin, test_redis_pool):
         self.user = UserSQLFactory(name="Alice", email="alice@example.com")
         self.key = await create_key(db_session, name="user_key", user=self.user)
         self.router_owner = UserSQLFactory(name="Bob", email="bob@example.com", admin_user=True)
+        await db_session.flush()
+        await grant_platform_admin(self.router_owner.id)
 
         mock_tokenizer = MagicMock()
         mock_tokenizer.encode.side_effect = lambda text, disallowed_special: [0] * 10 if text else []  # default prompt is empty

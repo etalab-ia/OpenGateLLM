@@ -26,8 +26,10 @@ def _valid_body(user_id: int, **overrides) -> dict:
 @pytest.mark.asyncio(loop_scope="session")
 class TestCreateKey:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, db_session):
+    async def setup(self, db_session, grant_platform_admin):
         self.admin_user = UserSQLFactory(admin_user=True)
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
         self.target_user = UserSQLFactory()
         self.token = await create_key(db_session, name="admin_token", user=self.admin_user)
 

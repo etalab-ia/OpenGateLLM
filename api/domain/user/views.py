@@ -15,12 +15,9 @@ class AuthenticatedUserView(BaseModel):
     name: str | None
     organization_id: int
     permissions: list[PermissionType]
+    is_admin: bool = False
     policies: list[PlanPolicy]
     expires: UtcDatetime | None
-
-    @property
-    def is_admin(self) -> bool:
-        return PermissionType.ADMIN in self.permissions
 
     @property
     def has_expired(self) -> bool:

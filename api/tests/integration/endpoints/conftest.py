@@ -1,6 +1,3 @@
-from collections.abc import Awaitable, Callable
-
-from openfga_sdk.client.models import ClientTuple
 import pytest_asyncio
 
 
@@ -12,9 +9,6 @@ async def _restore_dependency_overrides(app):
     app.dependency_overrides.update(snapshot)
 
 
-@pytest_asyncio.fixture
-async def grant_platform_admin(openfga_client) -> Callable[[int], Awaitable[None]]:
-    async def grant(user_id: int) -> None:
-        await openfga_client.write_tuples([ClientTuple(user=f"user:{user_id}", relation="admin", object="platform:api")])
-
-    return grant
+@pytest_asyncio.fixture(autouse=True)
+async def _openfga_store(openfga_client):
+    """Every authenticated request checks the platform admin in OpenFGA, so each test needs its store."""
