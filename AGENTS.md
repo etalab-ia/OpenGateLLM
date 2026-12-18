@@ -179,6 +179,7 @@ Thin: build the command, call the use case, `match` the result, map errors to `*
 - Ports live next to the aggregate they protect; write methods are named after the business act, in pairs (`register_`/`unregister_`, `grant_`/`revoke_`), the second added only when needed.
 - Creation and list permissions are checked on `platform:api`; actions on an existing object on that object.
 - Relation writes happen after the Postgres row and before returning success, so a failure rolls back.
+- Tuples that change together go in one `write_and_delete_relations` (atomic, at most 100 tuples, never split), not one `write_relation` per tuple; list an object's tuples with `read_relations`, not one `check` per row.
 - Never fail open: an OpenFGA error raises, it never becomes `False`.
 - `model.fga` changes in the same commit as the code reading it, with its checks in `model.fga.yaml`; validate with `fga model validate --file api/infrastructure/openfga/model.fga` and `fga model test --tests api/infrastructure/openfga/model.fga.yaml`.
 - A new relation that existing rows must hold ships with a data migration in `api/infrastructure/openfga/migrations/` (idempotent, additive, frozen string constants, checked with `--dry-run`). See `adr/2026-11-20-openfga-data-migrations.md`.
