@@ -1,13 +1,16 @@
+import json
 from unittest.mock import AsyncMock, MagicMock
 
 from httpx import AsyncClient
+from openai.types.responses import ResponseStreamEvent
+from pydantic import TypeAdapter
 import pytest
 import pytest_asyncio
 import respx
 
 from api.dependencies import create_responses_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.plan.entities import LimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider.entities import HostingZone, ProviderEndpoint, ProviderType
 from api.domain.provider.errors import (
     NoAvailableProviderError,
@@ -21,15 +24,24 @@ from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.infrastructure.fastapi.endpoints.exceptions import TextNotTokenizableHTTPException
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_responses_responses
-from api.tests.integration.factories.sql import RouterSQLFactory, UserSQLFactory
-from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
+from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_responses_responses, mock_responses_stream
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.vllm import VllmResponsesResponseFactory, responses_stream_body
 from api.tests.integration.globalcontext import override_global_context
 
 URL = f"/v1{EndpointRoute.RESPONSES}"
 
 DEFAULT_MODEL_NAME = "responses-router"
 SAMPLE_VALIDATION_ERRORS = [{"type": "missing", "loc": ["messages"], "msg": "Field required", "input": {}}]
+
+
+def _parse_sse(text: str) -> list[tuple[str, dict]]:
+    """The events of an SSE body: the `event:` name and the decoded `data:` of each block."""
+    events = []
+    for block in (block for block in text.split("\n\n") if block.strip()):
+        event_line, data_line = block.split("\n")
+        events.append((event_line.removeprefix("event: "), json.loads(data_line.removeprefix("data: "))))
+    return events
 
 
 def _valid_body(**overrides) -> dict:
@@ -96,6 +108,104 @@ class TestCreateResponses:
         assert usage["total_tokens"] == usage["input_tokens"] + usage["output_tokens"]
         assert "cost" in usage
         assert "impacts" in usage
+
+    @respx.mock
+    async def test_streamed_happy_path_ends_with_a_terminal_event_carrying_the_usage(self, client: AsyncClient, db_session):
+        admin_key = await create_key(db_session, name="admin_responses_stream_key", user=self.router_owner)
+        await self._create_router(db_session)
+        mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body())
+
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=True))
+
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"].startswith("text/event-stream")
+        events = _parse_sse(response.text)
+        assert [name for name, _ in events][:2] == ["response.created", "response.in_progress"]
+        assert all(name == data["type"] for name, data in events), "the `event:` line repeats the `type` of its data"
+        assert events[-1][0] == "response.completed"
+        assert [data["sequence_number"] for _, data in events] == sorted(data["sequence_number"] for _, data in events)
+        deltas = "".join(data["delta"] for name, data in events if name == "response.output_text.delta")
+        assert deltas == "Bonjour !"
+        usage = events[-1][1]["response"]["usage"]
+        assert usage["input_tokens"] == usage["prompt_tokens"] == 32
+        assert usage["output_tokens"] == usage["completion_tokens"] == 12
+        assert "cost" in usage and "impacts" in usage
+
+    @respx.mock
+    async def test_streamed_events_are_accepted_by_the_openai_client(self, client: AsyncClient, db_session):
+        admin_key = await create_key(db_session, name="admin_responses_sdk_key", user=self.router_owner)
+        await self._create_router(db_session)
+        mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body())
+
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=True))
+
+        events = _parse_sse(response.text)
+        assert events
+        for name, data in events:
+            TypeAdapter(ResponseStreamEvent).validate_python(data)
+
+    @respx.mock
+    async def test_streamed_response_has_the_same_identity_as_the_non_streamed_one(self, client: AsyncClient, db_session):
+        admin_key = await create_key(db_session, name="admin_responses_identity_key", user=self.router_owner)
+        await self._create_router(db_session)
+        headers = {"Authorization": f"Bearer {admin_key.token}"}
+        mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body())
+
+        response = await client.post(url=URL, headers=headers, json=_valid_body(stream=True))
+
+        events = _parse_sse(response.text)
+        identities = {(data["response"]["id"], data["response"]["model"]) for _, data in events if "response" in data}
+        assert len(identities) == 1
+        response_id, model = identities.pop()
+        assert model == DEFAULT_MODEL_NAME
+        assert len(response_id) == 32
+        assert response_id != "resp_provider0001"
+
+    @respx.mock
+    async def test_streamed_request_charges_the_router_limits(self, client: AsyncClient, db_session, router_rate_limiter):
+        limits = {LimitType.RPM: 100, LimitType.RPD: 200, LimitType.TPM: 1000, LimitType.TPD: 2000}
+        router = await self._create_router(db_session)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in LimitType})
+        await db_session.flush()
+        uncached_usage = {"input_tokens": 32, "output_tokens": 12, "total_tokens": 44}  # cached tokens are discounted by the limiter
+        mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body(usage=uncached_usage))
+
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body(stream=True))
+
+        assert response.status_code == 200, response.text
+        total_tokens = _parse_sse(response.text)[-1][1]["response"]["usage"]["total_tokens"]
+        state = await router_rate_limiter.get_rate_limit_state(
+            user_id=self.user.id,
+            router_policy=PlanPolicy(router_id=router.id, **{limit_type.value: value for limit_type, value in limits.items()}),
+        )
+        assert state.rpm.remaining == limits[LimitType.RPM] - 1
+        assert state.tpm.remaining == limits[LimitType.TPM] - total_tokens
+
+    @respx.mock
+    async def test_streamed_provider_error_is_forwarded_with_its_status(self, client: AsyncClient, db_session):
+        admin_key = await create_key(db_session, name="admin_responses_stream_error_key", user=self.router_owner)
+        await self._create_router(db_session)
+        mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body='{"detail": "bad request"}', status_code=400)
+
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=True))
+
+        assert response.status_code == 400, response.text
+
+    async def test_null_stream_is_treated_as_non_streamed(self, client: AsyncClient, db_session):
+        admin_key = await create_key(db_session, name="admin_responses_null_stream_key", user=self.router_owner)
+        await self._create_router(db_session)
+
+        with respx.mock:
+            mock_responses_responses(
+                respx_mock=respx,
+                provider_type=ProviderType.VLLM,
+                body=VllmResponsesResponseFactory(),
+                status_code=VllmResponsesResponseFactory._status_code,
+            )
+            response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=None))
+
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"].startswith("application/json")
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
