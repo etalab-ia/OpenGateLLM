@@ -11,6 +11,7 @@ from api.domain.auth import AuthSsoSessionValidator
 from api.domain.authorization import AuthorizationClient
 from api.domain.key import KeyEncoder, KeyRepository
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelQuery, ModelTokenizer
+from api.domain.monitoring import MonitoringAuthorization
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.plan import PlanAuthorization
 from api.domain.project import ProjectAuthorization, ProjectRepository
@@ -34,6 +35,7 @@ from api.infrastructure.jwt import JwtKeyEncoder
 from api.infrastructure.langfuse import LangfuseRequestTracer
 from api.infrastructure.openfga import (
     OpenFgaAuthorizationClient,
+    OpenFgaMonitoringAuthorization,
     OpenFgaPlanAuthorization,
     OpenFgaProviderAuthorization,
     OpenFgaRoleAuthorization,
@@ -227,6 +229,10 @@ def _get_plan_authorization(openfga_client: OpenFgaAuthorizationClient = Depends
 
 def _get_role_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> RoleAuthorization:
     return OpenFgaRoleAuthorization(openfga_client=openfga_client)
+
+
+def _get_monitoring_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> MonitoringAuthorization:
+    return OpenFgaMonitoringAuthorization(openfga_client=openfga_client)
 
 
 # repositories
