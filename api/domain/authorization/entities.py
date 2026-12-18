@@ -46,6 +46,7 @@ class PlatformRelation(StrEnum):
 
 class OrganizationRelation(StrEnum):
     PLATFORM = "platform"
+    ADMIN = "admin"
     USER = "user"
     CAN_READ = "can_read"
     CAN_UPDATE = "can_update"
