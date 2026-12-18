@@ -24,3 +24,9 @@ class UserCannotReadProjectsError:
 @dataclass
 class UserCannotDeleteProjectError:
     user_id: int
+
+
+@dataclass
+class ProjectUserAlreadyExistsError:
+    project_id: int
+    user_id: int

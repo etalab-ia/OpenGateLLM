@@ -1,0 +1,17 @@
+from abc import ABC, abstractmethod
+
+from api.domain.project.entities import ProjectUser, ProjectUserPage, ProjectUserRole
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
+from api.domain.user.errors import UserNotFoundError
+
+
+class ProjectUserRepository(ABC):
+    @abstractmethod
+    async def add_project_user(
+        self, project_id: int, user_id: int, role: ProjectUserRole
+    ) -> ProjectUser | ProjectNotFoundError | UserNotFoundError | ProjectUserAlreadyExistsError:
+        pass
+
+    @abstractmethod
+    async def get_project_users_page(self, project_id: int, limit: int, offset: int) -> ProjectUserPage:
+        pass
