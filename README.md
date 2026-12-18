@@ -93,8 +93,9 @@
 | api/domain/plan/errors.py                                                                                       |       19 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/project/\_projectauthorization.py                                                                    |       26 |        8 |        0 |        0 |     69.23% |7, 11, 15, 19, 23, 27, 31, 35 |
 | api/domain/project/\_projectrepository.py                                                                       |       21 |        5 |        0 |        0 |     76.19% |12, 16, 20, 24, 28 |
-| api/domain/project/entities.py                                                                                  |       14 |        0 |        0 |        0 |    100.00% |           |
-| api/domain/project/errors.py                                                                                    |       11 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/project/\_projectuserrepository.py                                                                   |       11 |        2 |        0 |        0 |     81.82% |    13, 17 |
+| api/domain/project/entities.py                                                                                  |       15 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/project/errors.py                                                                                    |       13 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/provider/\_providerauthorization.py                                                                  |        8 |        2 |        0 |        0 |     75.00% |     7, 11 |
 | api/domain/provider/\_providerclient.py                                                                         |       16 |        2 |        0 |        0 |     87.50% |    29, 33 |
 | api/domain/provider/\_providerrepository.py                                                                     |       23 |        6 |        0 |        0 |     73.91% |26, 30, 34, 45, 49, 53 |
@@ -247,6 +248,7 @@
 | api/infrastructure/postgres/\_postgrespermissionrepository.py                                                   |       24 |        0 |        4 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_postgresplanrepository.py                                                         |      108 |        3 |       28 |        4 |     94.85% |87, 115, 130-\>133, 138 |
 | api/infrastructure/postgres/\_postgresprojectrepository.py                                                      |       46 |        1 |        6 |        1 |     96.15% |        25 |
+| api/infrastructure/postgres/\_postgresprojectuserrepository.py                                                  |       32 |        1 |        6 |        1 |     94.74% |        30 |
 | api/infrastructure/postgres/\_postgresproviderrepository.py                                                     |       64 |        2 |       10 |        2 |     94.59% |   42, 119 |
 | api/infrastructure/postgres/\_postgresrolesrepository.py                                                        |       80 |        2 |       14 |        3 |     94.68% |75, 136-\>139, 144 |
 | api/infrastructure/postgres/\_postgresrouterrepository.py                                                       |      117 |        2 |       24 |        3 |     96.45% |171, 189-\>192, 228 |
@@ -325,7 +327,7 @@
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       69 |        2 |       22 |        1 |     96.70% |     52-54 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **10059** |  **538** | **1868** |  **219** | **93.03%** |           |
+| **TOTAL**                                                                                                       | **10105** |  **541** | **1874** |  **220** | **93.03%** |           |
 
 
 ## Setup coverage badge
