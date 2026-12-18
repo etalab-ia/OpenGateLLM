@@ -14,10 +14,12 @@ from api.domain.provider.errors import (
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.domain.user.views import AuthenticatedUserView
+from api.infrastructure.fastapi._streamingresponsewithstatuscode import StreamingResponseWithStatusCode
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.decorators import cancel_on_disconnect
 from api.infrastructure.fastapi.dependencies import get_authenticated_key, get_authenticated_user
 from api.infrastructure.fastapi.documentation import get_documentation_responses
+from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
 from api.infrastructure.fastapi.endpoints.exceptions import (
     ModelIsTooBusyExceptionHTTPException,
     ModelNotFoundHTTPException,
@@ -30,6 +32,7 @@ from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.responses import CreateResponsesBody, ResponsesResponse
 from api.use_cases.responses import (
     CreateResponsesCommand,
+    CreateResponsesStreamUseCaseSuccess,
     CreateResponsesUseCase,
     CreateResponsesUseCaseSuccess,
 )
@@ -59,12 +62,14 @@ async def create_responses(
     create_responses_use_case: CreateResponsesUseCase = Depends(create_responses_use_case_factory),
     authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
     authenticated_key: Key = Depends(get_authenticated_key),
-) -> JSONResponse:
+) -> JSONResponse | StreamingResponseWithStatusCode:
     """Creates a model response for the responses endpoint."""
     command = CreateResponsesCommand(payload=body.model_dump(), authenticated_user=authenticated_user, authenticated_key=authenticated_key)
     result = await create_responses_use_case.execute(command)
 
     match result:
+        case CreateResponsesStreamUseCaseSuccess(chunks=chunks, headers=headers):
+            return StreamingResponseWithStatusCode(content=_as_stream_chunks(chunks), media_type="text/event-stream", headers=headers)
         case CreateResponsesUseCaseSuccess(data=data, headers=headers):
             response = ResponsesResponse.model_validate(data, from_attributes=True)
             return JSONResponse(content=response.model_dump(mode="json"), status_code=200, headers=headers)
