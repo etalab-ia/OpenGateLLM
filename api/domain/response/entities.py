@@ -81,7 +81,7 @@ class ResponsesChunk:
     @staticmethod
     def build_usage_chunk(last_chunk: dict, request_id: str, model: str, usage: Usage) -> dict:
         response = last_chunk.get("response") or {}
-        output = last_chunk.get("output") or {}
+
         # same shape as ResponsesUsage: the OpenAI names clients read, next to the gateway's tokens, cost and impacts
         response_usage = {
             **usage.model_dump(),
@@ -93,7 +93,7 @@ class ResponsesChunk:
 
         return {
             **last_chunk,
-            "response": {**response, "id": request_id, "output": {**output, "id": request_id}, "model": model, "usage": response_usage},
+            "response": {**response, "id": request_id, "model": model, "usage": response_usage},
         }
 
 
@@ -132,10 +132,6 @@ class ResponsesStreamReader(BaseModel):
         # clients read the id and the model of the response, which the provider names its own way
         if isinstance(chunk.get("response"), dict):
             chunk["response"] = {**chunk["response"], "id": self.request_id, "model": self.model}
-        if chunk.get("item_id"):
-            chunk = {**chunk, "item_id": self.request_id}
-        if chunk.get("item"):
-            chunk["item"] = {**chunk["item"], "id": self.request_id}
 
         self.last_delivered_chunk = chunk
         if event_type in _TERMINAL_EVENT_TYPES:
