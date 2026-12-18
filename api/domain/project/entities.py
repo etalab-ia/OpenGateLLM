@@ -27,3 +27,10 @@ ProjectPage = EntitiesPage["Project"]
 class ProjectUserRole(StrEnum):
     ADMIN = "admin"
     USER = "user"
+
+
+class ProjectUser(BaseModel):
+    project_id: int
+    user_id: int
+    role: ProjectUserRole
+    created: UtcDatetime
