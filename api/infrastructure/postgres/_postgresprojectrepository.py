@@ -33,6 +33,12 @@ class PostgresProjectRepository(ProjectRepository):
 
         return Project.model_validate(row, from_attributes=True)
 
+    async def get_default_project(self, organization_id: int) -> Project:
+        statement = select(ProjectTable).where(ProjectTable.organization_id == organization_id, ProjectTable.default)
+        row = (await self.postgres_session.execute(statement)).scalar_one()
+
+        return Project.model_validate(row, from_attributes=True)
+
     async def get_projects(self, organization_id: int) -> list[Project]:
         statement = select(ProjectTable).where(ProjectTable.organization_id == organization_id).order_by(ProjectTable.id)
         rows = await self.postgres_session.scalars(statement)

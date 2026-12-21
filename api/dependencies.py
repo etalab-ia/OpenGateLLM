@@ -635,6 +635,7 @@ def create_user_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     user_authorization: UserAuthorization = Depends(_get_user_authorization),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> CreateUserUseCase:
     return CreateUserUseCase(
         user_repository=_user_repository(postgres_session),
@@ -642,6 +643,9 @@ def create_user_use_case_factory(
         user_password_encoder=_user_password_encoder(),
         user_authorization=user_authorization,
         organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 

@@ -79,6 +79,24 @@ class TestGetProjectById:
 
 
 @pytest.mark.asyncio(loop_scope="session")
+class TestGetDefaultProject:
+    async def test_should_return_the_default_project_of_the_organization(self, repository, db_session):
+        # Arrange
+        organization = OrganizationSQLFactory()
+        ProjectSQLFactory(organization=organization)
+        default_project = ProjectSQLFactory(organization=organization, default=True)
+        ProjectSQLFactory(default=True)
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_default_project(organization_id=organization.id)
+
+        # Assert
+        assert result.id == default_project.id
+        assert result.default is True
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestGetProjects:
     async def test_should_return_only_the_projects_of_the_organization(self, repository, db_session):
         # Arrange

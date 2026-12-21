@@ -183,6 +183,14 @@ class ProjectIsDefaultHTTPException(HTTPException):
         )
 
 
+class ProjectUserAlreadyExistsHTTPException(HTTPException):
+    status_code = 409
+    detail = "User {user_id} is already in project {project_id}."
+
+    def __init__(self, project_id: int, user_id: int) -> None:
+        super().__init__(status_code=self.status_code, detail=f"User {user_id} is already in project {project_id}.")
+
+
 class ProjectNotFoundHTTPException(HTTPException):
     status_code = 404
     detail = "Project {project_id} not found."
