@@ -92,9 +92,9 @@
 | api/domain/plan/\_planrepository.py                                                                             |       24 |        6 |        0 |        0 |     75.00% |12, 16, 20, 24, 28, 38 |
 | api/domain/plan/entities.py                                                                                     |       23 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/plan/errors.py                                                                                       |       19 |        0 |        0 |        0 |    100.00% |           |
-| api/domain/project/\_projectauthorization.py                                                                    |       26 |        8 |        0 |        0 |     69.23% |7, 11, 15, 19, 23, 27, 31, 35 |
+| api/domain/project/\_projectauthorization.py                                                                    |       32 |       10 |        0 |        0 |     68.75% |7, 11, 15, 19, 23, 27, 31, 35, 39, 43 |
 | api/domain/project/\_projectrepository.py                                                                       |       24 |        6 |        0 |        0 |     75.00% |12, 16, 20, 24, 28, 32 |
-| api/domain/project/\_projectuserrepository.py                                                                   |       11 |        2 |        0 |        0 |     81.82% |    13, 17 |
+| api/domain/project/\_projectuserrepository.py                                                                   |       14 |        3 |        0 |        0 |     78.57% |13, 17, 21 |
 | api/domain/project/entities.py                                                                                  |       15 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/project/errors.py                                                                                    |       15 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/provider/\_providerauthorization.py                                                                  |        8 |        2 |        0 |        0 |     75.00% |     7, 11 |
@@ -235,7 +235,7 @@
 | api/infrastructure/openfga/\_openfgabootstrapauthorization.py                                                   |       22 |        0 |        4 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaorganizationauthorization.py                                                |       51 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaplanauthorization.py                                                        |       26 |        0 |        0 |        0 |    100.00% |           |
-| api/infrastructure/openfga/\_openfgaprojectauthorization.py                                                     |       42 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/openfga/\_openfgaprojectauthorization.py                                                     |       52 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaroleauthorization.py                                                        |       26 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgarouterauthorization.py                                                      |       26 |        0 |        0 |        0 |    100.00% |           |
@@ -249,7 +249,7 @@
 | api/infrastructure/postgres/\_postgrespermissionrepository.py                                                   |       24 |        0 |        4 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_postgresplanrepository.py                                                         |      108 |        3 |       28 |        4 |     94.85% |87, 115, 130-\>133, 138 |
 | api/infrastructure/postgres/\_postgresprojectrepository.py                                                      |       50 |        1 |        6 |        1 |     96.43% |        25 |
-| api/infrastructure/postgres/\_postgresprojectuserrepository.py                                                  |       32 |        1 |        6 |        1 |     94.74% |        30 |
+| api/infrastructure/postgres/\_postgresprojectuserrepository.py                                                  |       38 |        1 |        6 |        1 |     95.45% |        31 |
 | api/infrastructure/postgres/\_postgresproviderrepository.py                                                     |       64 |        2 |       10 |        2 |     94.59% |   42, 119 |
 | api/infrastructure/postgres/\_postgresrolesrepository.py                                                        |       80 |        2 |       14 |        3 |     94.68% |75, 136-\>139, 144 |
 | api/infrastructure/postgres/\_postgresrouterrepository.py                                                       |      117 |        2 |       24 |        3 |     96.45% |171, 189-\>192, 228 |
@@ -307,7 +307,7 @@
 | api/use\_cases/admin/users/\_deleteuserusecase.py                                                               |       31 |        0 |       10 |        1 |     97.56% | 46-\>exit |
 | api/use\_cases/admin/users/\_getoneuserusecase.py                                                               |       23 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/admin/users/\_getusersusecase.py                                                                 |       27 |        0 |        2 |        0 |    100.00% |           |
-| api/use\_cases/admin/users/\_updateuserusecase.py                                                               |       92 |        3 |       34 |        5 |     93.65% |85-\>88, 102, 103-\>106, 154, 159 |
+| api/use\_cases/admin/users/\_updateuserusecase.py                                                               |       99 |        3 |       40 |        6 |     93.53% |85-\>88, 102, 103-\>106, 151-\>147, 163, 168 |
 | api/use\_cases/audio/\_createaudiotranscriptionsusecase.py                                                      |       38 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authloginusecase.py                                                                       |       33 |        0 |        6 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authssologinusecase.py                                                                    |       93 |        0 |       22 |        2 |     98.26% |138-\>160, 143-\>160 |
@@ -330,7 +330,7 @@
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       69 |        2 |       22 |        1 |     96.70% |     52-54 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **10268** |  **545** | **1910** |  **223** | **93.09%** |           |
+| **TOTAL**                                                                                                       | **10300** |  **548** | **1916** |  **224** | **93.07%** |           |
 
 
 ## Setup coverage badge
