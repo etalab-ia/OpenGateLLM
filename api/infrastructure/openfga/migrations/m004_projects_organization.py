@@ -10,7 +10,7 @@ ORGANIZATION_RELATION = "organization"
 _PROJECT_ORGANIZATIONS = """
     SELECT id, organization_id
     FROM project
-    ORDER BY 1
+    ORDER BY id
 """
 
 

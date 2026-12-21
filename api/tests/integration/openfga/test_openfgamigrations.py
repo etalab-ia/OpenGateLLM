@@ -5,14 +5,16 @@ from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
 
+from api.domain.project.entities import ProjectUserRole
 from api.infrastructure.openfga.migrations import (
     OpenFgaMigrationClient,
     m001_platform_admins,
     m002_organizations_platform,
     m003_organizations_users,
     m004_projects_organization,
+    m005_project_users,
 )
-from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
 from api.tests.integration.openfgafixtures import TEST_OPENFGA_API_TOKEN, TEST_OPENFGA_URL
 
 
@@ -227,4 +229,52 @@ async def test_should_link_no_project_when_dry_run(db_session, postgres_connecti
 
     # Assert
     assert report == {"projects_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_write_the_relation_of_each_project_user(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    admin = ProjectUserSQLFactory(role=ProjectUserRole.ADMIN)
+    user = ProjectUserSQLFactory(project=admin.project, role=ProjectUserRole.USER)
+    await db_session.flush()
+
+    # Act
+    report = await m005_project_users.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"project_users_found": 2, "granted": 2, "already_granted": 0}
+    assert sorted(await read_stored_relations(openfga_client)) == sorted(
+        [(f"user:{admin.user_id}", "admin", f"project:{admin.project_id}"), (f"user:{user.user_id}", "user", f"project:{user.project_id}")]
+    )
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_skip_the_project_user_when_already_written(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    project_user = ProjectUserSQLFactory(role=ProjectUserRole.USER)
+    await db_session.flush()
+    await openfga_client.write_tuples(
+        [ClientTuple(user=f"user:{project_user.user_id}", relation="user", object=f"project:{project_user.project_id}")]
+    )
+
+    # Act
+    report = await m005_project_users.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"project_users_found": 1, "granted": 0, "already_granted": 1}
+    assert await read_stored_relations(openfga_client) == [(f"user:{project_user.user_id}", "user", f"project:{project_user.project_id}")]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_write_no_project_user_when_dry_run(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    ProjectUserSQLFactory()
+    await db_session.flush()
+
+    # Act
+    report = await m005_project_users.run(connection=postgres_connection, openfga=migration_client, dry_run=True)
+
+    # Assert
+    assert report == {"project_users_found": 1, "granted": 1, "already_granted": 0}
     assert await read_stored_relations(openfga_client) == []

@@ -180,7 +180,7 @@ class Organization(Base):
     created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
     updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
 
-    user: Mapped["User"] = relationship(back_populates="organization", passive_deletes=True)
+    user: Mapped[list["User"]] = relationship(back_populates="organization", passive_deletes=True)
 
 
 class Project(Base):

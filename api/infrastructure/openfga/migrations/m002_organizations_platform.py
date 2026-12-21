@@ -11,7 +11,7 @@ PLATFORM_RELATION = "platform"
 _ORGANIZATION_IDS = """
     SELECT id
     FROM organization
-    ORDER BY 1
+    ORDER BY id
 """
 
 
