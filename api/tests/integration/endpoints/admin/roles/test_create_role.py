@@ -51,7 +51,7 @@ class TestCreateRole:
         # Act
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(limits=[{"router_id": 1, "type": "tpm", "value": 10}]),
         )
 

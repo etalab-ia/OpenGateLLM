@@ -77,7 +77,7 @@ class TestCreateUser:
         # Act
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id, priority=priority),
         )
 
@@ -90,7 +90,7 @@ class TestCreateUser:
         # Act
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=1, priority=priority),
         )
 
@@ -185,7 +185,7 @@ class TestCreateUser:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.token.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=body,
         )
 

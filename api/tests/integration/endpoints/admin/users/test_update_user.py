@@ -100,7 +100,7 @@ class TestUpdateUser:
         # Act
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(priority=priority),
         )
 

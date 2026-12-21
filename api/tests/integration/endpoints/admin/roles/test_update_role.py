@@ -57,7 +57,7 @@ class TestUpdateRole:
         # Act
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(limits=[{"router_id": 1, "type": "rpm", "value": 10}]),
         )
 
