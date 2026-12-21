@@ -1,7 +1,7 @@
 """Rename Token to Key
 
 Revision ID: 3106f9c56770
-Revises: c3f1a7d2e9b4
+Revises: 84c98f153def
 Create Date: 2026-12-09 10:53:39.977625
 
 """
