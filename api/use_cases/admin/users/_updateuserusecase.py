@@ -126,6 +126,9 @@ class UpdateUserUseCase:
 
         is_moved = existing_user.organization_id != user.organization_id
         if is_moved:
+            removed_project_users = await self.project_user_repository.remove_user_from_organization_projects(
+                user_id=user.id, organization_id=existing_user.organization_id
+            )
             default_project = await self.project_repository.get_default_project(organization_id=user.organization_id)
             result = await self.project_user_repository.add_project_user(project_id=default_project.id, user_id=user.id, role=ProjectUserRole.USER)
             match result:
@@ -141,6 +144,12 @@ class UpdateUserUseCase:
         if is_moved:
             await self.organization_authorization.remove_organization_user(organization_id=existing_user.organization_id, user_id=user.id)
             await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
+            for removed_project_user in removed_project_users:
+                match removed_project_user.role:
+                    case ProjectUserRole.ADMIN:
+                        await self.project_authorization.remove_project_admin(project_id=removed_project_user.project_id, user_id=user.id)
+                    case ProjectUserRole.USER:
+                        await self.project_authorization.remove_project_user(project_id=removed_project_user.project_id, user_id=user.id)
             await self.project_authorization.add_project_user(project_id=default_project.id, user_id=user.id)
         return UpdateUserUseCaseSuccess(user)
 
