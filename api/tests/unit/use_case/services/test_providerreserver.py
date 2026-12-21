@@ -269,6 +269,22 @@ class TestReserve:
         provider_reserver.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
 
     @pytest.mark.asyncio
+    async def test_should_leave_the_queue_when_the_request_is_cancelled_while_joining_it(self, provider_reserver):
+        # Arrange
+        provider_with_limit = ProviderFactory(id=1, qos_limit=1)
+        router = RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=3)
+        provider_reserver.router_concurrency_limiter.read_loads.return_value = ProviderLoads(load_by_provider_id={1: 1})
+        provider_reserver.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
+        provider_reserver.router_waiting_queue.join_queue.side_effect = asyncio.CancelledError()
+
+        # Act
+        with pytest.raises(asyncio.CancelledError):
+            await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+
+        # Assert
+        provider_reserver.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
+
+    @pytest.mark.asyncio
     async def test_should_refuse_without_joining_the_queue_when_the_router_rejects_at_once(self, provider_reserver, mock_random_generator):
         # Arrange
         provider_with_limit = ProviderFactory(id=1, qos_limit=1)

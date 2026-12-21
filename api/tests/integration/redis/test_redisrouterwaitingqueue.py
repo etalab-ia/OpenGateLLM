@@ -38,6 +38,22 @@ class TestRedisRouterWaitingQueue:
         assert await read_queue(router) == ["next-request"]
         assert await redis_client.zrange(router_waiting_queue.expiry_key(router.id), 0, -1) == [b"next-request"]
 
+    async def test_leave_queue_should_remove_the_place_when_the_client_disconnects_at_any_moment(
+        self, router_waiting_queue, read_queue, client_disconnecting
+    ):
+        # ARRANGE
+        router = RouterFactory(id=1)
+
+        # ACT
+        async with client_disconnecting():
+            try:
+                await router_waiting_queue.join_queue(request_id="request-1", router=router)
+            finally:
+                await router_waiting_queue.leave_queue(request_id="request-1", router=router)
+
+        # ASSERT
+        assert await read_queue(router) == []
+
     async def test_join_queue_should_log_a_warning_without_raising_when_redis_is_unreachable(self, router_waiting_queue, monkeypatch, caplog):
         # ARRANGE
         monkeypatch.setattr(router_waiting_queue, "_join_queue_script", AsyncMock(side_effect=RedisError("unavailable")))

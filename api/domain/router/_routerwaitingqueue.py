@@ -14,7 +14,7 @@ class RouterWaitingQueue(ABC):
 
     @abstractmethod
     async def leave_queue(self, request_id: str, router: Router) -> None:
-        pass
+        """Free the place of the request, even when the request is cancelled. Without effect when it holds none."""
 
     @abstractmethod
     async def wait_for_capacity(self, seconds: float) -> None:
