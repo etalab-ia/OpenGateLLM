@@ -241,6 +241,8 @@ async def delete_user(
             PlanNotFoundHTTPException,
             OrganizationNotFoundHTTPException,
             InvalidCurrentPasswordHTTPException,
+            ProjectNotFoundHTTPException,
+            ProjectUserAlreadyExistsHTTPException,
             UnauthorizedActionHTTPException,
         ]
     ),
@@ -282,5 +284,9 @@ async def update_user(
             raise InvalidCurrentPasswordHTTPException()
         case UserCannotUpdateUserError(user_id=authenticated_user_id):
             raise UnauthorizedActionHTTPException(authenticated_user_id)
+        case ProjectNotFoundError(id=project_id):
+            raise ProjectNotFoundHTTPException(project_id)
+        case ProjectUserAlreadyExistsError(project_id=project_id, user_id=user_id):
+            raise ProjectUserAlreadyExistsHTTPException(project_id=project_id, user_id=user_id)
         case _ as unreachable:
             assert_never(unreachable)

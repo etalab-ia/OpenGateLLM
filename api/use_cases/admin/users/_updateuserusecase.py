@@ -6,6 +6,9 @@ from api.domain import UtcDatetime
 from api.domain.organization import OrganizationAuthorization
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import ProjectUser, ProjectUserRole
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
@@ -43,6 +46,8 @@ type UpdateUserUseCaseResult = (
     | OrganizationNotFoundError
     | IncorrectCurrentPasswordError
     | UserCannotUpdateUserError
+    | ProjectNotFoundError
+    | ProjectUserAlreadyExistsError
 )
 
 
@@ -54,12 +59,18 @@ class UpdateUserUseCase:
         user_password_encoder: UserPasswordEncoder,
         user_authorization: UserAuthorization,
         organization_authorization: OrganizationAuthorization,
+        project_repository: ProjectRepository,
+        project_user_repository: ProjectUserRepository,
+        project_authorization: ProjectAuthorization,
     ):
         self.user_repository = user_repository
         self.role_repository = role_repository
         self.user_password_encoder = user_password_encoder
         self.user_authorization = user_authorization
         self.organization_authorization = organization_authorization
+        self.project_repository = project_repository
+        self.project_user_repository = project_user_repository
+        self.project_authorization = project_authorization
 
     async def execute(self, command: UpdateUserCommand) -> UpdateUserUseCaseResult:
         is_authorized = await self.user_authorization.can_update_user(user_id=command.authenticated_user_id, target_user_id=command.user_id)
@@ -109,16 +120,29 @@ class UpdateUserUseCase:
 
         match result:
             case User() as user:
-                if is_admin and not was_admin:
-                    await self.user_authorization.grant_platform_admin(user_id=user.id)
-                if was_admin and not is_admin:
-                    await self.user_authorization.revoke_platform_admin(user_id=user.id)
-                if existing_user.organization_id != user.organization_id:
-                    await self.organization_authorization.remove_organization_user(organization_id=existing_user.organization_id, user_id=user.id)
-                    await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
-                return UpdateUserUseCaseSuccess(user)
+                pass
             case error:
                 return error
+
+        is_moved = existing_user.organization_id != user.organization_id
+        if is_moved:
+            default_project = await self.project_repository.get_default_project(organization_id=user.organization_id)
+            result = await self.project_user_repository.add_project_user(project_id=default_project.id, user_id=user.id, role=ProjectUserRole.USER)
+            match result:
+                case ProjectUser():
+                    pass
+                case error:
+                    return error
+
+        if is_admin and not was_admin:
+            await self.user_authorization.grant_platform_admin(user_id=user.id)
+        if was_admin and not is_admin:
+            await self.user_authorization.revoke_platform_admin(user_id=user.id)
+        if is_moved:
+            await self.organization_authorization.remove_organization_user(organization_id=existing_user.organization_id, user_id=user.id)
+            await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
+            await self.project_authorization.add_project_user(project_id=default_project.id, user_id=user.id)
+        return UpdateUserUseCaseSuccess(user)
 
     async def _get_admin_status(self, previous_role_id: int, new_role_id: int) -> tuple[bool, bool] | RoleNotFoundError:
         if previous_role_id == new_role_id:
