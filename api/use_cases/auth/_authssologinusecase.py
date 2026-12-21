@@ -9,7 +9,9 @@ from api.domain.key.entities import SYSTEM_PLAYGROUND_KEY_NAME, Key
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
-from api.domain.project import ProjectAuthorization, ProjectRepository
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import ProjectUser, ProjectUserRole
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role import RoleRepository
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserRepository
@@ -41,6 +43,8 @@ type AuthSsoLoginUseCaseResult = (
     | UserAlreadyExistsError
     | UserNotFoundError
     | SSOAccessDeniedError
+    | ProjectNotFoundError
+    | ProjectUserAlreadyExistsError
 )
 
 
@@ -55,6 +59,7 @@ class AuthSsoLoginUseCase:
         organization_authorization: OrganizationAuthorization,
         project_repository: ProjectRepository,
         project_authorization: ProjectAuthorization,
+        project_user_repository: ProjectUserRepository,
         auth_login_type: Literal["password", "oidc"],
         auth_sso_default_role_id: int,
         auth_sso_default_organization_id: int,
@@ -68,6 +73,7 @@ class AuthSsoLoginUseCase:
         self.organization_authorization = organization_authorization
         self.project_repository = project_repository
         self.project_authorization = project_authorization
+        self.project_user_repository = project_user_repository
 
         self.auth_login_type = auth_login_type
         self.auth_sso_default_role_id = auth_sso_default_role_id
@@ -153,7 +159,18 @@ class AuthSsoLoginUseCase:
                         )
                         match result:
                             case User() as user:
+                                pass
+                            case error:
+                                return error
+
+                        default_project = await self.project_repository.get_default_project(organization_id=user.organization_id)
+                        result = await self.project_user_repository.add_project_user(
+                            project_id=default_project.id, user_id=user.id, role=ProjectUserRole.USER
+                        )
+                        match result:
+                            case ProjectUser():
                                 await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
+                                await self.project_authorization.add_project_user(project_id=default_project.id, user_id=user.id)
                             case error:
                                 return error
 
@@ -183,11 +200,22 @@ class AuthSsoLoginUseCase:
             result = await self.user_repository.update_user(user=user)
             match result:
                 case User() as user:
-                    if previous_organization_id != user.organization_id:
-                        await self.organization_authorization.remove_organization_user(organization_id=previous_organization_id, user_id=user.id)
-                        await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
+                    pass
                 case error:
                     return error
+
+            if previous_organization_id != user.organization_id:
+                default_project = await self.project_repository.get_default_project(organization_id=user.organization_id)
+                result = await self.project_user_repository.add_project_user(
+                    project_id=default_project.id, user_id=user.id, role=ProjectUserRole.USER
+                )
+                match result:
+                    case ProjectUser():
+                        await self.organization_authorization.remove_organization_user(organization_id=previous_organization_id, user_id=user.id)
+                        await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
+                        await self.project_authorization.add_project_user(project_id=default_project.id, user_id=user.id)
+                    case error:
+                        return error
 
         expires = datetime.fromtimestamp(timestamp=command.exp, tz=UTC)
         key = await self.key_repository.upsert_key(user_id=user.id, name=SYSTEM_PLAYGROUND_KEY_NAME, expire=expires)

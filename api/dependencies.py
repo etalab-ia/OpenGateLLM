@@ -378,6 +378,7 @@ def auth_sso_login_use_case_factory(
         organization_authorization=organization_authorization,
         project_repository=_project_repository(session=postgres_session),
         project_authorization=project_authorization,
+        project_user_repository=_project_user_repository(session=postgres_session),
         auth_login_type=configuration.settings.auth_login_type,
         auth_sso_default_role_id=configuration.settings.auth_sso_default_role_id,
         auth_sso_default_organization_id=configuration.settings.auth_sso_default_organization_id,
