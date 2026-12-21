@@ -7,6 +7,9 @@ import pytest
 from api.domain.organization import OrganizationAuthorization
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import Project, ProjectUser, ProjectUserRole
+from api.domain.project.errors import ProjectUserAlreadyExistsError
 from api.domain.role import RoleRepository
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
@@ -15,6 +18,8 @@ from api.domain.user.entities import UserPriority
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserCannotUpdateUserError, UserNotFoundError
 from api.tests.unit.use_case.factories import RoleFactory, UserFactory
 from api.use_cases.admin.users import UpdateUserCommand, UpdateUserUseCase, UpdateUserUseCaseSuccess
+
+NEW_DEFAULT_PROJECT_ID = 3
 
 
 @pytest.fixture
@@ -50,13 +55,53 @@ def mock_organization_authorization():
 
 
 @pytest.fixture
-def use_case(mock_user_repository, mock_role_repository, mock_user_password_encoder, mock_user_authorization, mock_organization_authorization):
+def mock_project_repository():
+    repository = create_autospec(ProjectRepository, instance=True, spec_set=True)
+    repository.get_default_project.side_effect = lambda organization_id: Project(
+        id=NEW_DEFAULT_PROJECT_ID,
+        name="Default project",
+        organization_id=organization_id,
+        default=True,
+        created=datetime(2030, 1, 1, tzinfo=UTC),
+        updated=datetime(2030, 1, 1, tzinfo=UTC),
+    )
+    return repository
+
+
+@pytest.fixture
+def mock_project_user_repository():
+    repository = create_autospec(ProjectUserRepository, instance=True, spec_set=True)
+    repository.add_project_user.side_effect = lambda project_id, user_id, role: ProjectUser(
+        project_id=project_id, user_id=user_id, role=role, created=datetime(2030, 1, 1, tzinfo=UTC)
+    )
+    return repository
+
+
+@pytest.fixture
+def mock_project_authorization():
+    return create_autospec(ProjectAuthorization, instance=True, spec_set=True)
+
+
+@pytest.fixture
+def use_case(
+    mock_user_repository,
+    mock_role_repository,
+    mock_user_password_encoder,
+    mock_user_authorization,
+    mock_organization_authorization,
+    mock_project_repository,
+    mock_project_user_repository,
+    mock_project_authorization,
+):
     return UpdateUserUseCase(
         user_repository=mock_user_repository,
         role_repository=mock_role_repository,
         user_password_encoder=mock_user_password_encoder,
         user_authorization=mock_user_authorization,
         organization_authorization=mock_organization_authorization,
+        project_repository=mock_project_repository,
+        project_user_repository=mock_project_user_repository,
+        project_authorization=mock_project_authorization,
     )
 
 
@@ -169,8 +214,15 @@ class TestUpdateUserUseCase:
         assert result.user.priority == UserPriority(3)
 
     @pytest.mark.asyncio
-    async def test_should_move_the_organization_user_tuple_to_the_new_organization_when_the_organization_changes(
-        self, use_case, mock_user_repository, mock_organization_authorization, sample_user
+    async def test_should_move_the_user_to_the_new_organization_and_its_default_project_when_the_organization_changes(
+        self,
+        use_case,
+        mock_user_repository,
+        mock_organization_authorization,
+        mock_project_repository,
+        mock_project_user_repository,
+        mock_project_authorization,
+        sample_user,
     ):
         # Arrange
         mock_user_repository.get_user_by_id.return_value = sample_user  # organization_id=7
@@ -183,10 +235,42 @@ class TestUpdateUserUseCase:
         assert isinstance(result, UpdateUserUseCaseSuccess)
         mock_organization_authorization.remove_organization_user.assert_awaited_once_with(organization_id=7, user_id=sample_user.id)
         mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=8, user_id=sample_user.id)
+        mock_project_repository.get_default_project.assert_awaited_once_with(organization_id=8)
+        mock_project_user_repository.add_project_user.assert_awaited_once_with(
+            project_id=NEW_DEFAULT_PROJECT_ID, user_id=sample_user.id, role=ProjectUserRole.USER
+        )
+        mock_project_authorization.add_project_user.assert_awaited_once_with(project_id=NEW_DEFAULT_PROJECT_ID, user_id=sample_user.id)
 
     @pytest.mark.asyncio
-    async def test_should_keep_the_organization_user_tuple_when_the_organization_does_not_change(
-        self, use_case, mock_user_repository, mock_organization_authorization, sample_user
+    async def test_should_return_project_user_already_exists_error_without_writing_any_relation_when_the_user_is_already_in_the_new_default_project(
+        self, use_case, mock_user_repository, mock_organization_authorization, mock_project_user_repository, mock_project_authorization, sample_user
+    ):
+        # Arrange
+        mock_user_repository.get_user_by_id.return_value = sample_user  # organization_id=7
+        mock_user_repository.update_user.side_effect = lambda user: user
+        mock_project_user_repository.add_project_user.side_effect = None
+        mock_project_user_repository.add_project_user.return_value = ProjectUserAlreadyExistsError(
+            project_id=NEW_DEFAULT_PROJECT_ID, user_id=sample_user.id
+        )
+
+        # Act
+        result = await use_case.execute(full_command(sample_user, organization_id=8))
+
+        # Assert
+        assert result == ProjectUserAlreadyExistsError(project_id=NEW_DEFAULT_PROJECT_ID, user_id=sample_user.id)
+        mock_organization_authorization.remove_organization_user.assert_not_awaited()
+        mock_organization_authorization.add_organization_user.assert_not_awaited()
+        mock_project_authorization.add_project_user.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_keep_the_organization_and_projects_when_the_organization_does_not_change(
+        self,
+        use_case,
+        mock_user_repository,
+        mock_organization_authorization,
+        mock_project_user_repository,
+        mock_project_authorization,
+        sample_user,
     ):
         # Arrange
         mock_user_repository.get_user_by_id.return_value = sample_user
@@ -199,6 +283,8 @@ class TestUpdateUserUseCase:
         assert isinstance(result, UpdateUserUseCaseSuccess)
         mock_organization_authorization.remove_organization_user.assert_not_awaited()
         mock_organization_authorization.add_organization_user.assert_not_awaited()
+        mock_project_user_repository.add_project_user.assert_not_awaited()
+        mock_project_authorization.add_project_user.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_keep_current_password_when_no_new_password(self, use_case, mock_user_repository, mock_user_password_encoder, sample_user):
