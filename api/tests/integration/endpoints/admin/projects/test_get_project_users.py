@@ -49,7 +49,7 @@ class TestGetProjectUsers:
 
         # Act
         response = await client.get(
-            url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {admin_key.token}"}, params={"offset": 0, "limit": 10}
+            url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {admin_key.value}"}, params={"offset": 0, "limit": 10}
         )
 
         # Assert
@@ -73,7 +73,7 @@ class TestGetProjectUsers:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text
@@ -113,7 +113,7 @@ class TestGetProjectUsersErrorMapping:
         mock_get_project_users_use_case.execute.return_value = use_case_result
 
         # Act
-        response = await client.get(url=_url(1, 999), headers={"Authorization": f"Bearer {admin_key.token}"})
+        response = await client.get(url=_url(1, 999), headers={"Authorization": f"Bearer {admin_key.value}"})
 
         # Assert
         assert response.status_code == expected_status

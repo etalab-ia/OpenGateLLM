@@ -29,7 +29,7 @@ class TestGetRole:
 
         response = await client.get(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -56,7 +56,7 @@ class TestGetRole:
 
         response = await client.get(
             url=f"{URL}/999",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status
@@ -70,7 +70,7 @@ class TestGetRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.get(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

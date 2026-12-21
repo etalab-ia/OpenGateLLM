@@ -48,7 +48,7 @@ class TestGetMyProjectUsers:
         await openfga_client.write_tuples([ClientTuple(user=f"user:{member.id}", relation="user", object=f"project:{project.id}")])
 
         # Act
-        response = await client.get(url=_url(project.id), headers={"Authorization": f"Bearer {member_key.token}"}, params={"offset": 0, "limit": 10})
+        response = await client.get(url=_url(project.id), headers={"Authorization": f"Bearer {member_key.value}"}, params={"offset": 0, "limit": 10})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -70,7 +70,7 @@ class TestGetMyProjectUsers:
         await db_session.flush()
 
         # Act
-        response = await client.get(url=_url(project.id), headers={"Authorization": f"Bearer {member_key.token}"})
+        response = await client.get(url=_url(project.id), headers={"Authorization": f"Bearer {member_key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text
@@ -101,7 +101,7 @@ class TestGetMyProjectUsersErrorMapping:
         mock_get_my_project_users_use_case.execute.return_value = UserCannotReadProjectUsersError(user_id=7)
 
         # Act
-        response = await client.get(url=_url(999), headers={"Authorization": f"Bearer {member_key.token}"})
+        response = await client.get(url=_url(999), headers={"Authorization": f"Bearer {member_key.value}"})
 
         # Assert
         assert response.status_code == 403

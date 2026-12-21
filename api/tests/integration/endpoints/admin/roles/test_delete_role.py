@@ -27,7 +27,7 @@ class TestDeleteRole:
 
         response = await client.delete(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -58,7 +58,7 @@ class TestDeleteRole:
 
         response = await client.delete(
             url=f"{URL}/999",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status
@@ -72,7 +72,7 @@ class TestDeleteRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.delete(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.delete(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

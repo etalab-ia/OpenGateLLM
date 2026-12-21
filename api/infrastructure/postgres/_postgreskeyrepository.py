@@ -9,7 +9,7 @@ from api.domain.key.entities import Key, KeyPage, KeyStatus
 from api.domain.key.errors import KeyNotFoundError
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
-from api.infrastructure.postgres.models import Token as KeyTable
+from api.infrastructure.postgres.models import Key as KeyTable
 
 
 class PostgresKeyRepository(KeyRepository):
@@ -23,7 +23,7 @@ class PostgresKeyRepository(KeyRepository):
             id=row.id,
             name=row.name,
             user_id=row.user_id,
-            value=value if value is not None else row.token,
+            value=value if value is not None else row.value,
             expires=row.expires,
             created=row.created,
             revoked=row.revoked,
@@ -77,14 +77,14 @@ class PostgresKeyRepository(KeyRepository):
             result = await self.postgres_session.execute(insert(KeyTable).values(user_id=user_id, name=name, expires=expire).returning(KeyTable))
             row = result.scalar_one()
         except IntegrityError as e:
-            if "token_user_id_fkey" in str(e.orig):
+            if "key_user_id_fkey" in str(e.orig):
                 return UserNotFoundError(id=user_id)
             raise
 
         value = self.key_encoder.encode_token(user_id=user_id, key_id=row.id, expires=expire)
         registered_value = f"{value[:8]}...{value[-8:]}"
 
-        await self.postgres_session.execute(update(KeyTable).values(token=registered_value).where(KeyTable.id == row.id))
+        await self.postgres_session.execute(update(KeyTable).values(value=registered_value).where(KeyTable.id == row.id))
 
         return self._row_to_key(row, value=value)
 
@@ -101,7 +101,7 @@ class PostgresKeyRepository(KeyRepository):
         value = self.key_encoder.encode_token(user_id=user_id, key_id=existing.id, expires=expire)
         registered_value = f"{value[:8]}...{value[-8:]}"
         result = await self.postgres_session.execute(
-            update(KeyTable).values(expires=expire, token=registered_value).where(KeyTable.id == existing.id).returning(KeyTable)
+            update(KeyTable).values(expires=expire, value=registered_value).where(KeyTable.id == existing.id).returning(KeyTable)
         )
         return self._row_to_key(result.scalar_one(), value=value)
 
