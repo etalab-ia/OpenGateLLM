@@ -93,7 +93,14 @@ from api.use_cases.ocr import CreateOCRUseCase
 from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectsUseCase, GetMyProjectUseCase, GetMyProjectUsersUseCase
 from api.use_cases.reranks import CreateRerankUseCase
 from api.use_cases.responses import CreateResponsesUseCase
-from api.use_cases.services import ProviderCapabilitiesProbe, ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
+from api.use_cases.services import (
+    ProviderCapabilitiesProbe,
+    ProviderRequestForwarder,
+    ProviderRequestStreamForwarder,
+    ProviderReserver,
+    RequestAdmitter,
+    UsageBiller,
+)
 from api.use_cases.usage import GetUsagesUseCase
 
 
@@ -344,6 +351,22 @@ def _provider_request_forwarder(
     )
 
 
+def _provider_request_stream_forwarder(
+    provider_client: ProviderClient,
+    provider_reserver: ProviderReserver,
+    request_admitter: RequestAdmitter,
+    usage_biller: UsageBiller,
+    usage_context: UsageContext,
+) -> ProviderRequestStreamForwarder:
+    return ProviderRequestStreamForwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+
+
 # audio use cases
 def create_audio_transcriptions_use_case_factory(
     postgres_session: AutocommitSession = Depends(get_autocommit_postgres_session),
@@ -415,13 +438,16 @@ def create_chat_completions_use_case_factory(
         usage_biller=usage_biller,
         usage_context=usage_context,
     )
-    return CreateChatCompletionsUseCase(
+    provider_request_stream_forwarder = _provider_request_stream_forwarder(
         provider_client=provider_client,
-        provider_request_forwarder=provider_request_forwarder,
         provider_reserver=provider_reserver,
         request_admitter=request_admitter,
         usage_biller=usage_biller,
         usage_context=usage_context,
+    )
+    return CreateChatCompletionsUseCase(
+        provider_request_forwarder=provider_request_forwarder,
+        provider_request_stream_forwarder=provider_request_stream_forwarder,
     )
 
 
@@ -1061,4 +1087,14 @@ def create_responses_use_case_factory(
         usage_biller=usage_biller,
         usage_context=usage_context,
     )
-    return CreateResponsesUseCase(provider_request_forwarder=provider_request_forwarder)
+    provider_request_stream_forwarder = _provider_request_stream_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateResponsesUseCase(
+        provider_request_forwarder=provider_request_forwarder,
+        provider_request_stream_forwarder=provider_request_stream_forwarder,
+    )
