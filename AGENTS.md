@@ -33,7 +33,7 @@ Reference implementations:
 | Full CRUD, paginated list    | `endpoints/admin/roles.py`, `endpoints/admin/routers.py`                                |
 | Read-only projection         | `endpoints/models.py` (`ModelQuery` + `ModelView`)                                      |
 | Model-forward (autocommit)   | embeddings, OCR, rerank, audio transcriptions                                           |
-| Model-forward with streaming | `endpoints/chat.py` + `api/use_cases/chat/`                                             |
+| Model-forward with streaming | `endpoints/chat.py` + `api/use_cases/chat/`, `endpoints/responses.py` + `api/use_cases/responses/` |
 | Self-service scoped to user  | `endpoints/keys.py` (admin key use cases with `user_id=authenticated_user.id`)          |
 
 ## Adding a feature
@@ -115,11 +115,14 @@ One file per operation. **Return domain errors, never raise them.** Branch on re
 @dataclass
 class VerbNounCommand: ...
 
+
 @dataclass
 class VerbNounUseCaseSuccess:
     entity: Entity
 
+
 type VerbNounUseCaseResult = VerbNounUseCaseSuccess | SomeError
+
 
 class VerbNounUseCase:
     async def execute(self, command: VerbNounCommand) -> VerbNounUseCaseResult:
@@ -172,6 +175,7 @@ Thin: build the command, call the use case, `match` the result, map errors to `*
 - A cut stream is billed on the delivered tokens. Each generator level closes the next explicitly (`aclosing`); never rely on a finalizer.
 - Usage saves and traces are logged on failure, never raised.
 - Every model-forward use case gets a `ForwardScenario` in `test_autocommitsession.py` (two for a streaming one).
+- A use case that can stream takes a `ProviderRequestStreamForwarder` next to its `ProviderRequestForwarder`, and gives it the endpoint's stream reader and sentinel.
 
 ## OpenFGA
 

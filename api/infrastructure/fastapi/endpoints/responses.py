@@ -58,12 +58,14 @@ router = APIRouter(prefix="/v1", tags=[RouterName.RESPONSES.title()])
 @cancel_on_disconnect
 async def create_responses(
     request: Request,
-    body: CreateResponsesBody = Body(description="The responses request."),
+    body: CreateResponsesBody = Body(
+        description="The response request. Fields not listed here are forwarded to the provider. store is always sent as false."
+    ),
     create_responses_use_case: CreateResponsesUseCase = Depends(create_responses_use_case_factory),
     authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
     authenticated_key: Key = Depends(get_authenticated_key),
 ) -> JSONResponse | StreamingResponseWithStatusCode:
-    """Creates a model response for the responses endpoint."""
+    """Creates a model response (OpenAI Responses API). With stream: true, events are sent as SSE and the last one (completed or incomplete) carries the billed usage."""
     command = CreateResponsesCommand(payload=body.model_dump(), authenticated_user=authenticated_user, authenticated_key=authenticated_key)
     result = await create_responses_use_case.execute(command)
 
