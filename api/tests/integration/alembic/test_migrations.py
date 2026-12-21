@@ -134,6 +134,57 @@ def test_should_give_a_default_project_to_every_organization_without_one(alembic
     ]
 
 
+def test_should_add_every_user_to_the_default_project_of_their_organization_and_keep_its_admins(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "3106f9c56770")
+    with empty_database.begin() as connection:
+        role_id = connection.execute(text("INSERT INTO role (name, created, updated) VALUES ('role', now(), now()) RETURNING id")).scalar_one()
+        plan_id = connection.execute(text("INSERT INTO plan (name, created, updated) VALUES ('plan', now(), now()) RETURNING id")).scalar_one()
+        organization_id = connection.execute(
+            text("INSERT INTO organization (name, created, updated) VALUES ('organization', now(), now()) RETURNING id")
+        ).scalar_one()
+        default_project_id, other_project_id = connection.execute(
+            text(
+                'INSERT INTO project (name, organization_id, "default", created, updated) '
+                "VALUES ('default', :organization_id, true, now(), now()), ('other', :organization_id, false, now(), now()) RETURNING id"
+            ),
+            {"organization_id": organization_id},
+        ).scalars()
+        outsider_id, admin_id, member_of_other_project_id = connection.execute(
+            text(
+                'INSERT INTO "user" (email, role_id, plan_id, organization_id, created, updated) '
+                "SELECT email, :role_id, :plan_id, :organization_id, now(), now() FROM unnest(ARRAY['outsider@test.com', 'admin@test.com', 'member@test.com']) AS email "
+                "RETURNING id"
+            ),
+            {"role_id": role_id, "plan_id": plan_id, "organization_id": organization_id},
+        ).scalars()
+        connection.execute(
+            text(
+                "INSERT INTO project_user (project_id, user_id, role, created) "
+                "VALUES (:default_project_id, :admin_id, 'ADMIN', now()), (:other_project_id, :member_id, 'USER', now())"
+            ),
+            {"default_project_id": default_project_id, "admin_id": admin_id, "other_project_id": other_project_id, "member_id": member_of_other_project_id},
+        )
+
+    # Act
+    command.upgrade(alembic_config, "cfc3d8ee2536")
+
+    # Assert
+    with empty_database.connect() as connection:
+        project_users = connection.execute(
+            text("SELECT project_id, user_id, role::text FROM project_user WHERE user_id = ANY(:user_ids)"),
+            {"user_ids": [outsider_id, admin_id, member_of_other_project_id]},
+        ).all()
+    assert sorted(project_users) == sorted(
+        [
+            (default_project_id, outsider_id, "USER"),
+            (default_project_id, admin_id, "ADMIN"),
+            (default_project_id, member_of_other_project_id, "USER"),
+            (other_project_id, member_of_other_project_id, "USER"),
+        ]
+    )
+
+
 def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_config, empty_database):
     # Arrange
     command.upgrade(alembic_config, "80875d6c87ca")
