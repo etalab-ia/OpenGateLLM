@@ -4,7 +4,7 @@ import asyncpg
 
 from ._openfgamigrationclient import OpenFgaMigrationClient
 
-DESCRIPTION = "write project:<project_id>#<role>@user:<user_id> for every project user"
+DESCRIPTION = "give every project user their relation on the project: project:<project_id>#<admin|user>@user:<user_id>"
 
 # Frozen at the time of the migration, like an Alembic revision: not read from the authorization enums.
 RELATION_BY_ROLE = {"ADMIN": "admin", "USER": "user"}
