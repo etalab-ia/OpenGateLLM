@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_dd038e4ea0f85379__postgresusersrepository_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-21 09:53 +0000
+            created at 2026-12-21 10:23 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -119,8 +119,8 @@
     <p class="run run2"><span class="n"><a id="t35" href="#t35">35</a></span><span class="t">                <span class="nam">endpoint</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">endpoint</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t36" href="#t36">36</a></span><span class="t">                <span class="nam">user_id</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">user_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t37" href="#t37">37</a></span><span class="t">                <span class="nam">user_email</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">user_email</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t38" href="#t38">38</a></span><span class="t">                <span class="nam">token_id</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">key_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t39" href="#t39">39</a></span><span class="t">                <span class="nam">token_name</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">key_name</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t38" href="#t38">38</a></span><span class="t">                <span class="nam">key_id</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">key_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t39" href="#t39">39</a></span><span class="t">                <span class="nam">key_name</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">key_name</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t40" href="#t40">40</a></span><span class="t">                <span class="nam">router_id</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">router_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t41" href="#t41">41</a></span><span class="t">                <span class="nam">router_name</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">router_name</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t42" href="#t42">42</a></span><span class="t">                <span class="nam">provider_id</span><span class="op">=</span><span class="nam">record</span><span class="op">.</span><span class="nam">provider_id</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
@@ -181,7 +181,7 @@
     <p class="run"><span class="n"><a id="t97" href="#t97">97</a></span><span class="t">        <span class="key">if</span> <span class="nam">model</span> <span class="key">is</span> <span class="key">not</span> <span class="key">None</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t98" href="#t98">98</a></span><span class="t">            <span class="nam">filters</span><span class="op">.</span><span class="nam">append</span><span class="op">(</span><span class="nam">UsageTable</span><span class="op">.</span><span class="nam">router_name</span> <span class="op">==</span> <span class="nam">model</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t99" href="#t99">99</a></span><span class="t">        <span class="key">if</span> <span class="nam">key_id</span> <span class="key">is</span> <span class="key">not</span> <span class="key">None</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t100" href="#t100">100</a></span><span class="t">            <span class="nam">filters</span><span class="op">.</span><span class="nam">append</span><span class="op">(</span><span class="nam">UsageTable</span><span class="op">.</span><span class="nam">token_id</span> <span class="op">==</span> <span class="nam">key_id</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t100" href="#t100">100</a></span><span class="t">            <span class="nam">filters</span><span class="op">.</span><span class="nam">append</span><span class="op">(</span><span class="nam">UsageTable</span><span class="op">.</span><span class="nam">key_id</span> <span class="op">==</span> <span class="nam">key_id</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t101" href="#t101">101</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t102" href="#t102">102</a></span><span class="t">        <span class="nam">buckets_query</span> <span class="op">=</span> <span class="op">(</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t103" href="#t103">103</a></span><span class="t">            <span class="nam">select</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
@@ -228,7 +228,7 @@
             <a class="nav" href="z_dd038e4ea0f85379__postgresusersrepository_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-21 09:53 +0000
+            created at 2026-12-21 10:23 +0000
         </p>
     </div>
 </footer>
