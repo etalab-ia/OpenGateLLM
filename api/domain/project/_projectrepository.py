@@ -16,6 +16,10 @@ class ProjectRepository(ABC):
         pass
 
     @abstractmethod
+    async def get_default_project(self, organization_id: int) -> Project:
+        pass
+
+    @abstractmethod
     async def get_projects(self, organization_id: int) -> list[Project]:
         pass
 
