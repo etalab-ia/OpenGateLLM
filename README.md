@@ -63,7 +63,7 @@
 | api/alembic/versions/2026\_12\_15\_1800-1c7e9b3d5a20\_drop\_limit\_table.py                                     |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/alembic/versions/2026\_12\_16\_1900-84c98f153def\_create\_project\_user\_table.py                           |       14 |        0 |        0 |        0 |    100.00% |           |
 | api/app.py                                                                                                      |       63 |        5 |       12 |        4 |     88.00% |28, 58-59, 88, 95 |
-| api/dependencies.py                                                                                             |      270 |      114 |        4 |        0 |     56.93% |105-114, 118-120, 124-126, 131, 135, 140, 144, 148, 152, 156, 160, 164, 168, 172, 180, 184, 188, 192, 202, 206, 210, 214, 218, 222, 226, 230, 238, 242, 246, 250, 254, 258, 262, 266, 270, 274, 278, 282, 286-297, 312, 336, 355, 372, 394, 412, 429, 439, 446, 450, 454, 458, 463, 467, 472, 477, 481, 489, 503, 521, 534, 546, 555, 564, 573, 580, 587, 594, 601, 612, 621, 628, 640, 656, 663, 671, 683, 703, 720, 731, 742, 753, 760, 768, 775, 782, 789, 796, 804, 814, 824, 831, 838, 847, 860, 873, 885, 895, 905 |
+| api/dependencies.py                                                                                             |      270 |      114 |        4 |        0 |     56.93% |105-114, 118-120, 124-126, 131, 135, 140, 144, 148, 152, 156, 160, 164, 168, 172, 180, 184, 188, 192, 202, 206, 210, 214, 218, 222, 226, 230, 238, 242, 246, 250, 254, 258, 262, 266, 270, 274, 278, 282, 286-297, 312, 336, 355, 372, 394, 412, 429, 439, 446, 450, 454, 458, 463, 467, 472, 477, 481, 489, 503, 521, 534, 546, 555, 564, 573, 580, 587, 594, 601, 612, 621, 628, 640, 656, 663, 671, 684, 707, 724, 735, 746, 757, 764, 772, 779, 786, 793, 800, 808, 818, 828, 835, 842, 851, 864, 877, 889, 899, 909 |
 | api/domain/audio/entities.py                                                                                    |       31 |        1 |        0 |        0 |     96.77% |       186 |
 | api/domain/audio/errors.py                                                                                      |        3 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/auth/\_authssosessionvalidator.py                                                                    |        6 |        1 |        0 |        0 |     83.33% |        12 |
@@ -152,7 +152,7 @@
 | api/infrastructure/fastapi/endpoints/admin/roles.py                                                             |       72 |        1 |       34 |        6 |     93.40% |78-\>exit, 112, 113-\>exit, 147-\>exit, 170-\>exit, 195-\>exit |
 | api/infrastructure/fastapi/endpoints/admin/routerproviders.py                                                   |      127 |        1 |       76 |        8 |     95.57% |154-\>exit, 187-\>exit, 212-\>exit, 267, 269-\>exit, 305-\>exit, 362-\>exit, 390-\>exit |
 | api/infrastructure/fastapi/endpoints/admin/routers.py                                                           |       72 |        0 |       34 |        5 |     95.28% |81-\>exit, 103-\>exit, 137-\>exit, 160-\>exit, 203-\>exit |
-| api/infrastructure/fastapi/endpoints/admin/users.py                                                             |      106 |        8 |       54 |        5 |     91.88% |121-\>exit, 145-146, 193-194, 228-229, 285-286 |
+| api/infrastructure/fastapi/endpoints/admin/users.py                                                             |      110 |        8 |       58 |        5 |     92.26% |121-\>exit, 145-146, 193-194, 228-229, 291-292 |
 | api/infrastructure/fastapi/endpoints/audio.py                                                                   |       64 |        2 |       32 |        1 |     96.88% |   119-120 |
 | api/infrastructure/fastapi/endpoints/auth.py                                                                    |       48 |        0 |       24 |        2 |     97.22% |48-\>exit, 105-\>exit |
 | api/infrastructure/fastapi/endpoints/chat.py                                                                    |       70 |        1 |       34 |        2 |     97.12% |107, 124-\>exit |
@@ -306,7 +306,7 @@
 | api/use\_cases/admin/users/\_deleteuserusecase.py                                                               |       31 |        0 |       10 |        1 |     97.56% | 46-\>exit |
 | api/use\_cases/admin/users/\_getoneuserusecase.py                                                               |       23 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/admin/users/\_getusersusecase.py                                                                 |       27 |        0 |        2 |        0 |    100.00% |           |
-| api/use\_cases/admin/users/\_updateuserusecase.py                                                               |       75 |        3 |       30 |        5 |     92.38% |74-\>77, 91, 92-\>95, 130, 135 |
+| api/use\_cases/admin/users/\_updateuserusecase.py                                                               |       92 |        3 |       34 |        5 |     93.65% |85-\>88, 102, 103-\>106, 154, 159 |
 | api/use\_cases/audio/\_createaudiotranscriptionsusecase.py                                                      |       38 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authloginusecase.py                                                                       |       33 |        0 |        6 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authssologinusecase.py                                                                    |       93 |        0 |       22 |        2 |     98.26% |138-\>160, 143-\>160 |
@@ -329,7 +329,7 @@
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       69 |        2 |       22 |        1 |     96.70% |     52-54 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **10217** |  **545** | **1902** |  **223** | **93.05%** |           |
+| **TOTAL**                                                                                                       | **10238** |  **545** | **1910** |  **223** | **93.07%** |           |
 
 
 ## Setup coverage badge
