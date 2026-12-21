@@ -22,7 +22,7 @@ from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi import RequestContext, RequestLogMiddleware, RequestTracer, StreamingResponseWithStatusCode, UsageRecorder
 from api.infrastructure.fastapi.decorators import CLIENT_CLOSED_REQUEST, cancel_on_disconnect
 from api.infrastructure.fastapi.dependencies import request_context
-from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
+from api.infrastructure.fastapi.endpoints.streamutils import _as_stream_chunks
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.chat import CreateChatCompletionsCommand, CreateChatCompletionsUseCase
 from api.use_cases.services import ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller

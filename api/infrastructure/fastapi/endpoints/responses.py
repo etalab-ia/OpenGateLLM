@@ -19,7 +19,6 @@ from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.decorators import cancel_on_disconnect
 from api.infrastructure.fastapi.dependencies import get_authenticated_key, get_authenticated_user
 from api.infrastructure.fastapi.documentation import get_documentation_responses
-from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
 from api.infrastructure.fastapi.endpoints.exceptions import (
     ModelIsTooBusyExceptionHTTPException,
     ModelNotFoundHTTPException,
@@ -28,6 +27,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     UnsupportedProviderEndpointHTTPException,
     WrongModelTypeHTTPException,
 )
+from api.infrastructure.fastapi.endpoints.streamutils import _as_stream_chunks
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.responses import CreateResponsesBody, ResponsesResponse
 from api.use_cases.responses import (

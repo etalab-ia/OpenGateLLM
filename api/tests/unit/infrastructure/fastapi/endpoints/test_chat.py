@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator
 import pytest
 
 from api.domain.provider.entities import ProviderChunkResponse
-from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
+from api.infrastructure.fastapi.endpoints.streamutils import _as_stream_chunks
 
 
 async def _stream(*chunks: ProviderChunkResponse) -> AsyncGenerator[ProviderChunkResponse]:
