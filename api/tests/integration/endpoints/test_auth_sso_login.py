@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock
 from fastapi import Depends
 import httpx
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
 from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
@@ -20,6 +21,7 @@ from api.domain.auth.errors import SSOAccessDeniedError, SsoInvalidSessionError,
 from api.domain.key.entities import SYSTEM_PLAYGROUND_KEY_NAME
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project.entities import ProjectUserRole
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
@@ -35,7 +37,14 @@ from api.infrastructure.postgres import (
 )
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.infrastructure.postgres.models import User as UserTable
-from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, ProjectSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import (
+    OrganizationSQLFactory,
+    PlanSQLFactory,
+    ProjectSQLFactory,
+    ProjectUserSQLFactory,
+    RoleSQLFactory,
+    UserSQLFactory,
+)
 from api.use_cases.auth import AuthSsoLoginUseCase
 
 URL = f"/v1{EndpointRoute.AUTH_SSO_LOGIN}"
@@ -109,6 +118,7 @@ class TestAuthSsoLogin:
     async def setup(self, db_session, app):
         role = RoleSQLFactory()
         plan = PlanSQLFactory()
+        self.role, self.plan = role, plan
         organization = OrganizationSQLFactory()
         self.default_project = ProjectSQLFactory(organization=organization, default=True)
         await db_session.flush()
@@ -161,6 +171,40 @@ class TestAuthSsoLogin:
         assert project_users == [(self.default_project.id, "user")]
         project_memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user_id}", relation="user", object="project:"))
         assert [membership.key.object for membership in project_memberships.tuples] == [f"project:{self.default_project.id}"]
+
+    @respx.mock
+    async def test_should_move_a_user_from_the_projects_of_their_previous_organization_when_sso_moves_them(
+        self, client: AsyncClient, db_session, openfga_client
+    ):
+        # Arrange
+        user = UserSQLFactory(email="moved-sso-user@test.com", role=self.role, plan=self.plan, sub="moved-oidc-subject", iss=ISSUER_URL)
+        previous_projects = [
+            ProjectUserSQLFactory(user=user, project=ProjectSQLFactory(organization=user.organization), role=ProjectUserRole.ADMIN),
+            ProjectUserSQLFactory(user=user, project=ProjectSQLFactory(organization=user.organization), role=ProjectUserRole.USER),
+        ]
+        await db_session.flush()
+        await openfga_client.write_tuples(
+            [ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")]
+            + [
+                ClientTuple(user=f"user:{user.id}", relation=membership.role, object=f"project:{membership.project_id}")
+                for membership in previous_projects
+            ]
+        )
+        _mock_valid_session(email="moved-sso-user@test.com")
+
+        # Act
+        response = await client.post(url=URL, json=_valid_body(sub="moved-oidc-subject"), headers=_sso_login_headers())
+
+        # Assert
+        assert response.status_code == 200, response.text
+        project_users = (
+            await db_session.execute(select(ProjectUserTable.project_id, ProjectUserTable.role).where(ProjectUserTable.user_id == user.id))
+        ).all()
+        assert project_users == [(self.default_project.id, "user")]
+        project_memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="project:"))
+        assert [membership.key.object for membership in project_memberships.tuples] == [f"project:{self.default_project.id}"]
+        project_administrations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="admin", object="project:"))
+        assert project_administrations.tuples == []
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
