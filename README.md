@@ -310,7 +310,7 @@
 | api/use\_cases/admin/users/\_updateuserusecase.py                                                               |       99 |        3 |       40 |        6 |     93.53% |85-\>88, 102, 103-\>106, 151-\>147, 163, 168 |
 | api/use\_cases/audio/\_createaudiotranscriptionsusecase.py                                                      |       38 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authloginusecase.py                                                                       |       33 |        0 |        6 |        0 |    100.00% |           |
-| api/use\_cases/auth/\_authssologinusecase.py                                                                    |      112 |        2 |       26 |        3 |     96.38% |144-\>177, 149-\>177, 217-218 |
+| api/use\_cases/auth/\_authssologinusecase.py                                                                    |      119 |        2 |       32 |        4 |     96.03% |144-\>177, 149-\>177, 223-\>219, 226-227 |
 | api/use\_cases/chat/\_createchatcompletionsusecase.py                                                           |      108 |        0 |       26 |        1 |     99.25% | 171-\>187 |
 | api/use\_cases/embeddings/\_createembeddingsusecase.py                                                          |        9 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/health/\_gethealthmodelsusecase.py                                                               |       36 |        0 |        6 |        1 |     97.62% |   43-\>46 |
@@ -330,7 +330,7 @@
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       69 |        2 |       22 |        1 |     96.70% |     52-54 |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **10324** |  **546** | **1924** |  **226** | **93.11%** |           |
+| **TOTAL**                                                                                                       | **10331** |  **546** | **1930** |  **227** | **93.11%** |           |
 
 
 ## Setup coverage badge
