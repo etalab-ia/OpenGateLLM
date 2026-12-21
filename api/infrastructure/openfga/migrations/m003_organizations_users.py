@@ -12,7 +12,7 @@ USER_RELATION = "user"
 _USER_ORGANIZATIONS = """
     SELECT id, organization_id
     FROM "user"
-    ORDER BY 1
+    ORDER BY id
 """
 
 
