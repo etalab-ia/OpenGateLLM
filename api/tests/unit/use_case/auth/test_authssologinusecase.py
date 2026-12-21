@@ -75,6 +75,7 @@ def mock_project_user_repository():
     repository.add_project_user.side_effect = lambda project_id, user_id, role: ProjectUser(
         project_id=project_id, user_id=user_id, role=role, created=datetime(2030, 1, 1, tzinfo=UTC)
     )
+    repository.remove_user_from_organization_projects.return_value = []
     return repository
 
 
@@ -218,12 +219,13 @@ class TestAuthSsoLoginUseCase:
         organization_authorization.add_organization_user.assert_not_awaited()
         organization_authorization.remove_organization_user.assert_not_awaited()
         mock_project_user_repository.add_project_user.assert_not_awaited()
+        mock_project_user_repository.remove_user_from_organization_projects.assert_not_awaited()
         key_repository.upsert_key.assert_awaited_once()
         expire = key_repository.upsert_key.await_args.kwargs["expire"]
         assert expire == datetime.fromtimestamp(TOKEN_EXPIRES, tz=UTC)
 
     @pytest.mark.asyncio
-    async def test_should_update_role_organization_and_claims_and_add_the_user_to_the_new_default_project_when_they_change(
+    async def test_should_move_the_user_from_the_projects_of_their_previous_organization_to_the_new_default_project_when_the_organization_changes(
         self,
         use_case,
         key_repository,
@@ -245,6 +247,10 @@ class TestAuthSsoLoginUseCase:
         use_case.get_role_id = AsyncMock(return_value=20)
         use_case.get_organization_id = AsyncMock(return_value=5)
         use_case.get_user_name = AsyncMock(return_value="Custom Name")
+        mock_project_user_repository.remove_user_from_organization_projects.return_value = [
+            ProjectUser(project_id=10, user_id=1, role=ProjectUserRole.ADMIN, created=datetime(2030, 1, 1, tzinfo=UTC)),
+            ProjectUser(project_id=11, user_id=1, role=ProjectUserRole.USER, created=datetime(2030, 1, 1, tzinfo=UTC)),
+        ]
 
         # Act
         result = await use_case.execute(default_command)
@@ -263,6 +269,11 @@ class TestAuthSsoLoginUseCase:
         mock_project_repository.get_default_project.assert_awaited_once_with(organization_id=5)
         mock_project_user_repository.add_project_user.assert_awaited_once_with(project_id=DEFAULT_PROJECT_ID, user_id=1, role=ProjectUserRole.USER)
         mock_project_authorization.add_project_user.assert_awaited_once_with(project_id=DEFAULT_PROJECT_ID, user_id=1)
+        mock_project_user_repository.remove_user_from_organization_projects.assert_awaited_once_with(
+            user_id=1, organization_id=DEFAULT_ORGANIZATION_ID
+        )
+        mock_project_authorization.remove_project_admin.assert_awaited_once_with(project_id=10, user_id=1)
+        mock_project_authorization.remove_project_user.assert_awaited_once_with(project_id=11, user_id=1)
 
     @pytest.mark.asyncio
     async def test_should_update_plan_when_get_plan_id_returns_another_plan(
