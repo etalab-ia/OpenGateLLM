@@ -74,6 +74,7 @@ def mock_project_user_repository():
     repository.add_project_user.side_effect = lambda project_id, user_id, role: ProjectUser(
         project_id=project_id, user_id=user_id, role=role, created=datetime(2030, 1, 1, tzinfo=UTC)
     )
+    repository.remove_user_from_organization_projects.return_value = []
     return repository
 
 
@@ -227,12 +228,19 @@ class TestUpdateUserUseCase:
         # Arrange
         mock_user_repository.get_user_by_id.return_value = sample_user  # organization_id=7
         mock_user_repository.update_user.side_effect = lambda user: user
+        mock_project_user_repository.remove_user_from_organization_projects.return_value = [
+            ProjectUser(project_id=10, user_id=sample_user.id, role=ProjectUserRole.ADMIN, created=datetime(2030, 1, 1, tzinfo=UTC)),
+            ProjectUser(project_id=11, user_id=sample_user.id, role=ProjectUserRole.USER, created=datetime(2030, 1, 1, tzinfo=UTC)),
+        ]
 
         # Act
         result = await use_case.execute(full_command(sample_user, organization_id=8))
 
         # Assert
         assert isinstance(result, UpdateUserUseCaseSuccess)
+        mock_project_user_repository.remove_user_from_organization_projects.assert_awaited_once_with(user_id=sample_user.id, organization_id=7)
+        mock_project_authorization.remove_project_admin.assert_awaited_once_with(project_id=10, user_id=sample_user.id)
+        mock_project_authorization.remove_project_user.assert_awaited_once_with(project_id=11, user_id=sample_user.id)
         mock_organization_authorization.remove_organization_user.assert_awaited_once_with(organization_id=7, user_id=sample_user.id)
         mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=8, user_id=sample_user.id)
         mock_project_repository.get_default_project.assert_awaited_once_with(organization_id=8)
@@ -260,6 +268,7 @@ class TestUpdateUserUseCase:
         assert result == ProjectUserAlreadyExistsError(project_id=NEW_DEFAULT_PROJECT_ID, user_id=sample_user.id)
         mock_organization_authorization.remove_organization_user.assert_not_awaited()
         mock_organization_authorization.add_organization_user.assert_not_awaited()
+        mock_project_authorization.remove_project_user.assert_not_awaited()
         mock_project_authorization.add_project_user.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -283,6 +292,7 @@ class TestUpdateUserUseCase:
         assert isinstance(result, UpdateUserUseCaseSuccess)
         mock_organization_authorization.remove_organization_user.assert_not_awaited()
         mock_organization_authorization.add_organization_user.assert_not_awaited()
+        mock_project_user_repository.remove_user_from_organization_projects.assert_not_awaited()
         mock_project_user_repository.add_project_user.assert_not_awaited()
         mock_project_authorization.add_project_user.assert_not_awaited()
 

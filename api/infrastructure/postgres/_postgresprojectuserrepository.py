@@ -1,4 +1,4 @@
-from sqlalchemy import func, insert, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,6 +7,7 @@ from api.domain.project.entities import ProjectUser, ProjectUserPage, ProjectUse
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
+from api.infrastructure.postgres.models import Project as ProjectTable
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 
 
@@ -41,3 +42,14 @@ class PostgresProjectUserRepository(ProjectUserRepository):
 
         project_users = [ProjectUser.model_validate(row[0], from_attributes=True) for row in rows]
         return ProjectUserPage(total=total, data=project_users)
+
+    async def remove_user_from_organization_projects(self, user_id: int, organization_id: int) -> list[ProjectUser]:
+        organization_projects = select(ProjectTable.id).where(ProjectTable.organization_id == organization_id)
+        statement = (
+            delete(ProjectUserTable)
+            .where(ProjectUserTable.user_id == user_id, ProjectUserTable.project_id.in_(organization_projects))
+            .returning(ProjectUserTable)
+        )
+        rows = (await self.postgres_session.execute(statement)).scalars().all()
+
+        return [ProjectUser.model_validate(row, from_attributes=True) for row in rows]

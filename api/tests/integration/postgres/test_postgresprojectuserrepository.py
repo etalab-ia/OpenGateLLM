@@ -6,7 +6,7 @@ from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyEx
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.postgres import PostgresProjectUserRepository
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
-from api.tests.integration.factories.sql import ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
 
 UNKNOWN_PROJECT_ID = 999_999
 UNKNOWN_USER_ID = 999_999
@@ -114,3 +114,44 @@ class TestGetProjectUsersPage:
         # Assert
         assert result.total == 2
         assert result.data == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestRemoveUserFromOrganizationProjects:
+    async def test_should_remove_and_return_only_the_user_s_memberships_in_the_organization_projects(self, repository, db_session):
+        # Arrange
+        organization = OrganizationSQLFactory()
+        user = UserSQLFactory(organization=organization)
+        administered_project = ProjectSQLFactory(organization=organization)
+        used_project = ProjectSQLFactory(organization=organization)
+        ProjectUserSQLFactory(project=administered_project, user=user, role=ProjectUserRole.ADMIN)
+        ProjectUserSQLFactory(project=used_project, user=user, role=ProjectUserRole.USER)
+        other_user_membership = ProjectUserSQLFactory(project=used_project)
+        other_organization_membership = ProjectUserSQLFactory(user=user)
+        await db_session.flush()
+
+        # Act
+        result = await repository.remove_user_from_organization_projects(user_id=user.id, organization_id=organization.id)
+
+        # Assert
+        assert sorted((project_user.project_id, project_user.role) for project_user in result) == sorted(
+            [(administered_project.id, ProjectUserRole.ADMIN), (used_project.id, ProjectUserRole.USER)]
+        )
+        remaining = (await db_session.execute(select(ProjectUserTable.project_id, ProjectUserTable.user_id))).all()
+        assert sorted(remaining) == sorted(
+            [
+                (other_user_membership.project_id, other_user_membership.user_id),
+                (other_organization_membership.project_id, other_organization_membership.user_id),
+            ]
+        )
+
+    async def test_should_return_an_empty_list_when_the_user_is_in_no_project_of_the_organization(self, repository, db_session):
+        # Arrange
+        user = UserSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.remove_user_from_organization_projects(user_id=user.id, organization_id=user.organization_id)
+
+        # Assert
+        assert result == []

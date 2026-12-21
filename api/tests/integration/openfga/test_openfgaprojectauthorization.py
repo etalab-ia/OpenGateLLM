@@ -66,6 +66,33 @@ async def test_should_make_the_user_user_of_the_project_when_adding_them_as_user
 
 
 @pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.parametrize("relation", ["admin", "user"])
+async def test_should_remove_the_user_from_the_project_when_removing_them_with_their_relation(project_authorization, openfga_client, relation):
+    # Arrange
+    await openfga_client.write_tuples(
+        [
+            ClientTuple(user=f"user:{MEMBER_ID}", relation=relation, object=f"project:{PROJECT_ID}"),
+            ClientTuple(user=f"user:{NON_MEMBER_ID}", relation=relation, object=f"project:{PROJECT_ID}"),
+        ]
+    )
+    remove = {"admin": project_authorization.remove_project_admin, "user": project_authorization.remove_project_user}[relation]
+
+    # Act
+    await remove(project_id=PROJECT_ID, user_id=MEMBER_ID)
+
+    # Assert
+    response = await openfga_client.read(ReadRequestTupleKey(object=f"project:{PROJECT_ID}"))
+    assert [(stored.key.user, stored.key.relation) for stored in response.tuples] == [(f"user:{NON_MEMBER_ID}", relation)]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.usefixtures("openfga_client")
+async def test_should_not_raise_when_removing_a_user_who_is_not_in_the_project(project_authorization):
+    # Act / Assert
+    await project_authorization.remove_project_user(project_id=PROJECT_ID, user_id=MEMBER_ID)
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestCanReadMyProject:
     @pytest_asyncio.fixture(autouse=True)
     async def project_user(self, openfga_client):

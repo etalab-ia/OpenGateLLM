@@ -63,3 +63,19 @@ class OpenFgaProjectAuthorization(ProjectAuthorization):
         relation_tuple = RelationTuple(subject=user_subject, relation=ProjectRelation.USER, object=project_object)
 
         await self.openfga_client.write_relation(relation_tuple)
+
+    async def remove_project_admin(self, project_id: int, user_id: int) -> None:
+        user_subject = AuthorizationObject.user(user_id)
+        project_object = AuthorizationObject.project(project_id)
+
+        relation_tuple = RelationTuple(subject=user_subject, relation=ProjectRelation.ADMIN, object=project_object)
+
+        await self.openfga_client.delete_relation_if_exists(relation_tuple)
+
+    async def remove_project_user(self, project_id: int, user_id: int) -> None:
+        user_subject = AuthorizationObject.user(user_id)
+        project_object = AuthorizationObject.project(project_id)
+
+        relation_tuple = RelationTuple(subject=user_subject, relation=ProjectRelation.USER, object=project_object)
+
+        await self.openfga_client.delete_relation_if_exists(relation_tuple)
