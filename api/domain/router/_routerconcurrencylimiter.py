@@ -36,8 +36,10 @@ class RouterConcurrencyLimiter(ABC):
         A request ahead is one that joined the queue before it; a request outside the queue has the whole queue ahead.
         A reservation takes the request out of the queue. request_id identifies the reservation and must be unique per
         request. An unlimited `limit` is not enforced, nor is the queue.
+
+        Runs to its end even when the request is cancelled meanwhile, so that the caller always knows if it holds a place.
         """
 
     @abstractmethod
     async def release(self, reservation: ProviderReservation) -> None:
-        pass
+        """Free the place on the provider, even when the request is cancelled."""

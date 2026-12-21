@@ -208,20 +208,38 @@ class TestReservation:
         # ASSERT
         assert result == ProviderLoads(load_by_provider_id={1: 2, 2: 0})
 
-    async def test_release_should_free_the_reservation_even_when_called_from_a_cancelled_request(
-        self, router_concurrency_limiter, read_reservation_expiry
-    ):
-        # Starlette cancels the request scope when a client disconnects, so release runs where every await raises.
-        # Only its first await still reaches Redis: the ZREM must be it, or the place stays taken until it expires.
+    async def test_release_should_free_every_reservation_when_clients_disconnect_one_after_the_other(self, router_concurrency_limiter):
+        # The release of the first client is cancelled while it waits for its reply, which closes its Redis connection.
+        # The release of the second client then gets that connection from the pool, and has to open it again.
         # ARRANGE
         reserved_provider = provider(1)
+        reservations = [
+            await router_concurrency_limiter.reserve(
+                request_id=request_id, provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+            )
+            for request_id in ("request-1", "request-2")
+        ]
 
         # ACT
-        with anyio.CancelScope() as request_scope:
+        for reservation in reservations:
+            with anyio.CancelScope() as request_scope:
+                request_scope.cancel()
+                await router_concurrency_limiter.release(reservation=reservation)
+
+        # ASSERT
+        assert await router_concurrency_limiter.read_loads(providers=[reserved_provider]) == ProviderLoads(load_by_provider_id={1: 0})
+
+    async def test_reserve_should_leave_no_reservation_when_the_client_disconnects_at_any_moment(
+        self, router_concurrency_limiter, read_reservation_expiry, client_disconnecting
+    ):
+        # ARRANGE
+        reserved_provider = provider(1, qos_limit=1)
+
+        # ACT
+        async with client_disconnecting():
             reservation = await router_concurrency_limiter.reserve(
-                request_id="request-1", provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+                request_id="request-1", provider=reserved_provider, limit=QosLimit(1), router=router_of(reserved_provider)
             )
-            request_scope.cancel()
             await router_concurrency_limiter.release(reservation=reservation)
 
         # ASSERT
