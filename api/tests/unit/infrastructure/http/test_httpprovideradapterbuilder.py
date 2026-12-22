@@ -358,7 +358,6 @@ class TestHttpProviderAdapterBuilder:
             (ProviderType.OPENAI, ResponsesAdapter),
             (ProviderType.VLLM, ResponsesAdapter),
             (ProviderType.ALBERT, ResponsesAdapter),
-            (ProviderType.MISTRAL, ResponsesAdapter),
             (ProviderType.EDENAI, EdenaiResponsesAdapter),
         ],
     )
@@ -383,6 +382,7 @@ class TestHttpProviderAdapterBuilder:
             (ProviderType.EDENAI, ProviderEndpoint.OCR),
             (ProviderType.EDENAI, ProviderEndpoint.RERANK),
             (ProviderType.MISTRAL, ProviderEndpoint.RERANK),
+            (ProviderType.MISTRAL, ProviderEndpoint.RESPONSES),
             (ProviderType.OPENAI, ProviderEndpoint.OCR),
             (ProviderType.OPENAI, ProviderEndpoint.RERANK),
             (ProviderType.TEI, ProviderEndpoint.AUDIO_TRANSCRIPTIONS),
