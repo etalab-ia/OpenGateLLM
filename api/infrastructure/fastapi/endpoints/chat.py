@@ -27,7 +27,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     UnsupportedProviderEndpointHTTPException,
     WrongModelTypeHTTPException,
 )
-from api.infrastructure.fastapi.endpoints.streamutils import _as_stream_chunks
+from api.infrastructure.fastapi.endpoints.streamutils import as_stream_chunks
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.chat import ChatCompletionChunkResponse, ChatCompletionResponse, CreateChatCompletionsBody
 from api.use_cases.chat import (
@@ -70,7 +70,7 @@ async def create_chat_completions(
     match result:
         case CreateChatCompletionsStreamUseCaseSuccess(chunks=chunks, headers=headers):
             return StreamingResponseWithStatusCode(
-                content=_as_stream_chunks(chunks),
+                content=as_stream_chunks(chunks),
                 media_type="text/event-stream",
                 headers=headers,
             )

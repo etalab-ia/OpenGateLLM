@@ -22,7 +22,7 @@ from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi import RequestContext, RequestLogMiddleware, RequestTracer, StreamingResponseWithStatusCode, UsageRecorder
 from api.infrastructure.fastapi.decorators import CLIENT_CLOSED_REQUEST, cancel_on_disconnect
 from api.infrastructure.fastapi.dependencies import request_context
-from api.infrastructure.fastapi.endpoints.streamutils import _as_stream_chunks
+from api.infrastructure.fastapi.endpoints.streamutils import as_stream_chunks
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.chat import CreateChatCompletionsCommand, CreateChatCompletionsUseCase
 from api.use_cases.services import ProviderRequestForwarder, ProviderRequestStreamForwarder, ProviderReserver, RequestAdmitter, UsageBiller
@@ -160,7 +160,7 @@ def _provider_stream() -> AsyncGenerator[ProviderChunkResponse]:
 def _streaming_app(use_case, router, provider):
     async def app(scope, receive, send) -> None:
         response = StreamingResponseWithStatusCode(
-            content=_as_stream_chunks(
+            content=as_stream_chunks(
                 use_case.provider_request_stream_forwarder._forward_stream_to_client(
                     authenticated_user=_authenticated_user(),
                     router=router,

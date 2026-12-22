@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator
 import pytest
 
 from api.domain.provider.entities import ProviderChunkResponse
-from api.infrastructure.fastapi.endpoints.streamutils import _as_stream_chunks
+from api.infrastructure.fastapi.endpoints.streamutils import as_stream_chunks
 
 
 async def _stream(*chunks: ProviderChunkResponse) -> AsyncGenerator[ProviderChunkResponse]:
@@ -25,7 +25,7 @@ class TestAsStreamChunks:
         )
 
         # Act
-        collected = await _collect(_as_stream_chunks(chunks))
+        collected = await _collect(as_stream_chunks(chunks))
 
         # Assert
         assert collected == [('data: {"id": "chat-1"}\n\n', 200), ("data: [DONE]\n\n", 200)]
@@ -36,7 +36,7 @@ class TestAsStreamChunks:
         chunks = _stream(ProviderChunkResponse(content='{"detail": "Model is too busy"}', status_code=503))
 
         # Act
-        collected = await _collect(_as_stream_chunks(chunks))
+        collected = await _collect(as_stream_chunks(chunks))
 
         # Assert
         assert collected == [('{"detail": "Model is too busy"}', 503)], (
@@ -52,7 +52,7 @@ class TestAsStreamChunks:
         )
 
         # Act
-        collected = await _collect(_as_stream_chunks(chunks))
+        collected = await _collect(as_stream_chunks(chunks))
 
         # Assert
         assert collected == [
@@ -69,7 +69,7 @@ class TestAsStreamChunks:
         )
 
         # Act
-        collected = await _collect(_as_stream_chunks(chunks))
+        collected = await _collect(as_stream_chunks(chunks))
 
         # Assert
         assert collected == [('{"detail": "Model is too busy"}', 503)]
@@ -88,7 +88,7 @@ class TestAsStreamChunks:
                 use_case_reached_its_finally = True  # where the use case bills the tokens it already delivered
 
         stream = use_case_stream()  # the local reference is the point: no garbage collection can do this for us
-        adapter = _as_stream_chunks(stream)
+        adapter = as_stream_chunks(stream)
 
         # Act: the client reads one event, then disconnects
         await adapter.__anext__()

@@ -27,7 +27,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     UnsupportedProviderEndpointHTTPException,
     WrongModelTypeHTTPException,
 )
-from api.infrastructure.fastapi.endpoints.streamutils import _as_stream_chunks
+from api.infrastructure.fastapi.endpoints.streamutils import as_stream_chunks
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.responses import CreateResponsesBody, ResponsesResponse
 from api.use_cases.responses import (
@@ -71,7 +71,7 @@ async def create_responses(
 
     match result:
         case CreateResponsesStreamUseCaseSuccess(chunks=chunks, headers=headers):
-            return StreamingResponseWithStatusCode(content=_as_stream_chunks(chunks), media_type="text/event-stream", headers=headers)
+            return StreamingResponseWithStatusCode(content=as_stream_chunks(chunks), media_type="text/event-stream", headers=headers)
         case CreateResponsesUseCaseSuccess(data=data, headers=headers):
             response = ResponsesResponse.model_validate(data, from_attributes=True)
             return JSONResponse(content=response.model_dump(mode="json"), status_code=200, headers=headers)

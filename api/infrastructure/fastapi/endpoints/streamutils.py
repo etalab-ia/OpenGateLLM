@@ -5,7 +5,7 @@ from api.domain.provider.entities import ProviderChunkResponse
 from api.infrastructure.fastapi._streamingresponsewithstatuscode import StreamChunk
 
 
-async def _as_stream_chunks(chunks: AsyncGenerator[ProviderChunkResponse]) -> AsyncGenerator[StreamChunk]:
+async def as_stream_chunks(chunks: AsyncGenerator[ProviderChunkResponse]) -> AsyncGenerator[StreamChunk]:
     first_chunk = True
 
     # async for does not close what it consumes: a disconnect must reach the use case's finally, which bills the delivered tokens
