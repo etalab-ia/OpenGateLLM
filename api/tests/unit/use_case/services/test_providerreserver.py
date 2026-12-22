@@ -14,10 +14,12 @@ from api.domain.router import (
     RouterConcurrencyLimiter,
     RouterWaitingQueue,
 )
+from api.domain.user.entities import UserPriority
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.services import ProviderReserver
 
 REQUEST_ID = uuid4().hex
+PRIORITY = UserPriority(2)
 
 
 @pytest.fixture
@@ -53,7 +55,9 @@ class TestReserve:
 
         # Act
         result = await provider_reserver.reserve(
-            router=RouterFactory(providers=[available_provider, full_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
+            router=RouterFactory(providers=[available_provider, full_provider], qos_retries_before_reject=None),
+            request_id=REQUEST_ID,
+            priority=PRIORITY,
         )
 
         # Assert
@@ -73,12 +77,12 @@ class TestReserve:
 
         # Act
         await provider_reserver.reserve(
-            router=RouterFactory(providers=[closed_provider, open_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
+            router=RouterFactory(providers=[closed_provider, open_provider], qos_retries_before_reject=None), request_id=REQUEST_ID, priority=PRIORITY
         )
 
         # Assert
         provider_reserver.router_concurrency_limiter.reserve.assert_awaited_once_with(
-            request_id=REQUEST_ID, provider=open_provider, limit=QosLimit(None), router=ANY
+            request_id=REQUEST_ID, priority=PRIORITY, provider=open_provider, limit=QosLimit(None), router=ANY
         )
 
     @pytest.mark.asyncio
@@ -89,11 +93,13 @@ class TestReserve:
         provider_reserver.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
 
         # Act
-        await provider_reserver.reserve(router=RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=None), request_id=REQUEST_ID)
+        await provider_reserver.reserve(
+            router=RouterFactory(providers=[provider_with_limit], qos_retries_before_reject=None), request_id=REQUEST_ID, priority=PRIORITY
+        )
 
         # Assert
         provider_reserver.router_concurrency_limiter.reserve.assert_awaited_once_with(
-            request_id=REQUEST_ID, provider=provider_with_limit, limit=QosLimit(None), router=ANY
+            request_id=REQUEST_ID, priority=PRIORITY, provider=provider_with_limit, limit=QosLimit(None), router=ANY
         )
 
     @pytest.mark.asyncio
@@ -106,13 +112,13 @@ class TestReserve:
 
         # Act
         await provider_reserver.reserve(
-            router=RouterFactory(providers=[idle_provider, busy_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
+            router=RouterFactory(providers=[idle_provider, busy_provider], qos_retries_before_reject=None), request_id=REQUEST_ID, priority=PRIORITY
         )
 
         # Assert
         provider_reserver.router_concurrency_limiter.read_loads.assert_awaited_once_with(providers=[idle_provider, busy_provider])
         provider_reserver.router_concurrency_limiter.reserve.assert_awaited_once_with(
-            request_id=REQUEST_ID, provider=idle_provider, limit=QosLimit(None), router=ANY
+            request_id=REQUEST_ID, priority=PRIORITY, provider=idle_provider, limit=QosLimit(None), router=ANY
         )
 
     @pytest.mark.asyncio
@@ -125,14 +131,16 @@ class TestReserve:
 
         # Act
         await provider_reserver.reserve(
-            router=RouterFactory(providers=[provider_without_limit, provider_with_limit], qos_retries_before_reject=None), request_id=REQUEST_ID
+            router=RouterFactory(providers=[provider_without_limit, provider_with_limit], qos_retries_before_reject=None),
+            request_id=REQUEST_ID,
+            priority=PRIORITY,
         )
 
         # Assert
         provider_reserver.random_generator.sample.assert_called_once_with([provider_without_limit, provider_with_limit], k=2)
         provider_reserver.router_concurrency_limiter.read_loads.assert_not_awaited()
         provider_reserver.router_concurrency_limiter.reserve.assert_awaited_once_with(
-            request_id=REQUEST_ID, provider=provider_with_limit, limit=QosLimit(None), router=ANY
+            request_id=REQUEST_ID, priority=PRIORITY, provider=provider_with_limit, limit=QosLimit(None), router=ANY
         )
 
     @pytest.mark.asyncio
@@ -142,7 +150,7 @@ class TestReserve:
 
         # Act
         result = await provider_reserver.reserve(
-            router=RouterFactory(providers=[provider_without_limit], qos_retries_before_reject=3), request_id=REQUEST_ID
+            router=RouterFactory(providers=[provider_without_limit], qos_retries_before_reject=3), request_id=REQUEST_ID, priority=PRIORITY
         )
 
         # Assert
@@ -159,7 +167,7 @@ class TestReserve:
 
         # Act
         result = await provider_reserver.reserve(
-            router=RouterFactory(providers=[closed_provider, open_provider], qos_retries_before_reject=3), request_id=REQUEST_ID
+            router=RouterFactory(providers=[closed_provider, open_provider], qos_retries_before_reject=3), request_id=REQUEST_ID, priority=PRIORITY
         )
 
         # Assert
@@ -175,7 +183,7 @@ class TestReserve:
 
         # Act
         result = await provider_reserver.reserve(
-            router=RouterFactory(providers=[open_provider], qos_retries_before_reject=None), request_id=REQUEST_ID
+            router=RouterFactory(providers=[open_provider], qos_retries_before_reject=None), request_id=REQUEST_ID, priority=PRIORITY
         )
 
         # Assert
@@ -188,7 +196,7 @@ class TestReserve:
         router = RouterFactory(providers=[ProviderFactory(id=1, qos_limit=0)], qos_retries_before_reject=3)
 
         # Act
-        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID, priority=PRIORITY)
 
         # Assert
         assert result == NoAvailableProviderError(router_id=router.id, retry_after=2)
@@ -203,11 +211,11 @@ class TestReserve:
         provider_reserver.router_concurrency_limiter.reserve.return_value = ProviderReservation(provider=free_provider, request_id=REQUEST_ID)
 
         # Act
-        await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+        await provider_reserver.reserve(router=router, request_id=REQUEST_ID, priority=PRIORITY)
 
         # Assert
         provider_reserver.router_concurrency_limiter.reserve.assert_awaited_once_with(
-            request_id=REQUEST_ID, provider=free_provider, limit=QosLimit(10), router=router
+            request_id=REQUEST_ID, priority=PRIORITY, provider=free_provider, limit=QosLimit(10), router=router
         )
         provider_reserver.router_waiting_queue.join_queue.assert_not_awaited()
         provider_reserver.router_waiting_queue.leave_queue.assert_not_awaited()
@@ -225,13 +233,15 @@ class TestReserve:
         ]
 
         # Act
-        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID, priority=PRIORITY)
 
         # Assert
         assert result == ProviderReservation(provider=provider_with_limit, request_id=REQUEST_ID)
-        expected_attempt = call(request_id=REQUEST_ID, provider=provider_with_limit, limit=QosLimit(1), router=router)
+        expected_attempt = call(request_id=REQUEST_ID, priority=PRIORITY, provider=provider_with_limit, limit=QosLimit(1), router=router)
         assert provider_reserver.router_concurrency_limiter.reserve.await_args_list == [expected_attempt] * 3
-        assert provider_reserver.router_waiting_queue.join_queue.await_args_list == [call(request_id=REQUEST_ID, router=router)] * 2
+        assert (
+            provider_reserver.router_waiting_queue.join_queue.await_args_list == [call(request_id=REQUEST_ID, priority=PRIORITY, router=router)] * 2
+        )
         assert provider_reserver.router_waiting_queue.wait_for_capacity.await_args_list == [call(seconds=0.5)] * 2
         provider_reserver.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
 
@@ -244,7 +254,7 @@ class TestReserve:
         provider_reserver.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
 
         # Act
-        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID, priority=PRIORITY)
 
         # Assert: 4 retries spaced by 0.5 s, so the client waits between 2 and 4 s
         assert result == NoAvailableProviderError(router_id=router.id, retry_after=2)
@@ -263,7 +273,7 @@ class TestReserve:
 
         # Act
         with pytest.raises(asyncio.CancelledError):
-            await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+            await provider_reserver.reserve(router=router, request_id=REQUEST_ID, priority=PRIORITY)
 
         # Assert
         provider_reserver.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
@@ -279,7 +289,7 @@ class TestReserve:
 
         # Act
         with pytest.raises(asyncio.CancelledError):
-            await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+            await provider_reserver.reserve(router=router, request_id=REQUEST_ID, priority=PRIORITY)
 
         # Assert
         provider_reserver.router_waiting_queue.leave_queue.assert_awaited_once_with(request_id=REQUEST_ID, router=router)
@@ -293,7 +303,7 @@ class TestReserve:
         provider_reserver.router_concurrency_limiter.reserve.return_value = ProviderReservationRefused()
 
         # Act
-        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID)
+        result = await provider_reserver.reserve(router=router, request_id=REQUEST_ID, priority=PRIORITY)
 
         # Assert
         assert result == NoAvailableProviderError(router_id=router.id, retry_after=1)

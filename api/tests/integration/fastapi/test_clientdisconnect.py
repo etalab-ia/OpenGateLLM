@@ -17,6 +17,7 @@ from api.domain.router import ProviderReservation, RouterConcurrencyLimiter, Rou
 from api.domain.router.entities import RouterType
 from api.domain.usage import UsageRepository
 from api.domain.usage.entities import EnvironmentalImpacts
+from api.domain.user.entities import UserPriority
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi import RequestContext, RequestLogMiddleware, RequestTracer, StreamingResponseWithStatusCode, UsageRecorder
 from api.infrastructure.fastapi.decorators import CLIENT_CLOSED_REQUEST, cancel_on_disconnect
@@ -110,7 +111,14 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
 def _authenticated_user() -> AuthenticatedUserView:
     # An admin, so the use case skips the router rate limits
     return AuthenticatedUserView(
-        id=USER_ID, email="alice@example.com", name="Alice", organization_id=1, permissions=[PermissionType.ADMIN], policies=[], expires=None
+        id=USER_ID,
+        email="alice@example.com",
+        name="Alice",
+        organization_id=1,
+        permissions=[PermissionType.ADMIN],
+        policies=[],
+        expires=None,
+        priority=UserPriority(),
     )
 
 

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from api.domain.provider.entities import Provider, ProviderLoads, QosLimit
 from api.domain.router.entities import Router
+from api.domain.user.entities import UserPriority
 
 
 @dataclass(frozen=True)
@@ -28,16 +29,15 @@ class RouterConcurrencyLimiter(ABC):
 
     @abstractmethod
     async def reserve(
-        self, request_id: str, provider: Provider, limit: QosLimit, router: Router
+        self, request_id: str, priority: UserPriority, provider: Provider, limit: QosLimit, router: Router
     ) -> ProviderReservation | ProviderReservationRefused | ProviderLimitsCannotBeEnforced:
-        """Hold a place on the provider until release() is called, unless it already holds `limit` requests, or the
-        requests ahead of this one in the queue of the router take every free place of its open providers.
+        """Hold a place on the provider until release() is called, unless it is full, or the requests ahead in the queue of
+        the router take every free place of its open providers.
 
-        A request ahead is one that joined the queue before it; a request outside the queue has the whole queue ahead.
-        A reservation takes the request out of the queue. request_id identifies the reservation and must be unique per
-        request. An unlimited `limit` is not enforced, nor is the queue.
+        A request outside the queue has ahead the waiting requests of a higher or the same priority. An unlimited `limit`
+        enforces neither the provider limit nor the queue.
 
-        Runs to its end even when the request is cancelled meanwhile, so that the caller always knows if it holds a place.
+        Runs to its end even when the request is cancelled, so that the caller always knows if it holds a place.
         """
 
     @abstractmethod

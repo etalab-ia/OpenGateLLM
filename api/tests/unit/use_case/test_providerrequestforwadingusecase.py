@@ -20,6 +20,7 @@ from api.domain.router.entities import RouterRateLimitState, RouterType, RpmRate
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.usage.entities import EnvironmentalImpacts, PromptTokensDetails, Usage
+from api.domain.user.entities import UserPriority
 from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory, ProviderFactory, RouterFactory
 from api.use_cases._providerrequestforwardingusecase import (
@@ -143,6 +144,7 @@ def admin_user():
 def user_with_router_access():
     return AuthenticatedUserFactory(
         id=1,
+        priority=UserPriority(2),
         without_permission=True,
         policies=[
             PlanPolicy(router_id=1, rpm=100),
@@ -413,7 +415,7 @@ class TestForwardRequestToProvider:
             impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0),
         )
         forwarded_request = use_case.provider_client.forward.call_args.kwargs["request"]
-        use_case.provider_reserver.reserve.assert_awaited_once_with(router=router, request_id=REQUEST_ID)
+        use_case.provider_reserver.reserve.assert_awaited_once_with(router=router, request_id=REQUEST_ID, priority=user_with_router_access.priority)
         use_case.provider_reserver.release.assert_awaited_once_with(reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID))
         assert forwarded_request.endpoint == ForwardingTestUseCase.ENDPOINT
         assert forwarded_request.payload == payload

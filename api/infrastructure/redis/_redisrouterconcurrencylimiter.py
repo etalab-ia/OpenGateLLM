@@ -15,6 +15,7 @@ from api.domain.router._routerconcurrencylimiter import (
     RouterConcurrencyLimiter,
 )
 from api.domain.router.entities import Router
+from api.domain.user.entities import UserPriority
 
 from ._redisoutagerecorder import RedisCommandDeniedError, RedisOutageRecorder
 from ._redisrouterwaitingqueue import RedisRouterWaitingQueue
@@ -50,14 +51,14 @@ class RedisRouterConcurrencyLimiter(RouterConcurrencyLimiter):
 
         check_id = uuid4().hex
         load_key = f"{self.PERMISSION_CHECK_KEY_PREFIX}:{check_id}"
-        queue_order_key = self._waiting_queue.order_key(f"permission-check:{check_id}")
+        queue_key = self._waiting_queue.queue_key(f"permission-check:{check_id}")
         queue_expiry_key = self._waiting_queue.expiry_key(f"permission-check:{check_id}")
         request_id = "permission-check"
         try:
             await self.redis_client.script_load(TRY_RESERVE_SCRIPT)
             await self._try_reserve_script(
-                keys=[load_key, queue_order_key, queue_expiry_key, load_key],
-                args=[request_id, 1, self.RESERVATION_TTL_MILLISECONDS, 1],
+                keys=[load_key, queue_key, queue_expiry_key, load_key],
+                args=[request_id, self._waiting_queue.priority_score(UserPriority()), 1, self.RESERVATION_TTL_MILLISECONDS, 1],
                 client=self.redis_client,
             )
             await self.redis_client.zcount(load_key, "-inf", "+inf")
@@ -84,12 +85,12 @@ class RedisRouterConcurrencyLimiter(RouterConcurrencyLimiter):
         return ProviderLoads(load_by_provider_id={provider.id: int(load) for provider, load in zip(providers, loads)})
 
     async def reserve(
-        self, request_id: str, provider: Provider, limit: QosLimit, router: Router
+        self, request_id: str, priority: UserPriority, provider: Provider, limit: QosLimit, router: Router
     ) -> ProviderReservation | ProviderReservationRefused | ProviderLimitsCannotBeEnforced:
         try:
             # shielded: cancelled before the reply, the request would not know that it holds a place, nor release it
             with anyio.CancelScope(shield=True):
-                reserved = await self._try_reserve(request_id=request_id, provider=provider, limit=limit, router=router)
+                reserved = await self._try_reserve(request_id=request_id, priority=priority, provider=provider, limit=limit, router=router)
         except RedisError as error:
             RedisOutageRecorder.record_error(error)
             return ProviderLimitsCannotBeEnforced()
@@ -103,21 +104,18 @@ class RedisRouterConcurrencyLimiter(RouterConcurrencyLimiter):
         )
         return ProviderReservation(provider=provider, request_id=request_id)
 
-    async def _try_reserve(self, request_id: str, provider: Provider, limit: QosLimit, router: Router) -> bool:
+    async def _try_reserve(self, request_id: str, priority: UserPriority, provider: Provider, limit: QosLimit, router: Router) -> bool:
         limited_providers = router.limited_open_providers
+        provider_key = self._load_key(provider.id)
+        queue_key = self._waiting_queue.queue_key(router.id)
+        queue_expiry_key = self._waiting_queue.expiry_key(router.id)
+        limited_provider_keys = [self._load_key(router_provider.id) for router_provider in limited_providers]
+        priority_score = self._waiting_queue.priority_score(priority)
+        provider_limit = self.NO_LIMIT if limit.is_unlimited else limit.max_concurrent_requests
+        limited_provider_limits = [router_provider.qos_limit.max_concurrent_requests for router_provider in limited_providers]
         reserved = await self._try_reserve_script(
-            keys=[
-                self._load_key(provider.id),
-                self._waiting_queue.order_key(router.id),
-                self._waiting_queue.expiry_key(router.id),
-                *[self._load_key(router_provider.id) for router_provider in limited_providers],
-            ],
-            args=[
-                request_id,
-                self.NO_LIMIT if limit.is_unlimited else limit.max_concurrent_requests,
-                self.RESERVATION_TTL_MILLISECONDS,
-                *[router_provider.qos_limit.max_concurrent_requests for router_provider in limited_providers],
-            ],
+            keys=[provider_key, queue_key, queue_expiry_key, *limited_provider_keys],
+            args=[request_id, priority_score, provider_limit, self.RESERVATION_TTL_MILLISECONDS, *limited_provider_limits],
             client=self.redis_client,
         )
         return bool(reserved)

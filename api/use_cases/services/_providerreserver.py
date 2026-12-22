@@ -12,6 +12,7 @@ from api.domain.router import (
     RouterWaitingQueue,
 )
 from api.domain.router.entities import Router
+from api.domain.user.entities import UserPriority
 
 
 class ProviderReserver:
@@ -27,7 +28,7 @@ class ProviderReserver:
         self.router_waiting_queue = router_waiting_queue
         self.random_generator = random_generator
 
-    async def reserve(self, router: Router, request_id: str) -> ProviderReservation | NoAvailableProviderError:
+    async def reserve(self, router: Router, request_id: str, priority: UserPriority) -> ProviderReservation | NoAvailableProviderError:
         if not router.open_providers:
             return self._build_no_available_provider_error(router=router)
 
@@ -36,7 +37,7 @@ class ProviderReserver:
 
         try:
             while True:
-                result = await self._reserve_first_available_provider(router=router, request_id=request_id)
+                result = await self._reserve_first_available_provider(router=router, request_id=request_id, priority=priority)
                 match result:
                     case ProviderReservation():
                         return result
@@ -47,7 +48,7 @@ class ProviderReserver:
                     case ProviderReservationRefused():
                         remaining_retries -= 1
                         may_be_queued = True  # before joining: a request cancelled meanwhile may have its place already
-                        await self.router_waiting_queue.join_queue(request_id=request_id, router=router)
+                        await self.router_waiting_queue.join_queue(request_id=request_id, priority=priority, router=router)
                         await self.router_waiting_queue.wait_for_capacity(seconds=self.RESERVATION_RETRY_DELAY_SECONDS)
                     case unexpected:
                         # Without this arm the loop would spin forever without ever awaiting.
@@ -65,6 +66,7 @@ class ProviderReserver:
         self,
         router: Router,
         request_id: str,
+        priority: UserPriority,
     ) -> ProviderReservation | ProviderReservationRefused | ProviderLimitsCannotBeEnforced:
         result = await self._order_providers(router=router)
         match result:
@@ -78,7 +80,7 @@ class ProviderReserver:
                 return ProviderReservation(provider=provider, request_id=request_id)
 
             result = await self.router_concurrency_limiter.reserve(
-                request_id=request_id, provider=provider, limit=router.enforced_qos_limit(provider), router=router
+                request_id=request_id, priority=priority, provider=provider, limit=router.enforced_qos_limit(provider), router=router
             )
             match result:
                 case ProviderReservationRefused():
