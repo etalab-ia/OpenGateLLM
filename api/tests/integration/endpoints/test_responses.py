@@ -115,7 +115,7 @@ class TestCreateResponses:
         await self._create_router(db_session)
         mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body())
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=True))
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(stream=True))
 
         assert response.status_code == 200, response.text
         assert response.headers["content-type"].startswith("text/event-stream")
@@ -137,7 +137,7 @@ class TestCreateResponses:
         await self._create_router(db_session)
         mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body())
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=True))
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(stream=True))
 
         events = _parse_sse(response.text)
         assert events
@@ -148,7 +148,7 @@ class TestCreateResponses:
     async def test_streamed_response_has_the_same_identity_as_the_non_streamed_one(self, client: AsyncClient, db_session):
         admin_key = await create_key(db_session, name="admin_responses_identity_key", user=self.router_owner)
         await self._create_router(db_session)
-        headers = {"Authorization": f"Bearer {admin_key.token}"}
+        headers = {"Authorization": f"Bearer {admin_key.value}"}
         mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body())
 
         response = await client.post(url=URL, headers=headers, json=_valid_body(stream=True))
@@ -170,7 +170,7 @@ class TestCreateResponses:
         uncached_usage = {"input_tokens": 32, "output_tokens": 12, "total_tokens": 44}  # cached tokens are discounted by the limiter
         mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body(usage=uncached_usage))
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body(stream=True))
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
 
         assert response.status_code == 200, response.text
         total_tokens = _parse_sse(response.text)[-1][1]["response"]["usage"]["total_tokens"]
@@ -187,7 +187,7 @@ class TestCreateResponses:
         await self._create_router(db_session)
         mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body='{"detail": "bad request"}', status_code=400)
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=True))
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(stream=True))
 
         assert response.status_code == 400, response.text
 
@@ -202,7 +202,7 @@ class TestCreateResponses:
                 body=VllmResponsesResponseFactory(),
                 status_code=VllmResponsesResponseFactory._status_code,
             )
-            response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=None))
+            response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(stream=None))
 
         assert response.status_code == 200, response.text
         assert response.headers["content-type"].startswith("application/json")
