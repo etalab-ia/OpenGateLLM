@@ -42,7 +42,6 @@ RESPONSES_ENDPOINT_BY_PROVIDER = {
     ProviderType.OPENAI: "/v1/responses",
     ProviderType.VLLM: "/v1/responses",
     ProviderType.ALBERT: "/v1/responses",
-    ProviderType.MISTRAL: "/v1/responses",
 }
 
 RERANK_ENDPOINT_BY_PROVIDER = {
