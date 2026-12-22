@@ -44,7 +44,7 @@ class TestGetOneOrganizationProject:
         await grant_platform_admin(admin_user.id)
 
         # Act
-        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {admin_key.token}"})
+        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {admin_key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -65,7 +65,7 @@ class TestGetOneOrganizationProject:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=_url(project.organization_id, project.id), headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text
@@ -105,7 +105,7 @@ class TestGetOneOrganizationProjectErrorMapping:
         mock_get_one_project_use_case.execute.return_value = use_case_result
 
         # Act
-        response = await client.get(url=_url(1, 999), headers={"Authorization": f"Bearer {admin_key.token}"})
+        response = await client.get(url=_url(1, 999), headers={"Authorization": f"Bearer {admin_key.value}"})
 
         # Assert
         assert response.status_code == expected_status

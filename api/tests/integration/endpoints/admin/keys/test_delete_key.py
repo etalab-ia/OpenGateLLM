@@ -27,7 +27,7 @@ class TestDeleteKey:
 
         response = await client.delete(
             url=f"{URL}/{key.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -55,7 +55,7 @@ class TestDeleteKey:
 
         response = await client.delete(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status
@@ -67,7 +67,7 @@ class TestDeleteKey:
 
         response = await client.delete(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
         )
 
         assert response.status_code == 403, response.text

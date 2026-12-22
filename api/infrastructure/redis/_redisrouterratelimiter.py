@@ -7,7 +7,7 @@ from limits.aio import storage, strategies
 from limits.util import WindowStats
 from redis.asyncio import ConnectionPool, Redis, RedisError
 
-from api.domain.role.entities import Limit, LimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.infrastructure.configuration import LimitingStrategy
@@ -33,76 +33,45 @@ class RedisRouterRateLimiter(RouterRateLimiter):
             case LimitingStrategy.SLIDING_WINDOW:
                 self.strategy = strategies.SlidingWindowCounterRateLimiter(storage=self.redis_storage)
 
-    async def get_rate_limit_state(self, user_id: int, router_limits: list[Limit], router_id: int) -> RouterRateLimitState:
+    async def get_rate_limit_state(self, user_id: int, router_policy: PlanPolicy) -> RouterRateLimitState:
         state = RouterRateLimitState(rpm=RpmRateLimitState(), rpd=RpdRateLimitState(), tpm=TpmRateLimitState(), tpd=TpdRateLimitState())
 
-        for limit in router_limits:
-            match limit.type:
-                case LimitType.RPM:
-                    state.rpm.value = limit.value
-                    if not limit.value:
-                        continue
-                    window = await self._get_window_stats(user_id=user_id, router_id=router_id, type=LimitType.RPM, value=limit.value)
-                    state.rpm.remaining = window.remaining
-                    state.rpm.reset = window.reset_time
+        for limit_type in LimitType:
+            window_state = getattr(state, limit_type.value)
+            value = getattr(router_policy, limit_type.value)
+            window_state.value = value
+            if not value:
+                continue
 
-                case LimitType.RPD:
-                    state.rpd.value = limit.value
-                    if not limit.value:
-                        continue
-                    window = await self._get_window_stats(user_id=user_id, router_id=router_id, type=LimitType.RPD, value=limit.value)
-                    state.rpd.remaining = window.remaining
-                    state.rpd.reset = window.reset_time
-
-                case LimitType.TPM:
-                    state.tpm.value = limit.value
-                    if not limit.value:
-                        continue
-                    window = await self._get_window_stats(user_id=user_id, router_id=router_id, type=LimitType.TPM, value=limit.value)
-                    state.tpm.remaining = window.remaining
-                    state.tpm.reset = window.reset_time
-
-                case LimitType.TPD:
-                    state.tpd.value = limit.value
-                    if not limit.value:
-                        continue
-                    window = await self._get_window_stats(user_id=user_id, router_id=router_id, type=LimitType.TPD, value=limit.value)
-                    state.tpd.remaining = window.remaining
-                    state.tpd.reset = window.reset_time
+            window = await self._get_window_stats(user_id=user_id, router_id=router_policy.router_id, type=limit_type, value=value)
+            window_state.remaining = window.remaining
+            window_state.reset = window.reset_time
 
         return state
 
     def update_rate_limit_state(
-        self, user_id: int, router_limits: list[Limit], router_id: int, prompt_tokens: int, completion_tokens: int, cached_tokens: int
+        self, user_id: int, router_policy: PlanPolicy, prompt_tokens: int, completion_tokens: int, cached_tokens: int
     ) -> None:
         self.background_tasks.add_task(
             self._charge,
             user_id=user_id,
-            router_limits=router_limits,
-            router_id=router_id,
+            router_policy=router_policy,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             cached_tokens=cached_tokens,
         )
 
-    async def _charge(
-        self, user_id: int, router_limits: list[Limit], router_id: int, prompt_tokens: int, completion_tokens: int, cached_tokens: int
-    ) -> None:
-        rpm = next((limit.value for limit in router_limits if limit.type == LimitType.RPM), 0)
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.RPM, value=rpm)
-
-        rpd = next((limit.value for limit in router_limits if limit.type == LimitType.RPD), 0)
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.RPD, value=rpd)
+    async def _charge(self, user_id: int, router_policy: PlanPolicy, prompt_tokens: int, completion_tokens: int, cached_tokens: int) -> None:
+        router_id = router_policy.router_id
+        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.RPM, value=router_policy.rpm)
+        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.RPD, value=router_policy.rpd)
 
         total_tokens = round(prompt_tokens + completion_tokens - self.cached_tokens_discount * cached_tokens)
         if not total_tokens:
             return
 
-        tpm = next((limit.value for limit in router_limits if limit.type == LimitType.TPM), 0)
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.TPM, value=tpm, cost=total_tokens)
-
-        tpd = next((limit.value for limit in router_limits if limit.type == LimitType.TPD), 0)
-        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.TPD, value=tpd, cost=total_tokens)
+        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.TPM, value=router_policy.tpm, cost=total_tokens)
+        await self._hit(user_id=user_id, router_id=router_id, type=LimitType.TPD, value=router_policy.tpd, cost=total_tokens)
 
     async def reset(self) -> None:
         try:

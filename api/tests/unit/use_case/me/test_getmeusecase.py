@@ -18,7 +18,7 @@ def authenticated_user():
         name="Alice",
         organization_id=7,
         permissions=[PermissionType.READ_METRIC],
-        limits=[],
+        policies=[],
         expires=None,
     )
 

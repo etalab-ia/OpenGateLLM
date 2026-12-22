@@ -3,14 +3,12 @@ from unittest.mock import AsyncMock
 from httpx import AsyncClient
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
 
 from api.dependencies import create_role_use_case_factory
 from api.domain.role.errors import RoleAlreadyExistsError
 from api.infrastructure.fastapi.routes import EndpointRoute
-from api.infrastructure.postgres.models import Limit as LimitTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROLES}"
 
@@ -34,7 +32,7 @@ class TestCreateRole:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -47,22 +45,19 @@ class TestCreateRole:
 
     async def test_should_ignore_limits_when_the_body_still_sends_them(self, client: AsyncClient, db_session, grant_platform_admin):
         # Arrange
-        router = RouterSQLFactory()
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
         # Act
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(limits=[{"router_id": router.id, "type": "tpm", "value": 10}]),
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(limits=[{"router_id": 1, "type": "tpm", "value": 10}]),
         )
 
         # Assert
         assert response.status_code == 201, response.text
-        data = response.json()
-        assert "limits" not in data
-        assert (await db_session.execute(select(LimitTable).where(LimitTable.role_id == data["id"]))).all() == []
+        assert "limits" not in response.json()
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
@@ -81,7 +76,7 @@ class TestCreateRole:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -95,7 +90,7 @@ class TestCreateRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text

@@ -5,9 +5,9 @@ import pytest
 
 from api.domain import RouterType
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
+from api.domain.plan.entities import LimitType
 from api.domain.provider.entities import ProviderCapabilities, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
-from api.domain.role.entities import LimitType
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 

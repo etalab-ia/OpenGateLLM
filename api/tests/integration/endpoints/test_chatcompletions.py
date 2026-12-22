@@ -8,9 +8,9 @@ import respx
 
 from api.dependencies import create_chat_completions_use_case_factory
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider.entities import HostingZone, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError, ProviderAdapterValidationResponseError
-from api.domain.role.entities import Limit, LimitType
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
@@ -83,7 +83,7 @@ class TestCreateChatCompletions:
             status_code=VllmChatCompletionsResponseFactory._status_code,
         )
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body())
 
         assert response.status_code == 200, response.text
         data = response.json()
@@ -103,7 +103,7 @@ class TestCreateChatCompletions:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             json=_valid_body(stream=True),
         )
 
@@ -136,8 +136,7 @@ class TestCreateChatCompletions:
     ) -> RouterRateLimitState:
         return await router_rate_limiter.get_rate_limit_state(
             user_id=user_id,
-            router_limits=[Limit(router_id=router_id, type=limit_type, value=value) for limit_type, value in limits.items()],
-            router_id=router_id,
+            router_policy=PlanPolicy(router_id=router_id, **{limit_type.value: value for limit_type, value in limits.items()}),
         )
 
     @respx.mock
@@ -146,7 +145,7 @@ class TestCreateChatCompletions:
         router = await self._create_router_with_limits(db_session, limits=limits)
         mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, lines=STREAM_LINES)
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body(stream=True))
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
 
         assert response.status_code == 200, response.text
         events = [line for line in response.text.split("\n\n") if line.strip()]
@@ -164,10 +163,10 @@ class TestCreateChatCompletions:
         router_id = router.id
         user_id = self.user.id
         mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, lines=STREAM_LINES)
-        allowed_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body(stream=True))
+        allowed_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
         assert allowed_response.status_code == 200, allowed_response.text
 
-        rate_limited_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body(stream=True))
+        rate_limited_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
 
         assert rate_limited_response.status_code == 429, rate_limited_response.text
         state = await self._get_rate_limit_state(router_rate_limiter, router_id=router_id, user_id=user_id, limits=limits)
@@ -182,7 +181,7 @@ class TestCreateChatCompletions:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {admin_key.token}"},
+            headers={"Authorization": f"Bearer {admin_key.value}"},
             json=_valid_body(stream=True),
         )
 
@@ -191,7 +190,7 @@ class TestCreateChatCompletions:
     async def test_malformed_messages_returns_422_not_500(self, client: AsyncClient):
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(messages=["Hello, how are you?"]),
         )
 
@@ -209,7 +208,7 @@ class TestCreateChatCompletions:
             status_code=VllmChatCompletionsResponseFactory._status_code,
         )
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body(stream=None))
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(stream=None))
 
         assert response.status_code == 200, response.text
         assert response.headers["content-type"].startswith("application/json")
@@ -238,7 +237,7 @@ class TestCreateChatCompletions:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[create_chat_completions_use_case_factory] = lambda: mock_use_case
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
@@ -255,7 +254,7 @@ class TestCreateChatCompletions:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[create_chat_completions_use_case_factory] = lambda: mock_use_case
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == 422
         assert response.json().get("detail") == SAMPLE_VALIDATION_ERRORS

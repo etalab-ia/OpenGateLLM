@@ -73,14 +73,14 @@ class TestUpdateRoleUseCase:
         # Assert
         assert result == UserCannotUpdateRoleError(user_id=1)
         mock_role_authorization.can_update_role.assert_awaited_once_with(user_id=1, role_id=1)
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.assert_not_awaited()
+        mock_role_repository.get_role_with_permissions_by_id.assert_not_awaited()
         mock_role_repository.update_role.assert_not_awaited()
         mock_permission_repository.delete_permissions_by_role_id.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_return_role_not_found_error_when_role_does_not_exist(self, use_case, mock_role_repository, unchanged_command):
         # Arrange
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = RoleNotFoundError(id=1)
+        mock_role_repository.get_role_with_permissions_by_id.return_value = RoleNotFoundError(id=1)
 
         # Act
         result = await use_case.execute(command=unchanged_command)
@@ -89,12 +89,12 @@ class TestUpdateRoleUseCase:
         assert isinstance(result, RoleNotFoundError)
         assert result.id == 1
         mock_role_repository.update_role.assert_not_called()
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.assert_called_once_with(role_id=1)
+        mock_role_repository.get_role_with_permissions_by_id.assert_called_once_with(role_id=1)
 
     @pytest.mark.asyncio
     async def test_should_not_call_update_role_when_no_fields_are_changed(self, use_case, mock_role_repository, sample_role, unchanged_command):
         # Arrange
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = sample_role
+        mock_role_repository.get_role_with_permissions_by_id.return_value = sample_role
 
         # Act
         result = await use_case.execute(command=unchanged_command)
@@ -109,7 +109,7 @@ class TestUpdateRoleUseCase:
         # Arrange
         updated_role = sample_role.with_name("new-name")
 
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = sample_role
+        mock_role_repository.get_role_with_permissions_by_id.return_value = sample_role
         mock_role_repository.update_role.return_value = updated_role
 
         command = full_command(sample_role, name="new-name")
@@ -131,7 +131,7 @@ class TestUpdateRoleUseCase:
         new_permissions = [PermissionType.PROVIDE_MODELS, PermissionType.READ_METRIC]
         updated_role = sample_role.with_permissions(new_permissions)
 
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = sample_role
+        mock_role_repository.get_role_with_permissions_by_id.return_value = sample_role
         mock_role_repository.update_role.return_value = updated_role
 
         command = full_command(sample_role, permissions=new_permissions)
@@ -152,7 +152,7 @@ class TestUpdateRoleUseCase:
         new_permissions = [PermissionType.PROVIDE_MODELS]
         updated_role = sample_role.with_name("updated").with_permissions(new_permissions)
 
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = sample_role
+        mock_role_repository.get_role_with_permissions_by_id.return_value = sample_role
         mock_role_repository.update_role.return_value = updated_role
 
         command = full_command(sample_role, name="updated", permissions=new_permissions)
@@ -174,7 +174,7 @@ class TestUpdateRoleUseCase:
         cleared_role = role.with_permissions([])
         command = full_command(role, permissions=[])
 
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = role
+        mock_role_repository.get_role_with_permissions_by_id.return_value = role
         mock_role_repository.update_role.return_value = cleared_role
 
         # Act
@@ -190,7 +190,7 @@ class TestUpdateRoleUseCase:
     @pytest.mark.asyncio
     async def test_should_propagate_role_already_exists_error_from_update_role(self, use_case, mock_role_repository, sample_role):
         # Arrange
-        mock_role_repository.get_role_with_permissions_and_limits_by_id.return_value = sample_role
+        mock_role_repository.get_role_with_permissions_by_id.return_value = sample_role
         mock_role_repository.update_role.return_value = RoleAlreadyExistsError(name="new-name")
 
         command = full_command(sample_role, name="new-name")

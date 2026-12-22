@@ -3,6 +3,7 @@ import logging
 from pathlib import Path
 from uuid import uuid4
 
+import anyio
 from redis.asyncio import Redis as AsyncRedis
 from redis.exceptions import RedisError
 
@@ -85,24 +86,10 @@ class RedisRouterConcurrencyLimiter(RouterConcurrencyLimiter):
     async def reserve(
         self, request_id: str, provider: Provider, limit: QosLimit, router: Router
     ) -> ProviderReservation | ProviderReservationRefused | ProviderLimitsCannotBeEnforced:
-        provider_load_key = self._load_key(provider.id)
-        limited_providers = router.limited_open_providers
         try:
-            reserved = await self._try_reserve_script(
-                keys=[
-                    provider_load_key,
-                    self._waiting_queue.order_key(router.id),
-                    self._waiting_queue.expiry_key(router.id),
-                    *[self._load_key(router_provider.id) for router_provider in limited_providers],
-                ],
-                args=[
-                    request_id,
-                    self.NO_LIMIT if limit.is_unlimited else limit.max_concurrent_requests,
-                    self.RESERVATION_TTL_MILLISECONDS,
-                    *[router_provider.qos_limit.max_concurrent_requests for router_provider in limited_providers],
-                ],
-                client=self.redis_client,
-            )
+            # shielded: cancelled before the reply, the request would not know that it holds a place, nor release it
+            with anyio.CancelScope(shield=True):
+                reserved = await self._try_reserve(request_id=request_id, provider=provider, limit=limit, router=router)
         except RedisError as error:
             RedisOutageRecorder.record_error(error)
             return ProviderLimitsCannotBeEnforced()
@@ -112,9 +99,28 @@ class RedisRouterConcurrencyLimiter(RouterConcurrencyLimiter):
             return ProviderReservationRefused()
 
         self._heartbeats[request_id] = asyncio.create_task(
-            self._heartbeat(key=provider_load_key, request_id=request_id), name=f"reservation-heartbeat-{request_id}"
+            self._heartbeat(key=self._load_key(provider.id), request_id=request_id), name=f"reservation-heartbeat-{request_id}"
         )
         return ProviderReservation(provider=provider, request_id=request_id)
+
+    async def _try_reserve(self, request_id: str, provider: Provider, limit: QosLimit, router: Router) -> bool:
+        limited_providers = router.limited_open_providers
+        reserved = await self._try_reserve_script(
+            keys=[
+                self._load_key(provider.id),
+                self._waiting_queue.order_key(router.id),
+                self._waiting_queue.expiry_key(router.id),
+                *[self._load_key(router_provider.id) for router_provider in limited_providers],
+            ],
+            args=[
+                request_id,
+                self.NO_LIMIT if limit.is_unlimited else limit.max_concurrent_requests,
+                self.RESERVATION_TTL_MILLISECONDS,
+                *[router_provider.qos_limit.max_concurrent_requests for router_provider in limited_providers],
+            ],
+            client=self.redis_client,
+        )
+        return bool(reserved)
 
     async def _heartbeat(self, key: str, request_id: str) -> None:
         while True:
@@ -134,9 +140,10 @@ class RedisRouterConcurrencyLimiter(RouterConcurrencyLimiter):
         heartbeat.cancel()
 
         try:
-            # must stay the first await: on a client disconnect the request is cancelled at the first suspension,
-            # and the ZREM is sent before the cancellation lands, so the place is freed at once
-            await self.redis_client.zrem(self._load_key(reservation.provider.id), reservation.request_id)
+            # shielded: when the request is cancelled, this may have to open a Redis connection before it sends its command.
+            # Await nothing before it: that await would be cancelled, and the place kept
+            with anyio.CancelScope(shield=True):
+                await self.redis_client.zrem(self._load_key(reservation.provider.id), reservation.request_id)
         except RedisError:
             level = RedisOutageRecorder.level_unless_unreachable(logging.ERROR)
             logger.log(level, "Failed to release the provider reservation of request %s.", reservation.request_id, exc_info=True)

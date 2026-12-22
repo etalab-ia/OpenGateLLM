@@ -76,7 +76,7 @@ class PostgresRolesRepository(RoleRepository):
 
         return self._row_to_role(row)
 
-    async def get_role_with_permissions_and_limits_by_id(self, role_id: int) -> Role | RoleNotFoundError:
+    async def get_role_with_permissions_by_id(self, role_id: int) -> Role | RoleNotFoundError:
         users_subquery = select(func.count(UserTable.id)).where(UserTable.role_id == RoleTable.id).correlate(RoleTable).scalar_subquery()
         statement = select(RoleTable, users_subquery.label("users")).options(selectinload(RoleTable.permissions)).where(RoleTable.id == role_id)
         result = await self.postgres_session.execute(statement=statement)
@@ -90,7 +90,7 @@ class PostgresRolesRepository(RoleRepository):
             permissions=[permission.permission for permission in role_row.permissions],
         )
 
-    async def get_role_with_permissions_and_limits_by_name(self, role_name: str) -> Role | RoleNotFoundError:
+    async def get_role_with_permissions_by_name(self, role_name: str) -> Role | RoleNotFoundError:
         users_subquery = select(func.count(UserTable.id)).where(UserTable.role_id == RoleTable.id).correlate(RoleTable).scalar_subquery()
         statement = select(RoleTable, users_subquery.label("users")).options(selectinload(RoleTable.permissions)).where(RoleTable.name == role_name)
         result = await self.postgres_session.execute(statement=statement)
@@ -129,7 +129,7 @@ class PostgresRolesRepository(RoleRepository):
     @with_lock(namespace="role", key="role_id")
     async def delete_role(self, role_id: int) -> Role | RoleHasUsersError | RoleNotFoundError:
         # retrieve the role first to return permissions
-        result = await self.get_role_with_permissions_and_limits_by_id(role_id=role_id)
+        result = await self.get_role_with_permissions_by_id(role_id=role_id)
         match result:
             case RoleNotFoundError():
                 return RoleNotFoundError(id=role_id)

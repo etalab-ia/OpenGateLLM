@@ -6,7 +6,9 @@ import pytest
 from api.domain.auth.errors import SSOAccessDeniedError, SsoInvalidSessionError, SsoProviderNotAvailableError
 from api.domain.key.entities import Key
 from api.domain.organization import OrganizationAuthorization
-from api.domain.project import ProjectAuthorization, ProjectRepository
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import Project, ProjectUser, ProjectUserRole
+from api.domain.project.errors import ProjectUserAlreadyExistsError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 from api.tests.unit.use_case.factories import UserFactory
@@ -20,6 +22,7 @@ ISSUER_URL = "https://issuer.example.com"
 SUBJECT = "oidc-subject"
 TOKEN_EXPIRES = 1893456000
 EMAIL = "user@test.com"
+DEFAULT_PROJECT_ID = 3
 
 
 @pytest.fixture
@@ -54,7 +57,26 @@ def organization_authorization():
 
 @pytest.fixture
 def mock_project_repository():
-    return create_autospec(ProjectRepository, instance=True, spec_set=True)
+    repository = create_autospec(ProjectRepository, instance=True, spec_set=True)
+    repository.get_default_project.side_effect = lambda organization_id: Project(
+        id=DEFAULT_PROJECT_ID,
+        name="Default project",
+        organization_id=organization_id,
+        default=True,
+        created=datetime(2030, 1, 1, tzinfo=UTC),
+        updated=datetime(2030, 1, 1, tzinfo=UTC),
+    )
+    return repository
+
+
+@pytest.fixture
+def mock_project_user_repository():
+    repository = create_autospec(ProjectUserRepository, instance=True, spec_set=True)
+    repository.add_project_user.side_effect = lambda project_id, user_id, role: ProjectUser(
+        project_id=project_id, user_id=user_id, role=role, created=datetime(2030, 1, 1, tzinfo=UTC)
+    )
+    repository.remove_user_from_organization_projects.return_value = []
+    return repository
 
 
 @pytest.fixture
@@ -72,6 +94,7 @@ def use_case(
     organization_authorization,
     mock_project_repository,
     mock_project_authorization,
+    mock_project_user_repository,
 ):
     return AuthSsoLoginUseCase(
         key_repository=key_repository,
@@ -82,6 +105,7 @@ def use_case(
         organization_authorization=organization_authorization,
         project_repository=mock_project_repository,
         project_authorization=mock_project_authorization,
+        project_user_repository=mock_project_user_repository,
         auth_login_type="oidc",
         auth_sso_default_role_id=DEFAULT_ROLE_ID,
         auth_sso_default_organization_id=DEFAULT_ORGANIZATION_ID,
@@ -119,6 +143,7 @@ def _existing_user(**overrides):
         "sub": SUBJECT,
         "iss": ISSUER_URL,
         "role_id": DEFAULT_ROLE_ID,
+        "plan_id": DEFAULT_PLAN_ID,
         "organization_id": DEFAULT_ORGANIZATION_ID,
         "claims": {"name": "Test User"},
     }
@@ -138,6 +163,7 @@ class TestAuthSsoLoginUseCase:
         organization_authorization,
         mock_project_repository,
         mock_project_authorization,
+        mock_project_user_repository,
         default_command,
     ):
         # Arrange
@@ -150,6 +176,7 @@ class TestAuthSsoLoginUseCase:
             organization_authorization=organization_authorization,
             project_repository=mock_project_repository,
             project_authorization=mock_project_authorization,
+            project_user_repository=mock_project_user_repository,
             auth_login_type="password",
             auth_sso_default_role_id=DEFAULT_ROLE_ID,
             auth_sso_default_organization_id=DEFAULT_ORGANIZATION_ID,
@@ -171,6 +198,7 @@ class TestAuthSsoLoginUseCase:
         user_repository,
         auth_sso_session_validator,
         organization_authorization,
+        mock_project_user_repository,
         default_command,
     ):
         # Arrange
@@ -190,18 +218,23 @@ class TestAuthSsoLoginUseCase:
         user_repository.update_user.assert_not_awaited()
         organization_authorization.add_organization_user.assert_not_awaited()
         organization_authorization.remove_organization_user.assert_not_awaited()
+        mock_project_user_repository.add_project_user.assert_not_awaited()
+        mock_project_user_repository.remove_user_from_organization_projects.assert_not_awaited()
         key_repository.upsert_key.assert_awaited_once()
         expire = key_repository.upsert_key.await_args.kwargs["expire"]
         assert expire == datetime.fromtimestamp(TOKEN_EXPIRES, tz=UTC)
 
     @pytest.mark.asyncio
-    async def test_should_update_role_organization_and_claims_when_they_change(
+    async def test_should_move_the_user_from_the_projects_of_their_previous_organization_to_the_new_default_project_when_the_organization_changes(
         self,
         use_case,
         key_repository,
         user_repository,
         auth_sso_session_validator,
         organization_authorization,
+        mock_project_repository,
+        mock_project_user_repository,
+        mock_project_authorization,
         default_command,
     ):
         # Arrange
@@ -214,6 +247,10 @@ class TestAuthSsoLoginUseCase:
         use_case.get_role_id = AsyncMock(return_value=20)
         use_case.get_organization_id = AsyncMock(return_value=5)
         use_case.get_user_name = AsyncMock(return_value="Custom Name")
+        mock_project_user_repository.remove_user_from_organization_projects.return_value = [
+            ProjectUser(project_id=10, user_id=1, role=ProjectUserRole.ADMIN, created=datetime(2030, 1, 1, tzinfo=UTC)),
+            ProjectUser(project_id=11, user_id=1, role=ProjectUserRole.USER, created=datetime(2030, 1, 1, tzinfo=UTC)),
+        ]
 
         # Act
         result = await use_case.execute(default_command)
@@ -229,9 +266,17 @@ class TestAuthSsoLoginUseCase:
         assert updated.claims == default_command.claims
         organization_authorization.remove_organization_user.assert_awaited_once_with(organization_id=DEFAULT_ORGANIZATION_ID, user_id=1)
         organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=5, user_id=1)
+        mock_project_repository.get_default_project.assert_awaited_once_with(organization_id=5)
+        mock_project_user_repository.add_project_user.assert_awaited_once_with(project_id=DEFAULT_PROJECT_ID, user_id=1, role=ProjectUserRole.USER)
+        mock_project_authorization.add_project_user.assert_awaited_once_with(project_id=DEFAULT_PROJECT_ID, user_id=1)
+        mock_project_user_repository.remove_user_from_organization_projects.assert_awaited_once_with(
+            user_id=1, organization_id=DEFAULT_ORGANIZATION_ID
+        )
+        mock_project_authorization.remove_project_admin.assert_awaited_once_with(project_id=10, user_id=1)
+        mock_project_authorization.remove_project_user.assert_awaited_once_with(project_id=11, user_id=1)
 
     @pytest.mark.asyncio
-    async def test_should_keep_existing_plan_when_user_logs_in_again(
+    async def test_should_update_plan_when_get_plan_id_returns_another_plan(
         self,
         use_case,
         key_repository,
@@ -245,17 +290,15 @@ class TestAuthSsoLoginUseCase:
         user_repository.get_user_by_iss_and_sub.return_value = user
         user_repository.update_user.side_effect = lambda user: user
         key_repository.upsert_key.return_value = _playground_key()
-        use_case.get_role_id = AsyncMock(return_value=20)
+        use_case.get_plan_id = AsyncMock(return_value=30)
 
         # Act
         result = await use_case.execute(default_command)
 
         # Assert
         assert isinstance(result, AuthSsoLoginUseCaseSuccess)
-        user_repository.create_user.assert_not_awaited()
         updated = user_repository.update_user.await_args.kwargs["user"]
-        assert updated.role_id == 20
-        assert updated.plan_id == 7
+        assert updated.plan_id == 30
 
     @pytest.mark.asyncio
     async def test_should_update_email_when_session_email_changed_for_existing_user(
@@ -382,13 +425,16 @@ class TestAuthSsoLoginUseCase:
         user_repository.get_user_by_iss_and_sub.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_should_create_user_when_user_does_not_exist(
+    async def test_should_create_user_and_add_them_to_the_default_project_when_user_does_not_exist(
         self,
         use_case,
         key_repository,
         user_repository,
         auth_sso_session_validator,
         organization_authorization,
+        mock_project_repository,
+        mock_project_user_repository,
+        mock_project_authorization,
         default_command,
     ):
         # Arrange
@@ -415,6 +461,38 @@ class TestAuthSsoLoginUseCase:
             claims={"name": "Test User"},
         )
         organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=DEFAULT_ORGANIZATION_ID, user_id=7)
+        mock_project_repository.get_default_project.assert_awaited_once_with(organization_id=DEFAULT_ORGANIZATION_ID)
+        mock_project_user_repository.add_project_user.assert_awaited_once_with(project_id=DEFAULT_PROJECT_ID, user_id=7, role=ProjectUserRole.USER)
+        mock_project_authorization.add_project_user.assert_awaited_once_with(project_id=DEFAULT_PROJECT_ID, user_id=7)
+
+    @pytest.mark.asyncio
+    async def test_should_return_project_user_already_exists_error_without_writing_any_relation_when_the_created_user_is_already_in_the_default_project(
+        self,
+        use_case,
+        key_repository,
+        user_repository,
+        auth_sso_session_validator,
+        organization_authorization,
+        mock_project_user_repository,
+        mock_project_authorization,
+        default_command,
+    ):
+        # Arrange
+        auth_sso_session_validator.validate_session.return_value = EMAIL
+        user_repository.get_user_by_iss_and_sub.return_value = UserNotFoundError()
+        user_repository.get_user_by_email.return_value = UserNotFoundError(email=EMAIL)
+        user_repository.create_user.return_value = _existing_user(id=7)
+        mock_project_user_repository.add_project_user.side_effect = None
+        mock_project_user_repository.add_project_user.return_value = ProjectUserAlreadyExistsError(project_id=DEFAULT_PROJECT_ID, user_id=7)
+
+        # Act
+        result = await use_case.execute(default_command)
+
+        # Assert
+        assert result == ProjectUserAlreadyExistsError(project_id=DEFAULT_PROJECT_ID, user_id=7)
+        organization_authorization.add_organization_user.assert_not_awaited()
+        mock_project_authorization.add_project_user.assert_not_awaited()
+        key_repository.upsert_key.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_return_role_not_found_error_when_default_role_does_not_exist(

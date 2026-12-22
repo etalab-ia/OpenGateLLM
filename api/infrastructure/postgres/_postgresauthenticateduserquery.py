@@ -1,8 +1,8 @@
-from sqlalchemy import Select, String, case, column, select, true, values
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import func
 
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import PlanPolicy
 from api.domain.user import AuthenticatedUserQuery
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
@@ -47,16 +47,27 @@ class PostgresAuthenticatedUserQuery(AuthenticatedUserQuery):
             .label("permissions")
         )
 
-        limit_types = values(column("type", String), name="limit_types").data([(limit_type.name,) for limit_type in LimitType])
-        limit_value = case(*[(limit_types.c.type == limit_type.name, getattr(PlanPolicyTable, limit_type.value)) for limit_type in LimitType])
-        limits_subquery = (
-            select(func.json_agg(func.json_build_object("router_id", PlanPolicyTable.router_id, "type", limit_types.c.type, "value", limit_value)))
-            .select_from(PlanPolicyTable)
-            .join(limit_types, true())
+        policies_subquery = (
+            select(
+                func.json_agg(
+                    func.json_build_object(
+                        "router_id",
+                        PlanPolicyTable.router_id,
+                        "tpm",
+                        PlanPolicyTable.tpm,
+                        "tpd",
+                        PlanPolicyTable.tpd,
+                        "rpm",
+                        PlanPolicyTable.rpm,
+                        "rpd",
+                        PlanPolicyTable.rpd,
+                    )
+                )
+            )
             .where(PlanPolicyTable.plan_id == UserTable.plan_id)
             .correlate(UserTable)
             .scalar_subquery()
-            .label("limits")
+            .label("policies")
         )
 
         statement = select(
@@ -66,7 +77,7 @@ class PostgresAuthenticatedUserQuery(AuthenticatedUserQuery):
             UserTable.organization_id,
             UserTable.expires,
             permissions_subquery,
-            limits_subquery,
+            policies_subquery,
         )
 
         return statement
@@ -75,8 +86,6 @@ class PostgresAuthenticatedUserQuery(AuthenticatedUserQuery):
     def _row_to_view(row) -> AuthenticatedUserView:
         data = dict(row._mapping)
         data["permissions"] = data.get("permissions") or []
-        data["limits"] = data.get("limits") or []
-        for limit in data["limits"]:
-            limit["type"] = LimitType[limit["type"]]
+        data["policies"] = [PlanPolicy(**policy) for policy in data.get("policies") or []]
 
         return AuthenticatedUserView(**data)

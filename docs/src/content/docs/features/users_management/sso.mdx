@@ -36,7 +36,7 @@ You can use the [oauth2-proxy documentation](https://oauth2-proxy.github.io/oaut
 
 By default, every user authenticated by the identity provider can access the Playground. No extra email, organization, or role filters are applied.
 
-New users are created on first SSO login with the default role, organization and plan from the [configuration file](/configuration/configuration_file/#settings) (`auth_sso_default_role_id`, `auth_sso_default_organization_id`, `auth_sso_default_plan_id`). The plan is assigned on creation only: later logins keep the plan an administrator set.
+New users are created on first SSO login with the default role, organization and plan from the [configuration file](/configuration/configuration_file/#settings) (`auth_sso_default_role_id`, `auth_sso_default_organization_id`, `auth_sso_default_plan_id`). Like the role, the plan is synced on every login: a plan an administrator set on an SSO user is replaced by `auth_sso_default_plan_id` at their next login. To pick the plan from the claims, override `get_plan_id` (see [Custom access policy](#custom-access-policy)).
 `auth_sso_default_organization_id` must point at an existing organization — every user belongs to one, see the [organizations documentation](/features/users_management/organizations/).
 `auth_sso_default_plan_id` must point at an existing plan. It is required with `auth_login_type: oidc`: when you upgrade a deployment that uses SSO, add it to the configuration file before you start the new release, or the API will not start. The upgrade creates one plan per existing role, with the role's name, so you can pick the plan named after `auth_sso_default_role_id`.
 
@@ -50,7 +50,7 @@ On each login, the API also keeps the local user in sync with the identity provi
 
 ### Custom access policy
 
-SSO access, user name, organization, and role resolution are handled by the API use case behind `POST /v1/auth/sso/login`: [*AuthSsoLoginUseCase*](https://github.com/etalab-ia/OpenGateLLM/blob/main/api/use_cases/auth/_authssologinusecase.py).
+SSO access, user name, organization, role, and plan resolution are handled by the API use case behind `POST /v1/auth/sso/login`: [*AuthSsoLoginUseCase*](https://github.com/etalab-ia/OpenGateLLM/blob/main/api/use_cases/auth/_authssologinusecase.py).
 
 To customize this behavior, override the use case file in the API container and mount your customized file over the built-in use case path.
 
@@ -153,7 +153,7 @@ sequenceDiagram
     participant UC as AuthSsoLoginUseCase
     participant Users as UserRepository
 
-    UC->>UC: Resolve name, organization_id, role_id from claims
+    UC->>UC: Resolve name, organization_id, role_id, plan_id from claims
     UC->>Users: get_user_by_iss_and_sub(iss, sub)
     alt User found by iss + sub
         Users-->>UC: User
@@ -163,7 +163,7 @@ sequenceDiagram
             Users-->>UC: User
             Note over UC: Existing account (password or another SSO).<br/>iss/sub will be linked on update.
         else User not found
-            UC->>Users: create_user(email, name, org, role, iss, sub, claims)
+            UC->>Users: create_user(email, name, org, role, plan, iss, sub, claims)
             alt Created
                 Users-->>UC: User
             else Error
@@ -171,7 +171,7 @@ sequenceDiagram
             end
         end
     end
-    opt Attributes changed (email, name, org, role, iss, sub, claims)
+    opt Attributes changed (email, name, org, role, plan, iss, sub, claims)
         UC->>Users: update_user(...)
         Users-->>UC: User
     end

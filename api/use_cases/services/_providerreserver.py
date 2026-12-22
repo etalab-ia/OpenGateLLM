@@ -32,7 +32,7 @@ class ProviderReserver:
             return self._build_no_available_provider_error(router=router)
 
         remaining_retries = router.qos_retries_before_reject or 0
-        is_queued = False
+        may_be_queued = False
 
         try:
             while True:
@@ -46,15 +46,15 @@ class ProviderReserver:
                         return self._build_no_available_provider_error(router=router)
                     case ProviderReservationRefused():
                         remaining_retries -= 1
+                        may_be_queued = True  # before joining: a request cancelled meanwhile may have its place already
                         await self.router_waiting_queue.join_queue(request_id=request_id, router=router)
-                        is_queued = True
                         await self.router_waiting_queue.wait_for_capacity(seconds=self.RESERVATION_RETRY_DELAY_SECONDS)
                     case unexpected:
                         # Without this arm the loop would spin forever without ever awaiting.
                         raise TypeError(f"Unexpected provider reservation result: {unexpected!r}")
         finally:
             # also on a client disconnect, so that the requests behind are not held back
-            if is_queued:
+            if may_be_queued:
                 await self.router_waiting_queue.leave_queue(request_id=request_id, router=router)
 
     def _build_no_available_provider_error(self, router: Router) -> NoAvailableProviderError:
@@ -101,5 +101,5 @@ class ProviderReserver:
                 return limits_cannot_be_enforced
 
     async def release(self, reservation: ProviderReservation) -> None:
-        # nothing may be awaited before this: on a client disconnect, only the first await still reaches Redis
+        # await nothing before this: only the limiter is safe from the cancellation of the request
         await self.router_concurrency_limiter.release(reservation=reservation)

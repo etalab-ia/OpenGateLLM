@@ -29,7 +29,7 @@ class GetOneRoleUseCase:
         if not is_authorized:
             return UserCannotReadRoleError(user_id=command.authenticated_user_id)
 
-        result = await self.role_repository.get_role_with_permissions_and_limits_by_id(role_id=command.role_id)
+        result = await self.role_repository.get_role_with_permissions_by_id(role_id=command.role_id)
         match result:
             case Role() as role:
                 return GetOneRoleUseCaseSuccess(role=role)

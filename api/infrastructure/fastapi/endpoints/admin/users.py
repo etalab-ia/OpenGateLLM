@@ -12,6 +12,7 @@ from api.dependencies import (
 from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.entities import UserPriority, UserSortField
 from api.domain.user.errors import (
@@ -35,6 +36,8 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     InvalidCurrentPasswordHTTPException,
     OrganizationNotFoundHTTPException,
     PlanNotFoundHTTPException,
+    ProjectNotFoundHTTPException,
+    ProjectUserAlreadyExistsHTTPException,
     RoleNotFoundHTTPException,
     UnauthorizedActionHTTPException,
     UserAlreadyExistsHTTPException,
@@ -73,6 +76,9 @@ from api.use_cases.admin.users import (
             RoleNotFoundHTTPException,
             PlanNotFoundHTTPException,
             OrganizationNotFoundHTTPException,
+            ProjectNotFoundHTTPException,
+            UserNotFoundHTTPException,
+            ProjectUserAlreadyExistsHTTPException,
             UnauthorizedActionHTTPException,
         ]
     ),
@@ -106,6 +112,12 @@ async def create_user(
             raise PlanNotFoundHTTPException(plan_id)
         case OrganizationNotFoundError(id=organization_id):
             raise OrganizationNotFoundHTTPException(organization_id)
+        case ProjectNotFoundError(id=project_id):
+            raise ProjectNotFoundHTTPException(project_id)
+        case UserNotFoundError(id=user_id):
+            raise UserNotFoundHTTPException(user_id=user_id)
+        case ProjectUserAlreadyExistsError(project_id=project_id, user_id=user_id):
+            raise ProjectUserAlreadyExistsHTTPException(project_id=project_id, user_id=user_id)
         case UserCannotCreateUserError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 
@@ -229,6 +241,8 @@ async def delete_user(
             PlanNotFoundHTTPException,
             OrganizationNotFoundHTTPException,
             InvalidCurrentPasswordHTTPException,
+            ProjectNotFoundHTTPException,
+            ProjectUserAlreadyExistsHTTPException,
             UnauthorizedActionHTTPException,
         ]
     ),
@@ -270,5 +284,9 @@ async def update_user(
             raise InvalidCurrentPasswordHTTPException()
         case UserCannotUpdateUserError(user_id=authenticated_user_id):
             raise UnauthorizedActionHTTPException(authenticated_user_id)
+        case ProjectNotFoundError(id=project_id):
+            raise ProjectNotFoundHTTPException(project_id)
+        case ProjectUserAlreadyExistsError(project_id=project_id, user_id=user_id):
+            raise ProjectUserAlreadyExistsHTTPException(project_id=project_id, user_id=user_id)
         case _ as unreachable:
             assert_never(unreachable)

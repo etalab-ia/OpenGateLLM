@@ -13,19 +13,6 @@ class PermissionType(StrEnum):
     PROVIDE_MODELS = "provide_models"
 
 
-class LimitType(StrEnum):
-    TPM = "tpm"
-    TPD = "tpd"
-    RPM = "rpm"
-    RPD = "rpd"
-
-
-class Limit(BaseModel):
-    router_id: Annotated[int, Field(description="The router ID.")]
-    type: Annotated[LimitType, Field(description="The limit type.")]
-    value: Annotated[int | None, Field(default=None, ge=0, description="The limit value.")]
-
-
 class Role(BaseModel):
     id: int
     name: str

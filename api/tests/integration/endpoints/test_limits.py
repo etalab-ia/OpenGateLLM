@@ -2,7 +2,7 @@ from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
@@ -29,7 +29,7 @@ class TestGetLimits:
         await db_session.flush()
 
         # Act
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text

@@ -3,8 +3,8 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.model.entities import HealthStatus, ModelHealthStatus
+from api.domain.plan.entities import PlanPolicy
 from api.domain.provider.entities import ProviderLoads
-from api.domain.role.entities import Limit, LimitType
 from api.domain.router import ProviderLimitsCannotBeEnforced, RouterConcurrencyLimiter, RouterRepository
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, ProviderFactory, RouterFactory
 from api.use_cases.health import GetHealthModelsCommand, GetHealthModelsUseCase, GetHealthModelsUseCaseSuccess, ProviderLivenessProbe
@@ -38,7 +38,7 @@ def use_case(mock_provider_liveness_probe, mock_router_concurrency_limiter, mock
 
 @pytest.fixture
 def command():
-    user = AuthenticatedUserFactory(id=1, limits=[Limit(router_id=1, value=100, type=LimitType.RPM)], permissions=[])
+    user = AuthenticatedUserFactory(id=1, policies=[PlanPolicy(router_id=1, rpm=100)], permissions=[])
     return GetHealthModelsCommand(authenticated_user=user)
 
 

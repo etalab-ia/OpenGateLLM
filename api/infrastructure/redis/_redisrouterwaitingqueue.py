@@ -3,6 +3,7 @@ import logging
 from pathlib import Path
 from uuid import uuid4
 
+import anyio
 from redis.asyncio import Redis as AsyncRedis
 from redis.exceptions import RedisError
 
@@ -54,9 +55,10 @@ class RedisRouterWaitingQueue(RouterWaitingQueue):
 
     async def leave_queue(self, request_id: str, router: Router) -> None:
         try:
-            # must stay the first await, as in RedisRouterConcurrencyLimiter.release(): a disconnected request still
-            # frees its place at once
-            await self._remove_place(router.id, request_id)
+            # shielded: cancelling join_queue closes its Redis connection, and this command would then be cancelled too,
+            # while it opens another one
+            with anyio.CancelScope(shield=True):
+                await self._remove_place(router.id, request_id)
         except RedisError:
             level = RedisOutageRecorder.level_unless_unreachable(logging.WARNING)
             logger.log(level, "Failed to take request %s out of the queue: its place expires.", request_id, exc_info=True)

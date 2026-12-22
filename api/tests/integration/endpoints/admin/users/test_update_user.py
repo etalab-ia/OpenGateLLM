@@ -6,15 +6,19 @@ from openfga_sdk.client.models import ClientTuple
 from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 
 from api.dependencies import update_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project.entities import ProjectUserRole
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
 
@@ -43,13 +47,24 @@ class TestUpdateUser:
 
     async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
         user = UserSQLFactory()
+        previous_projects = [
+            ProjectUserSQLFactory(user=user, project=ProjectSQLFactory(organization=user.organization), role=ProjectUserRole.ADMIN),
+            ProjectUserSQLFactory(user=user, project=ProjectSQLFactory(organization=user.organization), role=ProjectUserRole.USER),
+        ]
         organization = OrganizationSQLFactory()
+        default_project = ProjectSQLFactory(organization=organization, default=True)
         await db_session.flush()
-        await openfga_client.write_tuples([ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")])
+        await openfga_client.write_tuples(
+            [ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")]
+            + [
+                ClientTuple(user=f"user:{user.id}", relation=membership.role, object=f"project:{membership.project_id}")
+                for membership in previous_projects
+            ]
+        )
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=organization.id, priority=2),
         )
 
@@ -63,6 +78,14 @@ class TestUpdateUser:
         assert data["organization_id"] == organization.id
         memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="organization:"))
         assert [membership.key.object for membership in memberships.tuples] == [f"organization:{organization.id}"]
+        project_users = (
+            await db_session.execute(select(ProjectUserTable.project_id, ProjectUserTable.role).where(ProjectUserTable.user_id == user.id))
+        ).all()
+        assert project_users == [(default_project.id, "user")]
+        project_memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="project:"))
+        assert [membership.key.object for membership in project_memberships.tuples] == [f"project:{default_project.id}"]
+        project_administrations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="admin", object="project:"))
+        assert project_administrations.tuples == []
 
     async def test_clears_nullable_fields_sent_as_null(self, client: AsyncClient, db_session):
         user = UserSQLFactory(expires=dt.datetime.now() + dt.timedelta(days=30))
@@ -70,7 +93,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, name=None, expires=None),
         )
 
@@ -88,7 +111,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, expires=expires),
         )
 
@@ -100,7 +123,7 @@ class TestUpdateUser:
         # Act
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(priority=priority),
         )
 
@@ -115,7 +138,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id),
         )
 
@@ -136,7 +159,7 @@ class TestUpdateUser:
         )
 
         # Act
-        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -158,7 +181,7 @@ class TestUpdateUser:
         )
 
         # Act
-        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -182,7 +205,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=body,
         )
 
@@ -221,6 +244,16 @@ class TestUpdateUser:
                 401,
                 "Invalid current password.",
             ),
+            (
+                ProjectNotFoundError(id=99),
+                404,
+                "Project 99 not found.",
+            ),
+            (
+                ProjectUserAlreadyExistsError(project_id=99, user_id=1),
+                409,
+                "User 1 is already in project 99.",
+            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -230,7 +263,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -243,7 +276,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
             json=_valid_body(),
         )
 

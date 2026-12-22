@@ -25,7 +25,7 @@ class TestRequestLog:
         )
 
     async def test_happy_path_returns_a_request_id(self, client: AsyncClient):
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 200, response.text
         assert len(response.headers["X-Request-ID"]) == 32
@@ -35,7 +35,7 @@ class TestRequestLog:
         mock_use_case.execute.side_effect = RuntimeError("database is gone")
         app.dependency_overrides[get_my_organization_use_case_factory] = lambda: mock_use_case
 
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 500
         assert response.json() == {"detail": "An unexpected error occurred"}

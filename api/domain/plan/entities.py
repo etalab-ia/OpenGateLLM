@@ -1,9 +1,17 @@
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Annotated
 
 from pydantic import Field, field_validator
 
 from api.domain import BaseModel, EntitiesPage, UtcDatetime
+
+
+class LimitType(StrEnum):
+    TPM = "tpm"
+    TPD = "tpd"
+    RPM = "rpm"
+    RPD = "rpd"
 
 
 class PlanPolicy(BaseModel):

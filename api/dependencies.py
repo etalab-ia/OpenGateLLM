@@ -13,7 +13,7 @@ from api.domain.key import KeyEncoder, KeyRepository
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelQuery, ModelTokenizer
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.plan import PlanAuthorization
-from api.domain.project import ProjectAuthorization, ProjectRepository
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
 from api.domain.provider import (
     ProviderAuthorization,
     ProviderClient,
@@ -51,6 +51,7 @@ from api.infrastructure.postgres import (
     PostgresPermissionRepository,
     PostgresPlanRepository,
     PostgresProjectRepository,
+    PostgresProjectUserRepository,
     PostgresProviderRepository,
     PostgresRolesRepository,
     PostgresRouterRepository,
@@ -68,7 +69,7 @@ from api.use_cases.admin.organizations import (
     UpdateOrganizationUseCase,
 )
 from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
-from api.use_cases.admin.projects import GetOneProjectUseCase
+from api.use_cases.admin.projects import DeleteProjectUseCase, GetOneProjectUseCase, GetProjectsUseCase, GetProjectUsersUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -89,7 +90,7 @@ from api.use_cases.limits import GetLimitsUseCase
 from api.use_cases.me import GetMeUseCase, UpdateMeUseCase
 from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
-from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectUseCase
+from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectsUseCase, GetMyProjectUseCase, GetMyProjectUsersUseCase
 from api.use_cases.reranks import CreateRerankUseCase
 from api.use_cases.services import ProviderCapabilitiesProbe, ProviderReserver
 from api.use_cases.usage import GetUsagesUseCase
@@ -249,6 +250,10 @@ def _project_repository(session: AsyncSession) -> ProjectRepository:
     return PostgresProjectRepository(postgres_session=session)
 
 
+def _project_user_repository(session: AsyncSession) -> ProjectUserRepository:
+    return PostgresProjectUserRepository(postgres_session=session)
+
+
 def _user_repository(session: AsyncSession) -> PostgresUserRepository:
     return PostgresUserRepository(postgres_session=session)
 
@@ -373,6 +378,7 @@ def auth_sso_login_use_case_factory(
         organization_authorization=organization_authorization,
         project_repository=_project_repository(session=postgres_session),
         project_authorization=project_authorization,
+        project_user_repository=_project_user_repository(session=postgres_session),
         auth_login_type=configuration.settings.auth_login_type,
         auth_sso_default_role_id=configuration.settings.auth_sso_default_role_id,
         auth_sso_default_organization_id=configuration.settings.auth_sso_default_organization_id,
@@ -524,9 +530,13 @@ def create_organization_use_case_factory(
 def delete_organization_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> DeleteOrganizationUseCase:
     return DeleteOrganizationUseCase(
-        organization_repository=_organization_repository(session=postgres_session), organization_authorization=organization_authorization
+        organization_repository=_organization_repository(session=postgres_session),
+        organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 
@@ -571,6 +581,47 @@ def get_one_project_use_case_factory(
     return GetOneProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
 
 
+def get_my_projects_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetMyProjectsUseCase:
+    return GetMyProjectsUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_projects_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetProjectsUseCase:
+    return GetProjectsUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_project_users_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetProjectUsersUseCase:
+    return GetProjectUsersUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def get_my_project_users_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetMyProjectUsersUseCase:
+    return GetMyProjectUsersUseCase(
+        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
+    )
+
+
+def delete_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> DeleteProjectUseCase:
+    return DeleteProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
 def update_organization_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
@@ -585,6 +636,7 @@ def create_user_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     user_authorization: UserAuthorization = Depends(_get_user_authorization),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> CreateUserUseCase:
     return CreateUserUseCase(
         user_repository=_user_repository(postgres_session),
@@ -592,6 +644,9 @@ def create_user_use_case_factory(
         user_password_encoder=_user_password_encoder(),
         user_authorization=user_authorization,
         organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 
@@ -625,6 +680,7 @@ def update_user_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     user_authorization: UserAuthorization = Depends(_get_user_authorization),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> UpdateUserUseCase:
     return UpdateUserUseCase(
         user_repository=_user_repository(postgres_session),
@@ -632,6 +688,9 @@ def update_user_use_case_factory(
         user_password_encoder=_user_password_encoder(),
         user_authorization=user_authorization,
         organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 

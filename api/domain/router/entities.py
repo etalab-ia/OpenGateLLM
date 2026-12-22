@@ -5,9 +5,9 @@ from pydantic import BaseModel, Field
 
 from api.domain import EntitiesPage, RouterType, UtcDatetime
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
+from api.domain.plan.entities import LimitType
 from api.domain.provider.entities import Provider, ProviderCapabilities, Providers, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
-from api.domain.role.entities import LimitType
 
 RouterPage = EntitiesPage["Router"]
 
@@ -176,9 +176,7 @@ class RouterRateLimitState(BaseModel):
         # floor at 1 so a zero-token request is still blocked by a value == 0 limit
         token_cost = max(prompt_tokens, 1)
         costs = {LimitType.TPM: token_cost, LimitType.TPD: token_cost, LimitType.RPM: 1, LimitType.RPD: 1}
-        return [
-            limit.value for limit in LimitType if getattr(self, limit.value).value is not None and getattr(self, limit.value).remaining < costs[limit]
-        ]
+        return [limit for limit in LimitType if getattr(self, limit.value).value is not None and getattr(self, limit.value).remaining < costs[limit]]
 
     @classmethod
     def unlimited(cls) -> "RouterRateLimitState":

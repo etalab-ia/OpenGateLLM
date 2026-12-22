@@ -3,7 +3,8 @@ from datetime import UTC, datetime
 from pydantic import BaseModel, ConfigDict
 
 from api.domain import UtcDatetime
-from api.domain.role.entities import Limit, PermissionType
+from api.domain.plan.entities import LimitType, PlanPolicy
+from api.domain.role.entities import PermissionType
 
 
 class AuthenticatedUserView(BaseModel):
@@ -14,7 +15,7 @@ class AuthenticatedUserView(BaseModel):
     name: str | None
     organization_id: int
     permissions: list[PermissionType]
-    limits: list[Limit]
+    policies: list[PlanPolicy]
     expires: UtcDatetime | None
 
     @property
@@ -25,15 +26,15 @@ class AuthenticatedUserView(BaseModel):
     def has_expired(self) -> bool:
         return self.expires is not None and self.expires < datetime.now(tz=UTC)
 
-    def limits_for(self, router_id: int) -> list[Limit]:
-        return [limit for limit in self.limits if limit.router_id == router_id]
+    def policy_for(self, router_id: int) -> PlanPolicy | None:
+        return next((policy for policy in self.policies if policy.router_id == router_id), None)
 
     def can_access_router(self, router_id: int) -> bool:
         if self.is_admin:
             return True
 
-        router_limits = self.limits_for(router_id=router_id)
-        if len(router_limits) == 0:
+        policy = self.policy_for(router_id=router_id)
+        if policy is None:
             return False
 
-        return all(limit.value != 0 for limit in router_limits)
+        return all(getattr(policy, limit_type.value) != 0 for limit_type in LimitType)

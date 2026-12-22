@@ -3,7 +3,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.model import ModelQuery
-from api.domain.role.entities import Limit, LimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.router import RouterRateLimiter
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.domain.router.views import RouterLimitsView, RouterLimitView
@@ -32,7 +32,7 @@ class TestGetLimitsUseCase:
         # Arrange
         user = AuthenticatedUserFactory(
             without_permission=True,
-            limits=[Limit(router_id=1, type=LimitType.RPM, value=20), Limit(router_id=1, type=LimitType.TPM, value=None)],
+            policies=[PlanPolicy(router_id=1, rpm=20, tpm=None)],
         )
         mock_model_query.get_models.return_value = [ModelViewFactory(router_id=1, id="model-1")]
         mock_router_rate_limiter.get_rate_limit_state.return_value = RouterRateLimitState(
@@ -59,14 +59,14 @@ class TestGetLimitsUseCase:
                 ],
             )
         ]
-        mock_router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(user_id=user.id, router_limits=user.limits, router_id=1)
+        mock_router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(user_id=user.id, router_policy=user.policies[0])
 
     @pytest.mark.asyncio
     async def test_should_return_every_limit_unlimited_without_reading_the_rate_limiter_when_the_user_is_admin(
         self, mock_model_query, mock_router_rate_limiter, use_case
     ):
         # Arrange
-        user = AuthenticatedUserFactory(admin=True, limits=[])
+        user = AuthenticatedUserFactory(admin=True, policies=[])
         mock_model_query.get_models.return_value = [ModelViewFactory(router_id=1, id="model-1")]
 
         # Act
@@ -80,7 +80,7 @@ class TestGetLimitsUseCase:
     @pytest.mark.asyncio
     async def test_should_leave_out_a_router_the_user_cannot_access(self, mock_model_query, mock_router_rate_limiter, use_case):
         # Arrange
-        user = AuthenticatedUserFactory(without_permission=True, limits=[Limit(router_id=1, type=LimitType.RPM, value=20)])
+        user = AuthenticatedUserFactory(without_permission=True, policies=[PlanPolicy(router_id=1, rpm=20)])
         mock_model_query.get_models.return_value = [ModelViewFactory(router_id=1, id="model-1"), ModelViewFactory(router_id=2, id="model-2")]
         mock_router_rate_limiter.get_rate_limit_state.return_value = RouterRateLimitState()
 
@@ -90,4 +90,4 @@ class TestGetLimitsUseCase:
         # Assert
         assert isinstance(result, GetLimitsUseCaseSuccess)
         assert [router_limits.model for router_limits in result.limits] == ["model-1"]
-        mock_router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(user_id=user.id, router_limits=user.limits, router_id=1)
+        mock_router_rate_limiter.get_rate_limit_state.assert_awaited_once_with(user_id=user.id, router_policy=user.policies[0])

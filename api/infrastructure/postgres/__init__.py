@@ -6,6 +6,7 @@ from ._postgresorganizationrepository import PostgresOrganizationRepository
 from ._postgrespermissionrepository import PostgresPermissionRepository
 from ._postgresplanrepository import PostgresPlanRepository
 from ._postgresprojectrepository import PostgresProjectRepository
+from ._postgresprojectuserrepository import PostgresProjectUserRepository
 from ._postgresproviderrepository import PostgresProviderRepository
 from ._postgresrolesrepository import PostgresRolesRepository
 from ._postgresrouterrepository import PostgresRouterRepository
@@ -22,6 +23,7 @@ __all__ = [
     "PostgresPlanRepository",
     "PostgresPermissionRepository",
     "PostgresProjectRepository",
+    "PostgresProjectUserRepository",
     "PostgresProviderRepository",
     "PostgresRolesRepository",
     "PostgresRouterRepository",

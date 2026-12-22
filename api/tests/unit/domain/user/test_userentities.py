@@ -12,6 +12,7 @@ _MATCHING_IDENTITY = {
     "claims": {"name": "Test User"},
     "organization_id": 1,
     "role_id": 10,
+    "plan_id": 20,
 }
 
 
@@ -40,6 +41,7 @@ class TestUserNeedToUpdate:
             claims=_MATCHING_IDENTITY["claims"],
             organization_id=_MATCHING_IDENTITY["organization_id"],
             role_id=_MATCHING_IDENTITY["role_id"],
+            plan_id=_MATCHING_IDENTITY["plan_id"],
         )
 
         # Act / Assert
@@ -55,6 +57,7 @@ class TestUserNeedToUpdate:
             ("claims", {"other": True}),
             ("organization_id", 99),
             ("role_id", 99),
+            ("plan_id", 99),
         ],
     )
     def test_should_return_true_when_a_field_differs(self, field, value):
@@ -67,6 +70,7 @@ class TestUserNeedToUpdate:
             claims=_MATCHING_IDENTITY["claims"],
             organization_id=_MATCHING_IDENTITY["organization_id"],
             role_id=_MATCHING_IDENTITY["role_id"],
+            plan_id=_MATCHING_IDENTITY["plan_id"],
         )
         identity = {**_MATCHING_IDENTITY, field: value}
 
