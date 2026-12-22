@@ -82,11 +82,7 @@ class RequestLogMiddleware:
 
     @staticmethod
     def _report_to_sentry(exception: Exception) -> None:
-        event, hint = event_from_exception(
-            exception,
-            client_options=sentry_sdk.get_client().options,
-            mechanism={"type": "asgi", "handled": False},
-        )
+        event, hint = event_from_exception(exception, mechanism={"type": "asgi", "handled": False})
         sentry_sdk.capture_event(event, hint=hint)
 
     @staticmethod
