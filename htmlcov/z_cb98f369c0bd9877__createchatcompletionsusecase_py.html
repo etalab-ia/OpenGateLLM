@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_9e5f3e94f6fa24d9__createembeddingsusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-22 12:51 +0000
+            created at 2026-12-22 16:02 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -155,7 +155,7 @@
     <p class="run"><span class="n"><a id="t71" href="#t71">71</a></span><span class="t">        <span class="key">if</span> <span class="nam">command</span><span class="op">.</span><span class="nam">stream</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t72" href="#t72">72</a></span><span class="t">            <span class="nam">request</span> <span class="op">=</span> <span class="nam">ProviderRequest</span><span class="op">(</span><span class="nam">id</span><span class="op">=</span><span class="nam">request_id</span><span class="op">,</span> <span class="nam">endpoint</span><span class="op">=</span><span class="nam">self</span><span class="op">.</span><span class="nam">ENDPOINT</span><span class="op">,</span> <span class="nam">payload</span><span class="op">=</span><span class="nam">command</span><span class="op">.</span><span class="nam">payload</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t73" href="#t73">73</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t74" href="#t74">74</a></span><span class="t">            <span class="nam">result</span> <span class="op">=</span> <span class="key">await</span> <span class="nam">self</span><span class="op">.</span><span class="nam">provider_reserver</span><span class="op">.</span><span class="nam">reserve</span><span class="op">(</span><span class="nam">router</span><span class="op">=</span><span class="nam">router</span><span class="op">,</span> <span class="nam">request_id</span><span class="op">=</span><span class="nam">request_id</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t74" href="#t74">74</a></span><span class="t">            <span class="nam">result</span> <span class="op">=</span> <span class="key">await</span> <span class="nam">self</span><span class="op">.</span><span class="nam">provider_reserver</span><span class="op">.</span><span class="nam">reserve</span><span class="op">(</span><span class="nam">router</span><span class="op">=</span><span class="nam">router</span><span class="op">,</span> <span class="nam">request_id</span><span class="op">=</span><span class="nam">request_id</span><span class="op">,</span> <span class="nam">priority</span><span class="op">=</span><span class="nam">authenticated_user</span><span class="op">.</span><span class="nam">priority</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t75" href="#t75">75</a></span><span class="t">            <span class="key">match</span> <span class="nam">result</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t76" href="#t76">76</a></span><span class="t">                <span class="key">case</span> <span class="nam">ProviderReservation</span><span class="op">(</span><span class="op">)</span> <span class="key">as</span> <span class="nam">reservation</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t77" href="#t77">77</a></span><span class="t">                    <span class="nam">provider</span> <span class="op">=</span> <span class="nam">reservation</span><span class="op">.</span><span class="nam">provider</span>&nbsp;</span><span class="r"></span></p>
@@ -294,7 +294,7 @@
             <a class="nav" href="z_9e5f3e94f6fa24d9__createembeddingsusecase_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-22 12:51 +0000
+            created at 2026-12-22 16:02 +0000
         </p>
     </div>
 </footer>
