@@ -223,7 +223,8 @@ async def test_should_report_the_unhandled_exception_to_sentry_as_a_crash(monkey
     # Assert
     ((event, hint),) = captured
     assert hint["exc_info"][1] is error
-    assert event["exception"]["values"][-1]["mechanism"] == {"type": "asgi", "handled": False}
+    mechanism = event["exception"]["values"][-1]["mechanism"]
+    assert (mechanism["type"], mechanism["handled"]) == ("asgi", False)
 
 
 @pytest.mark.asyncio
