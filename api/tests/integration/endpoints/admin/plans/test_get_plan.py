@@ -29,7 +29,7 @@ class TestGetPlan:
         await grant_platform_admin(self.admin_user.id)
 
         # Act
-        response = await client.get(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -53,7 +53,7 @@ class TestGetPlan:
         app.dependency_overrides[get_one_plan_use_case_factory] = lambda: mock_use_case
 
         # Act
-        response = await client.get(url=f"{URL}/999", headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=f"{URL}/999", headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == expected_status
@@ -67,7 +67,7 @@ class TestGetPlan:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.get(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text
@@ -77,7 +77,7 @@ class TestGetPlan:
         "headers,expected_status,expected_detail",
         [
             ({}, 401, "Not authenticated"),
-            ({"Authorization": "Bearer malformed-token"}, 401, "Invalid API key."),
+            ({"Authorization": "Bearer malformed-key"}, 401, "Invalid API key."),
             ({"Authorization": f"Bearer {INVALID_API_KEY}"}, 401, "Invalid API key."),
         ],
     )

@@ -13,14 +13,14 @@ from api.domain.key import KeyEncoder, KeyRepository
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelQuery, ModelTokenizer
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
 from api.domain.plan import PlanAuthorization
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
 from api.domain.provider import (
     ProviderAuthorization,
     ProviderClient,
-    ProviderConcurrencyLimiter,
     ProviderRepository,
 )
-from api.domain.role import LimitRepository, PermissionRepository, RoleAuthorization
-from api.domain.router import RouterAuthorization, RouterRateLimiter
+from api.domain.role import PermissionRepository, RoleAuthorization
+from api.domain.router import RouterAuthorization, RouterConcurrencyLimiter, RouterRateLimiter, RouterWaitingQueue
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.user import AuthenticatedUserQuery, UserAuthorization, UserPasswordEncoder
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
@@ -40,23 +40,25 @@ from api.infrastructure.openfga import (
     OpenFgaUserAuthorization,
 )
 from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFgaOrganizationAuthorization
+from api.infrastructure.openfga._openfgaprojectauthorization import OpenFgaProjectAuthorization
 from api.infrastructure.openfga._openfgarouterauthorization import OpenFgaRouterAuthorization
 from api.infrastructure.postgres import (
     AutocommitSession,
     PostgresAuthenticatedUserQuery,
     PostgresKeyRepository,
-    PostgresLimitRepository,
     PostgresModelQuery,
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
     PostgresPlanRepository,
+    PostgresProjectRepository,
+    PostgresProjectUserRepository,
     PostgresProviderRepository,
     PostgresRolesRepository,
     PostgresRouterRepository,
     PostgresUsageRepository,
     PostgresUserRepository,
 )
-from api.infrastructure.redis import RedisProviderConcurrencyLimiter, RedisRouterRateLimiter
+from api.infrastructure.redis import RedisRouterConcurrencyLimiter, RedisRouterRateLimiter, RedisRouterWaitingQueue
 from api.infrastructure.tiktoken import TiktokenModelTokenizer
 from api.use_cases.admin.keys import CreateKeyUseCase, DeleteKeyUseCase, GetKeysUseCase, GetOneKeyUseCase, UpdateKeyUseCase
 from api.use_cases.admin.organizations import (
@@ -67,6 +69,7 @@ from api.use_cases.admin.organizations import (
     UpdateOrganizationUseCase,
 )
 from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
+from api.use_cases.admin.projects import DeleteProjectUseCase, GetOneProjectUseCase, GetProjectsUseCase, GetProjectUsersUseCase
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -87,9 +90,9 @@ from api.use_cases.limits import GetLimitsUseCase
 from api.use_cases.me import GetMeUseCase, UpdateMeUseCase
 from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
-from api.use_cases.organizations import GetMyOrganizationUseCase
+from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectsUseCase, GetMyProjectUseCase, GetMyProjectUsersUseCase
 from api.use_cases.reranks import CreateRerankUseCase
-from api.use_cases.services import ProviderCapabilitiesProbe
+from api.use_cases.services import ProviderCapabilitiesProbe, ProviderReserver
 from api.use_cases.usage import GetUsagesUseCase
 
 
@@ -157,8 +160,20 @@ def _provider_client(provider_adapter_builder: HttpProviderAdapterBuilder = Depe
     return HttpProviderClient(adapter_builder=provider_adapter_builder)
 
 
-def _provider_concurrency_limiter(redis_client: Redis = Depends(get_redis_client)) -> ProviderConcurrencyLimiter:
-    return RedisProviderConcurrencyLimiter(redis_client=redis_client)
+def _router_concurrency_limiter(redis_client: Redis = Depends(get_redis_client)) -> RouterConcurrencyLimiter:
+    return RedisRouterConcurrencyLimiter(redis_client=redis_client)
+
+
+def _router_waiting_queue(redis_client: Redis = Depends(get_redis_client)) -> RouterWaitingQueue:
+    return RedisRouterWaitingQueue(redis_client=redis_client)
+
+
+def _provider_reserver(redis_client: Redis = Depends(get_redis_client)) -> ProviderReserver:
+    return ProviderReserver(
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
+        router_waiting_queue=_router_waiting_queue(redis_client),
+        random_generator=random.Random(),
+    )
 
 
 def _provider_capabilities_probe(provider_client: ProviderClient = Depends(_provider_client)) -> ProviderCapabilitiesProbe:
@@ -189,6 +204,10 @@ def _authorization_client() -> AuthorizationClient:
 
 def _get_organization_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> OrganizationAuthorization:
     return OpenFgaOrganizationAuthorization(openfga_client=openfga_client)
+
+
+def _get_project_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> ProjectAuthorization:
+    return OpenFgaProjectAuthorization(openfga_client=openfga_client)
 
 
 def _get_user_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> UserAuthorization:
@@ -227,6 +246,14 @@ def _organization_repository(session: AsyncSession) -> OrganizationRepository:
     return PostgresOrganizationRepository(postgres_session=session)
 
 
+def _project_repository(session: AsyncSession) -> ProjectRepository:
+    return PostgresProjectRepository(postgres_session=session)
+
+
+def _project_user_repository(session: AsyncSession) -> ProjectUserRepository:
+    return PostgresProjectUserRepository(postgres_session=session)
+
+
 def _user_repository(session: AsyncSession) -> PostgresUserRepository:
     return PostgresUserRepository(postgres_session=session)
 
@@ -241,10 +268,6 @@ def _role_repository(session: AsyncSession) -> PostgresRolesRepository:
 
 def _router_repository(session: AsyncSession) -> PostgresRouterRepository:
     return PostgresRouterRepository(postgres_session=session)
-
-
-def _limit_repository(session: AsyncSession) -> LimitRepository:
-    return PostgresLimitRepository(postgres_session=session)
 
 
 def _permission_repository(session: AsyncSession) -> PermissionRepository:
@@ -290,12 +313,11 @@ def create_audio_transcriptions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
         audio_file_size_limit=configuration.settings.audio_file_size_limit,
     )
 
@@ -315,12 +337,11 @@ def create_chat_completions_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -345,6 +366,7 @@ def auth_sso_login_use_case_factory(
     key_encoder: KeyEncoder = Depends(_key_encoder),
     auth_sso_session_validator: AuthSsoSessionValidator = Depends(_auth_sso_session_validator),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
     configuration: Configuration = Depends(get_app_configuration),
 ) -> AuthSsoLoginUseCase:
     return AuthSsoLoginUseCase(
@@ -354,9 +376,13 @@ def auth_sso_login_use_case_factory(
         role_repository=_role_repository(session=postgres_session),
         auth_sso_session_validator=auth_sso_session_validator,
         organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_authorization=project_authorization,
+        project_user_repository=_project_user_repository(session=postgres_session),
         auth_login_type=configuration.settings.auth_login_type,
         auth_sso_default_role_id=configuration.settings.auth_sso_default_role_id,
         auth_sso_default_organization_id=configuration.settings.auth_sso_default_organization_id,
+        auth_sso_default_plan_id=configuration.settings.auth_sso_default_plan_id,
     )
 
 
@@ -368,7 +394,7 @@ def get_health_models_use_case_factory(
 ) -> GetHealthModelsUseCase:
     return GetHealthModelsUseCase(
         provider_liveness_probe=provider_liveness_probe,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        router_concurrency_limiter=_router_concurrency_limiter(redis_client),
         router_repository=_router_repository(postgres_session),
     )
 
@@ -388,12 +414,11 @@ def create_embeddings_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -480,12 +505,11 @@ def create_ocr_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -493,18 +517,26 @@ def create_ocr_use_case_factory(
 def create_organization_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> CreateOrganizationUseCase:
     return CreateOrganizationUseCase(
-        organization_repository=_organization_repository(postgres_session), organization_authorization=organization_authorization
+        organization_repository=_organization_repository(postgres_session),
+        organization_authorization=organization_authorization,
+        project_repository=_project_repository(postgres_session),
+        project_authorization=project_authorization,
     )
 
 
 def delete_organization_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> DeleteOrganizationUseCase:
     return DeleteOrganizationUseCase(
-        organization_repository=_organization_repository(session=postgres_session), organization_authorization=organization_authorization
+        organization_repository=_organization_repository(session=postgres_session),
+        organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 
@@ -535,6 +567,61 @@ def get_my_organization_use_case_factory(
     )
 
 
+def get_my_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetMyProjectUseCase:
+    return GetMyProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_one_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetOneProjectUseCase:
+    return GetOneProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_my_projects_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetMyProjectsUseCase:
+    return GetMyProjectsUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_projects_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetProjectsUseCase:
+    return GetProjectsUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def get_project_users_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetProjectUsersUseCase:
+    return GetProjectUsersUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def get_my_project_users_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> GetMyProjectUsersUseCase:
+    return GetMyProjectUsersUseCase(
+        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
+    )
+
+
+def delete_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> DeleteProjectUseCase:
+    return DeleteProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
 def update_organization_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
@@ -549,6 +636,7 @@ def create_user_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     user_authorization: UserAuthorization = Depends(_get_user_authorization),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> CreateUserUseCase:
     return CreateUserUseCase(
         user_repository=_user_repository(postgres_session),
@@ -556,6 +644,9 @@ def create_user_use_case_factory(
         user_password_encoder=_user_password_encoder(),
         user_authorization=user_authorization,
         organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 
@@ -589,6 +680,7 @@ def update_user_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     user_authorization: UserAuthorization = Depends(_get_user_authorization),
     organization_authorization: OrganizationAuthorization = Depends(_get_organization_authorization),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> UpdateUserUseCase:
     return UpdateUserUseCase(
         user_repository=_user_repository(postgres_session),
@@ -596,6 +688,9 @@ def update_user_use_case_factory(
         user_password_encoder=_user_password_encoder(),
         user_authorization=user_authorization,
         organization_authorization=organization_authorization,
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 
@@ -614,12 +709,11 @@ def create_rerank_use_case_factory(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
-        provider_concurrency_limiter=_provider_concurrency_limiter(redis_client),
+        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
-        random_generator=random.Random(),
     )
 
 
@@ -630,7 +724,6 @@ def create_role_use_case_factory(
 ) -> CreateRoleUseCase:
     return CreateRoleUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )
@@ -642,7 +735,6 @@ def update_role_use_case_factory(
 ) -> UpdateRoleUseCase:
     return UpdateRoleUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )
@@ -654,7 +746,6 @@ def get_roles_use_case_factory(
 ) -> GetRolesUseCase:
     return GetRolesUseCase(
         role_repository=_role_repository(postgres_session),
-        limit_repository=_limit_repository(postgres_session),
         permission_repository=_permission_repository(postgres_session),
         role_authorization=role_authorization,
     )

@@ -14,7 +14,7 @@ _ADMIN_USER_IDS = """
     FROM "user"
     JOIN permission ON permission.role_id = "user".role_id
     WHERE permission.permission = 'ADMIN'
-    ORDER BY 1
+    ORDER BY "user".id
 """
 
 

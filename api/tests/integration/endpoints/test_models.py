@@ -9,7 +9,7 @@ from api.domain.model.errors import ModelNotFoundError
 from api.domain.router.entities import RouterType
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.MODELS}"
 
@@ -42,12 +42,12 @@ class TestGetModels:
             providers=1,
             providers__max_context_length=16384,
         )
-        LimitSQLFactory(role=self.user.role, router=router_1)
-        LimitSQLFactory(role=self.user.role, router=router_2)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router_1)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router_2)
 
         await db_session.flush()
 
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
         assert response.status_code == 200, f"error: retrieve models ({response.status_code})"
 
         data = response.json()
@@ -111,12 +111,12 @@ class TestGetModel:
             providers=1,
             providers__max_context_length=16384,
         )
-        LimitSQLFactory(role=self.user.role, router=router_1)
-        LimitSQLFactory(role=self.user.role, router=router_2)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router_1)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router_2)
 
         # Act
         await db_session.flush()
-        response = await client.get(url=f"{URL}/{router_1.name}", headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=f"{URL}/{router_1.name}", headers={"Authorization": f"Bearer {self.key.value}"})
         # Assert
         actual_data = response.json()
         assert actual_data["id"] == "router_1"
@@ -142,7 +142,7 @@ class TestGetModel:
 
         response = await client.get(
             url=f"{URL}/non_existent_model",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status

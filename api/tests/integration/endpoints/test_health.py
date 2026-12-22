@@ -8,7 +8,7 @@ from api.domain.router.entities import RouterType
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_models_responses
-from api.tests.integration.factories.sql import LimitSQLFactory, ProviderSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, ProviderSQLFactory, RouterSQLFactory, UserSQLFactory
 from api.tests.integration.factories.vllm import VllmModelsResponseFactory
 
 HEALTH_URL = EndpointRoute.HEALTH
@@ -55,14 +55,14 @@ class TestGetHealthModels:
             type=RouterType.TEXT_GENERATION,
             providers=1,
         )
-        LimitSQLFactory(role=self.user.role, router=router)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router)
         await db_session.flush()
         mock_models_responses(respx, ProviderType.VLLM, body=VllmModelsResponseFactory(), status_code=200)
 
         # Act
         response = await client.get(
             url=HEALTH_MODELS_URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         # Assert

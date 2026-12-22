@@ -133,7 +133,7 @@ class VerbNounUseCase:
 - **Keep the business flow readable in `execute()`.** A step may be extracted if it returns `Value | Error` and `execute()` does the `match`. A helper that aborts on its own or hides a branch (`_sync_user` choosing create vs update) is wrong: from `execute()` alone you must see every path the request can take.
 - Outside `execute()`: `__init__`, pure `@staticmethod` helpers reused several times (never module-level functions), and override points.
 - **Step-down order**: a method is declared right after its first caller (reference: `api/use_cases/_providerrequestforwardingusecase.py`).
-- Override points: the `AuthSsoLoginUseCase` public hooks (`has_access`, `get_user_name`, `get_role_id`, `get_organization_id`) are a documented operator contract — do not inline them, do not add new ones. `ProviderRequestForwardingUseCase` subclasses vary only `_check_command` and `_build_success`; a subclass with a different flow shape writes its own `execute()` (`CreateChatCompletionsUseCase`) instead of widening the hooks.
+- Override points: the `AuthSsoLoginUseCase` public hooks (`has_access`, `get_user_name`, `get_role_id`, `get_organization_id`, `get_plan_id`) are a documented operator contract — do not inline them, do not add new ones. `ProviderRequestForwardingUseCase` subclasses vary only `_check_command` and `_build_success`; a subclass with a different flow shape writes its own `execute()` (`CreateChatCompletionsUseCase`) instead of widening the hooks.
 - A use case never calls `asyncio.sleep` or the `random` module: they come in through ports / an injected `random.Random`.
 
 ## Postgres session

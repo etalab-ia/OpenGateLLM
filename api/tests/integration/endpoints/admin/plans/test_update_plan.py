@@ -26,7 +26,7 @@ class TestUpdatePlan:
         body = {"name": "new-plan", "policies": [{"router_id": router.id, "rpm": 50}]}
 
         # Act
-        response = await client.patch(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 200, response.text
@@ -42,7 +42,7 @@ class TestUpdatePlan:
 
         # Act
         response = await client.patch(
-            url=f"{URL}/999999", headers={"Authorization": f"Bearer {self.key.token}"}, json={"name": "new-plan", "policies": []}
+            url=f"{URL}/999999", headers={"Authorization": f"Bearer {self.key.value}"}, json={"name": "new-plan", "policies": []}
         )
 
         # Assert
@@ -58,7 +58,7 @@ class TestUpdatePlan:
         # Act
         response = await client.patch(
             url=f"{URL}/{plan.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "new-plan", "policies": [{"router_id": 999999, "tpm": 1}]},
         )
 
@@ -75,7 +75,7 @@ class TestUpdatePlan:
 
         # Act
         response = await client.patch(
-            url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json={"name": "existing", "policies": []}
+            url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json={"name": "existing", "policies": []}
         )
 
         # Assert
@@ -91,7 +91,7 @@ class TestUpdatePlan:
 
         # Act
         response = await client.patch(
-            url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {key.token}"}, json={"name": "new-plan", "policies": []}
+            url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {key.value}"}, json={"name": "new-plan", "policies": []}
         )
 
         # Assert
@@ -102,7 +102,7 @@ class TestUpdatePlan:
         "headers,expected_status,expected_detail",
         [
             ({}, 401, "Not authenticated"),
-            ({"Authorization": "Bearer malformed-token"}, 401, "Invalid API key."),
+            ({"Authorization": "Bearer malformed-key"}, 401, "Invalid API key."),
             ({"Authorization": f"Bearer {INVALID_API_KEY}"}, 401, "Invalid API key."),
         ],
     )

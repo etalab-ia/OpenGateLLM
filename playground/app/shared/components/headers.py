@@ -3,11 +3,11 @@ import reflex as rx
 from app.core.variables import (
     HEADING_SIZE_PAGE,
     HEADING_WEIGHT,
-    ICON_SIZE_MEDIUM,
     MARGIN_MEDIUM,
     PADDING_PAGE,
     SPACING_MEDIUM,
 )
+from app.shared.components.buttons import icon_button
 
 
 def header_heading(title: str) -> rx.Component:
@@ -43,15 +43,7 @@ def page_header(title_row: rx.Component, *, bleed: bool = True, margin_bottom: s
 
 def entity_refresh_button(state: rx.State) -> rx.Component:
     """Icon-only refresh control for page headers."""
-    return rx.tooltip(
-        rx.button(
-            rx.icon("refresh-cw", size=ICON_SIZE_MEDIUM, color="black"),
-            on_click=state.load_entities,
-            variant="ghost",
-            loading=state.entities_loading,
-        ),
-        content="Refresh",
-    )
+    return icon_button("refresh-cw", "Refresh", on_click=state.load_entities, loading=state.entities_loading)
 
 
 def entity_header(title: str, state: rx.State) -> rx.Component:

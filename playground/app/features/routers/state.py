@@ -6,6 +6,7 @@ import reflex as rx
 from app.features.routers.models import Router
 from app.shared.components.toasts import httpx_error_toast
 from app.shared.states.entity_state import EntityState
+from app.shared.utils.api_errors import creation_errors
 
 
 class RoutersState(EntityState):
@@ -139,66 +140,89 @@ class RoutersState(EntityState):
             yield
 
     ############################################################
-    # Create entity
+    # New routers
     ############################################################
-    entity_to_create: Router = Router(
-        type="text-generation",
-        cost_prompt_tokens=0.0,
-        cost_completion_tokens=0.0,
-    )
+    # rows added to the list, each created by its own button: the API creates one router at a time
+    new_routers: list[Router] = []
+    # the new row being created, -1 when none
+    creating_new_router_index: int = -1
 
     @rx.event
-    def set_new_entity_attribut(self, attribute: str, value: str | bool | None):
-        """Set new entity attributes."""
-        if isinstance(value, str):
-            setattr(self.entity_to_create, attribute, value.strip())
-        else:
-            setattr(self.entity_to_create, attribute, value)
+    def add_new_router(self):
+        self.new_routers = [Router(type="text-generation", cost_prompt_tokens=0.0, cost_completion_tokens=0.0), *self.new_routers]
 
     @rx.event
-    async def create_entity(self):
-        """Create a router."""
-        if not self.entity_to_create.name:
-            yield rx.toast.warning("Router is required", position="bottom-right")
-            return
+    def duplicate_router(self, router_id: int):
+        """Add a new router holding the settings of an existing one, but its name and aliases, which must be unique."""
+        for router in self.entities:
+            if router.id == router_id:
+                duplicate = Router(
+                    copied_from=router.name,
+                    type=router.type,
+                    qos_retries_before_reject=router.qos_retries_before_reject,
+                    cost_prompt_tokens=router.cost_prompt_tokens,
+                    cost_completion_tokens=router.cost_completion_tokens,
+                )
+                self.new_routers = [duplicate, *self.new_routers]
 
-        self.create_entity_loading = True
-        yield
+    @rx.event
+    def remove_new_router(self, index: int):
+        self.new_routers = [router for position, router in enumerate(self.new_routers) if position != index]
 
-        payload = {
-            "name": self.entity_to_create.name,
-            "type": self.entity_to_create.type,
-            "qos_retries_before_reject": (
-                self.entity_to_create.qos_retries_before_reject if self.entity_to_create.qos_retries_before_reject != "" else None
-            ),
-            "cost_prompt_tokens": self.entity_to_create.cost_prompt_tokens,
-            "cost_completion_tokens": self.entity_to_create.cost_completion_tokens,
+    @rx.event
+    def set_new_router_attribute(self, index: int, attribute: str, value: str):
+        setattr(self.new_routers[index], attribute, value.strip())
+
+    @staticmethod
+    def _new_router_payload(router: Router) -> dict:
+        return {
+            "name": router.name,
+            "type": router.type,
+            "aliases": [alias.strip() for alias in (router.aliases or "").split(",") if alias.strip()],
+            "qos_retries_before_reject": router.qos_retries_before_reject if router.qos_retries_before_reject != "" else None,
+            "cost_prompt_tokens": router.cost_prompt_tokens,
+            "cost_completion_tokens": router.cost_completion_tokens,
         }
 
-        if self.entity_to_create.aliases:
-            new_router_aliases = [alias.strip() for alias in self.entity_to_create.aliases.split(",") if alias.strip()]
-            if new_router_aliases:
-                payload["aliases"] = new_router_aliases
+    @staticmethod
+    def _router_creation_errors(exception: Exception, response: httpx.Response | None) -> tuple[dict[str, str], list[str]]:
+        field_errors, errors = creation_errors(exception, response, Router.model_fields)
+        # the API answers 409 for a name and for aliases already taken, and names the field only in its message
+        if response is not None and response.status_code == 409 and errors:
+            return {"aliases" if "aliases" in errors[0] else "name": errors[0]}, []
+        return field_errors, errors
+
+    @rx.event
+    async def create_new_router(self, index: int):
+        """Create a new row: once created, it leaves the new rows; refused, it stays, with its errors."""
+        router = self.new_routers[index]
+        router.errors = []
+        router.field_errors = {"name": "Required"} if not router.name else {}
+        if router.field_errors:
+            return
+
+        self.creating_new_router_index = index
+        yield
 
         response = None
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.post(
                     url=f"{self.opengatellm_url}/v1/admin/routers",
-                    json=payload,
+                    json=self._new_router_payload(self.new_routers[index]),
                     headers={"Authorization": f"Bearer {self._api_key}"},
                     timeout=self.opengatellm_timeout,
                 )
-                response.raise_for_status()
-
-                yield rx.toast.success("Router created successfully", position="bottom-right")
-                async for event in self.load_entities():
-                    yield event
-
+            response.raise_for_status()
         except Exception as e:
-            yield httpx_error_toast(exception=e, response=response)
+            self.new_routers[index].field_errors, self.new_routers[index].errors = self._router_creation_errors(e, response)
+        else:
+            self.new_routers = [new_router for position, new_router in enumerate(self.new_routers) if position != index]
+            yield rx.toast.success("Router created successfully", position="bottom-right")
+            async for event in self.load_entities():
+                yield event
         finally:
-            self.create_entity_loading = False
+            self.creating_new_router_index = -1
             yield
 
     ############################################################

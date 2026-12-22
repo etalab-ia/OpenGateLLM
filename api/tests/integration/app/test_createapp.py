@@ -108,7 +108,7 @@ class TestCreateAppRequestDependencies:
         key = await create_key(db_session, secret_key=test_configuration.settings.auth_secret_key, never_expires=True)
 
         # Act
-        response = await client.get(url=f"/v1{EndpointRoute.ME}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=f"/v1{EndpointRoute.ME}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -118,7 +118,7 @@ class TestCreateAppRequestDependencies:
         key = await create_key(db_session, secret_key="another-secret", never_expires=True)
 
         # Act
-        response = await client.get(url=f"/v1{EndpointRoute.ME}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=f"/v1{EndpointRoute.ME}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 401, response.text

@@ -1,10 +1,15 @@
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator
 
 from api.domain import BaseModel
+from api.domain.user.entities import DEFAULT_USER_PRIORITY, HIGHEST_USER_PRIORITY, LOWEST_USER_PRIORITY, UserPriority
 from api.infrastructure.fastapi.schemas import MIN_PASSWORD_LENGTH, UnixTimestamp, reject_password_over_max_bytes
+
+
+def _convert_priority_to_int(priority: UserPriority) -> int:
+    return priority.value
 
 
 class CreateUserBody(BaseModel):
@@ -12,9 +17,10 @@ class CreateUserBody(BaseModel):
     name: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1, max_length=254), Field(default=None, description="The user name.")]  # fmt: off
     password: Annotated[str, StringConstraints(strip_whitespace=True, min_length=MIN_PASSWORD_LENGTH), AfterValidator(reject_password_over_max_bytes), Field(description="The user password. At most 72 bytes once UTF-8 encoded.")]  # fmt: off
     role_id: Annotated[int, Field(..., description="The role ID.")]
+    plan_id: Annotated[int, Field(..., description="The plan ID.")]
     organization_id: Annotated[int, Field(..., description="The organization ID.")]
     expires: Annotated[int | None, Field(default=None, description="The expiration timestamp.")]
-    priority: Annotated[int, Field(default=0, ge=0, description="The user priority. Higher value means higher priority.")]
+    priority: Annotated[int, Field(default=DEFAULT_USER_PRIORITY, ge=HIGHEST_USER_PRIORITY, le=LOWEST_USER_PRIORITY, description="The user priority, from 1 to 10. 1 is the highest priority, 10 the lowest. It orders the requests waiting for a saturated model.")]  # fmt: off
 
     @field_validator("expires", mode="after")
     def convert_expires_to_datetime(cls, expires) -> None | datetime:
@@ -33,11 +39,12 @@ class UserResponse(BaseModel):
     sub: Annotated[str | None, Field(default=None, description="Subject identifier for SSO.")]
     iss: Annotated[str | None, Field(default=None, description="Issuer identifier for SSO.")]
     role_id: Annotated[int, Field(..., description="ID of the role assigned to the user.")]
+    plan_id: Annotated[int, Field(..., description="ID of the plan assigned to the user.")]
     organization_id: Annotated[int, Field(..., description="ID of the organization the user belongs to.")]
     expires: Annotated[UnixTimestamp | None, Field(default=None, description="Expiration time of the user, as Unix timestamp.")]
     created: Annotated[UnixTimestamp, Field(..., description="Time of creation, as Unix timestamp.")]
     updated: Annotated[UnixTimestamp, Field(..., description="Time of last update, as Unix timestamp.")]
-    priority: Annotated[int, Field(..., description="Priority of the user. Higher value means higher priority.")]
+    priority: Annotated[int, BeforeValidator(_convert_priority_to_int), Field(..., description="Priority of the user, from 1 to 10. 1 is the highest priority, 10 the lowest. It orders the requests waiting for a saturated model.")]  # fmt: off
 
 
 class UsersResponse(BaseModel):
@@ -54,9 +61,10 @@ class UserUpdateRequest(BaseModel):
     current_password: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=MIN_PASSWORD_LENGTH), AfterValidator(reject_password_over_max_bytes), Field(default=None, description="The current user password. Only required to change the password. At most 72 bytes once UTF-8 encoded.")]  # fmt: off
     password: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=MIN_PASSWORD_LENGTH), AfterValidator(reject_password_over_max_bytes), Field(default=None, description="The new user password. If omitted, the user password is not changed. At most 72 bytes once UTF-8 encoded.")]  # fmt: off
     role_id: Annotated[int, Field(..., description="The new role ID.")]
+    plan_id: Annotated[int, Field(..., description="The new plan ID.")]
     organization_id: Annotated[int, Field(..., description="The new organization ID.")]
     expires: Annotated[int | None, Field(..., description="The new expiration timestamp. If null, the user will never expire.")]
-    priority: Annotated[int, Field(..., ge=0, description="The new user priority. Higher value means higher priority.")]
+    priority: Annotated[int, Field(..., ge=HIGHEST_USER_PRIORITY, le=LOWEST_USER_PRIORITY, description="The new user priority, from 1 to 10. 1 is the highest priority, 10 the lowest. It orders the requests waiting for a saturated model.")]  # fmt: off
 
     @field_validator("expires", mode="after")
     def convert_expires_to_datetime(cls, expires) -> None | datetime:

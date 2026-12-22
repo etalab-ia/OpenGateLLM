@@ -28,8 +28,10 @@ def entity_form_select_field(
     disabled: bool = False,
     tooltip: str | None = None,
     error: Any = None,
+    bold_item: str | None = None,
     **kwargs,
 ) -> rx.Component:
+    """Select field; `bold_item`, when set, is shown in bold at the top of the dropdown (`items` holds the other ones)."""
     normalized_value: Any = ""
     if value is None:
         normalized_value = ""
@@ -59,6 +61,19 @@ def entity_form_select_field(
             disabled=disabled,
             **_error_border(error),
             **kwargs,
+            width="100%",
+        )
+        if bold_item is None
+        else rx.select.root(
+            rx.select.trigger(placeholder=kwargs.get("placeholder"), width="100%", **_error_border(error)),
+            rx.select.content(
+                rx.select.item(rx.text(bold_item, weight="bold"), value=bold_item),
+                rx.select.separator(),
+                rx.foreach(items, lambda item: rx.select.item(item, value=item)),
+            ),
+            value=normalized_value,
+            on_change=on_change,
+            disabled=disabled,
             width="100%",
         ),
         _field_error(error),

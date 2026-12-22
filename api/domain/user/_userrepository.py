@@ -4,8 +4,9 @@ from typing import Any
 
 from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user.entities import User, UserPage, UserSortField
+from api.domain.user.entities import User, UserPage, UserPriority, UserSortField
 from api.domain.user.errors import UserAlreadyExistsError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
 
 
@@ -15,6 +16,7 @@ class UserRepository(ABC):
         self,
         email: str,
         role_id: int,
+        plan_id: int,
         organization_id: int,
         password: str | None = None,
         name: str | None = None,
@@ -22,8 +24,8 @@ class UserRepository(ABC):
         iss: str | None = None,
         claims: dict[str, Any] | None = None,
         expires: datetime | None = None,
-        priority: int = 0,
-    ) -> User | UserAlreadyExistsError | RoleNotFoundError | OrganizationNotFoundError:
+        priority: UserPriority = UserPriority(),
+    ) -> User | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
         pass
 
     @abstractmethod
@@ -42,6 +44,7 @@ class UserRepository(ABC):
     async def get_users(
         self,
         role_id: int | None = None,
+        plan_id: int | None = None,
         organization_id: int | None = None,
         email: str | None = None,
         role_name: str | None = None,
@@ -54,7 +57,9 @@ class UserRepository(ABC):
         pass
 
     @abstractmethod
-    async def update_user(self, user: User) -> User | UserNotFoundError | UserAlreadyExistsError | RoleNotFoundError | OrganizationNotFoundError:
+    async def update_user(
+        self, user: User
+    ) -> User | UserNotFoundError | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
         pass
 
     @abstractmethod

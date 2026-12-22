@@ -32,7 +32,7 @@ class TestCreateRole:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -41,7 +41,23 @@ class TestCreateRole:
         assert data["name"] == "new-role"
         assert isinstance(data["id"], int)
         assert data["permissions"] == []
-        assert data["limits"] == []
+        assert "limits" not in data
+
+    async def test_should_ignore_limits_when_the_body_still_sends_them(self, client: AsyncClient, db_session, grant_platform_admin):
+        # Arrange
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
+
+        # Act
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(limits=[{"router_id": 1, "type": "tpm", "value": 10}]),
+        )
+
+        # Assert
+        assert response.status_code == 201, response.text
+        assert "limits" not in response.json()
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
@@ -60,7 +76,7 @@ class TestCreateRole:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -74,7 +90,7 @@ class TestCreateRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text

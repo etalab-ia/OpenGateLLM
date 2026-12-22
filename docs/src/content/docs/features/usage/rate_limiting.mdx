@@ -7,7 +7,7 @@ import { Aside, LinkButton, Tabs, TabItem } from '@astrojs/starlight/components'
 
 Rate limits cap what each user can consume on each model. They are the only consumption cap in OpenGateLLM: [model pricing](/features/usage/budget/) computes the cost of each request but never blocks one.
 
-Limits are set on a role, for each model router. Every user of the role gets the same limits, counted separately for each user. Four limit types are available:
+Limits are set on a plan, for each model router. Every user of the plan gets the same limits, counted separately for each user. Four limit types are available:
 - **RPM (Requests Per Minute)**: number of requests per minute
 - **RPD (Requests Per Day)**: number of requests per day
 - **TPM (Tokens Per Minute)**: number of tokens per minute
@@ -15,47 +15,36 @@ Limits are set on a role, for each model router. Every user of the role gets the
 
 Rate limits apply to the model endpoints: `/v1/chat/completions`, `/v1/embeddings`, `/v1/rerank`, `/v1/ocr` and `/v1/audio/transcriptions`. Users with the `admin` permission are never limited.
 
-## Set limits on a role
+## Set limits on a plan
 
 <Tabs>
-  <TabItem label="Playground UI" icon="lucide:laptop">
-
-  Go to the *Roles* page, create or edit a role, and add a limit for each router the role can use. Leave a field empty for no limit on that type.
-  </TabItem>
-
   <TabItem label="API" icon="lucide:code">
 
-  Set the `limits` of a role with the `POST /v1/admin/roles` and `PATCH /v1/admin/roles/{role_id}` endpoints. `PATCH` replaces the whole list: send every limit the role keeps.
+  Set the `policies` of a plan with the `POST /v1/admin/plans` and `PATCH /v1/admin/plans/{plan_id}` endpoints. Each policy holds the limits of one router. An update replaces the whole list: send every policy the plan keeps. A `null` value means no limit on that type.
 
   ```json
   {
-    "name": "my-role",
-    "permissions": [],
-    "limits": [
-      {"router_id": 1, "type": "rpm", "value": 60},
-      {"router_id": 1, "type": "rpd", "value": 1000},
-      {"router_id": 1, "type": "tpm", "value": 100000},
-      {"router_id": 1, "type": "tpd", "value": null}
+    "name": "my-plan",
+    "policies": [
+      {"router_id": 1, "rpm": 60, "rpd": 1000, "tpm": 100000, "tpd": null}
     ]
   }
   ```
+
+  Assign a plan to a user with its `plan_id`.
 
   <LinkButton href="/reference/" icon="external">API Reference</LinkButton>
   </TabItem>
 </Tabs>
 
-The limits of a role also decide which models its users can access:
+The policies of a plan also decide which models its users can access:
 
-| Limits of the role on a router | Effect |
+| Policy of the plan on a router | Effect |
 |--------------------------------|--------|
-| No limit at all | The model is hidden and its requests are refused. |
-| One limit with `value: 0` | The model is hidden and its requests are refused. |
-| `value: null` | No limit on that type. |
-| A positive `value` | At most `value` requests or tokens per window. |
-
-<Aside type="caution">
-A role that has limits on a router but no `rpm` or `rpd` limit blocks every request to it with a 429. Set `"value": null` to allow unlimited requests. A missing `tpm` or `tpd` limit means no token limit.
-</Aside>
+| No policy for the router | The model is hidden and its requests are refused. |
+| A policy with `value: 0` on one of its limits | The model is hidden and its requests are refused. |
+| `null` | No limit on that type. |
+| A positive value | At most that many requests or tokens per window. |
 
 ## How requests are counted
 

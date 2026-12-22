@@ -2,10 +2,10 @@ from datetime import datetime
 
 import pytest
 
-from api.domain.role.entities import LimitType, PermissionType, Role
+from api.domain.role.entities import PermissionType, Role
 from api.domain.role.errors import RoleNotFoundError
 from api.infrastructure.postgres import PostgresRolesRepository
-from api.tests.integration.factories.sql import LimitSQLFactory, PermissionSQLFactory, RoleSQLFactory, RouterSQLFactory
+from api.tests.integration.factories.sql import PermissionSQLFactory, RoleSQLFactory
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ class TestGetRoleByName:
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert isinstance(result, Role)
@@ -30,7 +30,7 @@ class TestGetRoleByName:
 
     async def test_should_return_role_not_found_when_role_does_not_exist(self, repository, db_session):
         # Act & Assert
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name="missing-role")
+        result = await repository.get_role_with_permissions_by_name(role_name="missing-role")
 
         assert result == RoleNotFoundError(name="missing-role")
 
@@ -42,38 +42,21 @@ class TestGetRoleByName:
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert set(result.permissions) == {PermissionType.ADMIN, PermissionType.READ_METRIC}
 
-    async def test_returns_role_with_limits(self, repository, db_session):
-        # Arrange
-        role = RoleSQLFactory()
-        router = RouterSQLFactory()
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=500)
-        await db_session.flush()
-
-        # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
-
-        # Assert
-        assert len(result.limits) == 1
-        assert result.limits[0].router_id == router.id
-        assert result.limits[0].type == LimitType.TPM
-        assert result.limits[0].value == 500
-
-    async def test_returns_role_without_permissions_and_limits_when_none_set(self, repository, db_session):
+    async def test_returns_role_without_permissions_when_none_set(self, repository, db_session):
         # Arrange
         role = RoleSQLFactory()
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert result.permissions == []
-        assert result.limits == []
 
     async def test_returns_role_with_correct_timestamps(self, repository, db_session):
         # Arrange
@@ -81,7 +64,7 @@ class TestGetRoleByName:
         await db_session.flush()
 
         # Act
-        result = await repository.get_role_with_permissions_and_limits_by_name(role_name=role.name)
+        result = await repository.get_role_with_permissions_by_name(role_name=role.name)
 
         # Assert
         assert isinstance(result.created, datetime)

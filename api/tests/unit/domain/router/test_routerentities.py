@@ -5,9 +5,9 @@ import pytest
 
 from api.domain import RouterType
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
+from api.domain.plan.entities import LimitType
 from api.domain.provider.entities import ProviderCapabilities, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
-from api.domain.role.entities import LimitType
 from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 
@@ -209,6 +209,24 @@ class TestRouterEnforcesLimits:
 
         # Act & Assert
         assert router.enforces_limits is expected
+
+
+class TestRouterEnforcedQosLimit:
+    def test_should_return_the_limit_of_the_provider_when_the_router_enforces_limits(self):
+        # Arrange
+        provider = ProviderFactory(qos_limit=10)
+        router = RouterFactory(providers=[provider], qos_retries_before_reject=0)
+
+        # Act & Assert
+        assert router.enforced_qos_limit(provider) == QosLimit(10)
+
+    def test_should_return_an_unlimited_limit_when_the_router_does_not_enforce_limits(self):
+        # Arrange
+        provider = ProviderFactory(qos_limit=10)
+        router = RouterFactory(providers=[provider], qos_retries_before_reject=None)
+
+        # Act & Assert
+        assert router.enforced_qos_limit(provider).is_unlimited
 
 
 class TestRouterRateLimitStateExceededLimits:

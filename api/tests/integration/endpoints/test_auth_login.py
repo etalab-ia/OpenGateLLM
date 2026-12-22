@@ -12,7 +12,7 @@ from api.domain.user.errors import InvalidUserPasswordError, UserNotFoundError
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres import PostgresKeyRepository, PostgresUserRepository
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, RoleSQLFactory
 from api.use_cases.auth import AuthLoginUseCase
 
 URL = f"/v1{EndpointRoute.AUTH_LOGIN}"
@@ -45,12 +45,15 @@ class TestAuthLogin:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session, app):
         role = RoleSQLFactory()
+        plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         await db_session.flush()
         password_encoder = BcryptUserPasswordEncoder()
         repository = PostgresUserRepository(postgres_session=db_session)
         encoded_password = password_encoder.encode_password(password="s3cr3t")
-        await repository.create_user(email="login-user@test.com", password=encoded_password, role_id=role.id, organization_id=organization.id)
+        await repository.create_user(
+            email="login-user@test.com", password=encoded_password, role_id=role.id, plan_id=plan.id, organization_id=organization.id
+        )
         app.dependency_overrides[auth_login_use_case_factory] = _auth_login_use_case_factory
 
     async def test_happy_path(self, client: AsyncClient):

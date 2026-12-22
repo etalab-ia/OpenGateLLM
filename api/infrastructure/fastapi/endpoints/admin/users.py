@@ -11,8 +11,10 @@ from api.dependencies import (
 )
 from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role.errors import RoleNotFoundError
-from api.domain.user.entities import UserSortField
+from api.domain.user.entities import UserPriority, UserSortField
 from api.domain.user.errors import (
     IncorrectCurrentPasswordError,
     UserAlreadyExistsError,
@@ -33,6 +35,9 @@ from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import (
     InvalidCurrentPasswordHTTPException,
     OrganizationNotFoundHTTPException,
+    PlanNotFoundHTTPException,
+    ProjectNotFoundHTTPException,
+    ProjectUserAlreadyExistsHTTPException,
     RoleNotFoundHTTPException,
     UnauthorizedActionHTTPException,
     UserAlreadyExistsHTTPException,
@@ -69,7 +74,11 @@ from api.use_cases.admin.users import (
         [
             UserAlreadyExistsHTTPException,
             RoleNotFoundHTTPException,
+            PlanNotFoundHTTPException,
             OrganizationNotFoundHTTPException,
+            ProjectNotFoundHTTPException,
+            UserNotFoundHTTPException,
+            ProjectUserAlreadyExistsHTTPException,
             UnauthorizedActionHTTPException,
         ]
     ),
@@ -84,10 +93,11 @@ async def create_user(
         email=body.email,
         password=body.password,
         role_id=body.role_id,
+        plan_id=body.plan_id,
         name=body.name,
         organization_id=body.organization_id,
         expires=body.expires,
-        priority=body.priority,
+        priority=UserPriority(body.priority),
     )
     result = await create_user_use_case.execute(command)
 
@@ -98,8 +108,16 @@ async def create_user(
             raise UserAlreadyExistsHTTPException(email)
         case RoleNotFoundError(id=role_id):
             raise RoleNotFoundHTTPException(role_id)
+        case PlanNotFoundError(id=plan_id):
+            raise PlanNotFoundHTTPException(plan_id)
         case OrganizationNotFoundError(id=organization_id):
             raise OrganizationNotFoundHTTPException(organization_id)
+        case ProjectNotFoundError(id=project_id):
+            raise ProjectNotFoundHTTPException(project_id)
+        case UserNotFoundError(id=user_id):
+            raise UserNotFoundHTTPException(user_id=user_id)
+        case ProjectUserAlreadyExistsError(project_id=project_id, user_id=user_id):
+            raise ProjectUserAlreadyExistsHTTPException(project_id=project_id, user_id=user_id)
         case UserCannotCreateUserError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 
@@ -136,6 +154,7 @@ async def get_user(
 )
 async def get_users(
     role_id: int | None = Query(default=None, description="The ID of the role to filter the users by."),
+    plan_id: int | None = Query(default=None, description="The ID of the plan to filter the users by."),
     organization_id: int | None = Query(default=None, description="The ID of the organization to filter the users by."),
     email: str | None = Query(default=None, description="Email substring to filter the users by."),
     role_name: str | None = Query(default=None, description="Case-insensitive role name substring to filter the users by."),
@@ -150,6 +169,7 @@ async def get_users(
     command = GetUsersCommand(
         authenticated_user_id=authenticated_user.id,
         role_id=role_id,
+        plan_id=plan_id,
         organization_id=organization_id,
         email=email,
         role_name=role_name,
@@ -218,8 +238,11 @@ async def delete_user(
             UserNotFoundHTTPException,
             UserAlreadyExistsHTTPException,
             RoleNotFoundHTTPException,
+            PlanNotFoundHTTPException,
             OrganizationNotFoundHTTPException,
             InvalidCurrentPasswordHTTPException,
+            ProjectNotFoundHTTPException,
+            ProjectUserAlreadyExistsHTTPException,
             UnauthorizedActionHTTPException,
         ]
     ),
@@ -238,9 +261,10 @@ async def update_user(
         current_password=body.current_password,
         new_password=body.password,
         role_id=body.role_id,
+        plan_id=body.plan_id,
         organization_id=body.organization_id,
         expires=body.expires,
-        priority=body.priority,
+        priority=UserPriority(body.priority),
     )
     result = await update_user_use_case.execute(command)
     match result:
@@ -252,11 +276,17 @@ async def update_user(
             raise UserAlreadyExistsHTTPException(email=email)
         case RoleNotFoundError(id=role_id):
             raise RoleNotFoundHTTPException(role_id)
+        case PlanNotFoundError(id=plan_id):
+            raise PlanNotFoundHTTPException(plan_id)
         case OrganizationNotFoundError(id=organization_id):
             raise OrganizationNotFoundHTTPException(organization_id)
         case IncorrectCurrentPasswordError():
             raise InvalidCurrentPasswordHTTPException()
         case UserCannotUpdateUserError(user_id=authenticated_user_id):
             raise UnauthorizedActionHTTPException(authenticated_user_id)
+        case ProjectNotFoundError(id=project_id):
+            raise ProjectNotFoundHTTPException(project_id)
+        case ProjectUserAlreadyExistsError(project_id=project_id, user_id=user_id):
+            raise ProjectUserAlreadyExistsHTTPException(project_id=project_id, user_id=user_id)
         case _ as unreachable:
             assert_never(unreachable)

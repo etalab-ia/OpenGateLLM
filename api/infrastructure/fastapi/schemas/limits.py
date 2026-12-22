@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from api.domain import BaseModel
-from api.infrastructure.fastapi.schemas.admin.roles import LimitType
+from api.domain.plan.entities import LimitType as LimitType
 
 
 class LimitResponse(BaseModel):

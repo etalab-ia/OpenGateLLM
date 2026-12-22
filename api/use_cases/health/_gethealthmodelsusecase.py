@@ -1,9 +1,8 @@
 from dataclasses import dataclass
 
 from api.domain.model.entities import HealthStatus, ModelHealthStatus
-from api.domain.provider import ProviderConcurrencyLimiter, ProviderLimitsCannotBeEnforced
 from api.domain.provider.entities import ProviderLoads
-from api.domain.router import RouterRepository
+from api.domain.router import ProviderLimitsCannotBeEnforced, RouterConcurrencyLimiter, RouterRepository
 from api.domain.router.entities import Router
 from api.domain.user.views import AuthenticatedUserView
 
@@ -27,18 +26,18 @@ class GetHealthModelsUseCase:
     def __init__(
         self,
         provider_liveness_probe: ProviderLivenessProbe,
-        provider_concurrency_limiter: ProviderConcurrencyLimiter,
+        router_concurrency_limiter: RouterConcurrencyLimiter,
         router_repository: RouterRepository,
     ):
         self.provider_liveness_probe = provider_liveness_probe
-        self.provider_concurrency_limiter = provider_concurrency_limiter
+        self.router_concurrency_limiter = router_concurrency_limiter
         self.router_repository = router_repository
 
     async def execute(self, command: GetHealthModelsCommand) -> GetHealthModelsUseCaseResult:
         routers = await self.router_repository.get_all_routers()
         providers = [provider for router in routers for provider in router.providers]
 
-        match await self.provider_concurrency_limiter.read_loads(providers=providers):
+        match await self.router_concurrency_limiter.read_loads(providers=providers):
             case ProviderLoads() as loads:
                 pass
             case ProviderLimitsCannotBeEnforced():

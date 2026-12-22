@@ -15,6 +15,7 @@ class PlaygroundPages(StrEnum):
     KEYS = "keys"
     LIMITS = "limits"
     ORGANIZATIONS = "organizations"
+    PLANS = "plans"
     ROLES = "roles"
     ROUTERS = "routers"
     USAGE = "usage"

@@ -4,23 +4,14 @@ from fastapi import BackgroundTasks
 import pytest
 from redis.asyncio import Redis as AsyncRedis
 
-from api.domain.role.entities import Limit, LimitType
+from api.domain.plan.entities import LimitType, PlanPolicy
 from api.infrastructure.configuration import LimitingStrategy
 from api.infrastructure.redis import RedisRouterRateLimiter
 from api.infrastructure.redis._keys import PREFIX__REDIS_RATE_LIMIT
 
 
-def limits_factory(router_id: int, rpm: int | None = None, rpd: int | None = None, tpm: int | None = None, tpd: int | None = None) -> list[Limit]:
-    limits = []
-    if rpm is not None:
-        limits.append(Limit(router_id=router_id, type=LimitType.RPM, value=rpm))
-    if rpd is not None:
-        limits.append(Limit(router_id=router_id, type=LimitType.RPD, value=rpd))
-    if tpm is not None:
-        limits.append(Limit(router_id=router_id, type=LimitType.TPM, value=tpm))
-    if tpd is not None:
-        limits.append(Limit(router_id=router_id, type=LimitType.TPD, value=tpd))
-    return limits
+def limits_factory(router_id: int, rpm: int | None = None, rpd: int | None = None, tpm: int | None = None, tpd: int | None = None) -> PlanPolicy:
+    return PlanPolicy(router_id=router_id, rpm=rpm, rpd=rpd, tpm=tpm, tpd=tpd)
 
 
 @pytest.fixture
@@ -63,7 +54,7 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=10)
 
         # Act
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.rpm.value == 10
@@ -79,7 +70,7 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=10)
 
         # Act
-        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.rpm.remaining == 10
@@ -94,7 +85,7 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=10)
 
         # Act
-        result = await sliding_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await sliding_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.rpm.remaining == 10
@@ -110,7 +101,7 @@ class TestRedisRouterRateLimiter:
         await redis_client.set(key, 500)
 
         # Act
-        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.tpm.remaining == 100
@@ -126,7 +117,7 @@ class TestRedisRouterRateLimiter:
         await redis_client.set(key, 500, ex=60)
 
         # Act
-        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await fixed_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.tpm.remaining == 0
@@ -142,7 +133,7 @@ class TestRedisRouterRateLimiter:
         await redis_client.set(key, 500)
 
         # Act
-        result = await sliding_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await sliding_window_rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.tpm.remaining == 100
@@ -155,7 +146,7 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=0, tpm=50)
 
         # Act
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.rpm.value == 0
@@ -174,11 +165,9 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=5)
 
         # Act
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=0, completion_tokens=10, cached_tokens=0
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=0, completion_tokens=10, cached_tokens=0)
         await background_tasks()
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.rpm.remaining == 4
@@ -193,11 +182,9 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=10, tpm=100)
 
         # Act
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=0, completion_tokens=0, cached_tokens=0
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=0, completion_tokens=0, cached_tokens=0)
         await background_tasks()
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.rpm.remaining == 9
@@ -214,11 +201,9 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=10, tpm=50, tpd=200)
 
         # Act
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=12, completion_tokens=8, cached_tokens=0
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=12, completion_tokens=8, cached_tokens=0)
         await background_tasks()
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.tpm.remaining == 30
@@ -235,11 +220,9 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=10, tpm=50, tpd=200)
 
         # Act
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=12, completion_tokens=8, cached_tokens=10
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=12, completion_tokens=8, cached_tokens=10)
         await background_tasks()
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.tpm.remaining == 38
@@ -254,11 +237,9 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=10, tpm=50, tpd=200)
 
         # Act
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=0, completion_tokens=8, cached_tokens=0
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=0, completion_tokens=8, cached_tokens=0)
         await background_tasks()
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.tpm.remaining == 42
@@ -273,10 +254,8 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=5)
 
         # Act
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=0, completion_tokens=0, cached_tokens=0
-        )
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=0, completion_tokens=0, cached_tokens=0)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert len(background_tasks.tasks) == 1
@@ -291,14 +270,10 @@ class TestRedisRouterRateLimiter:
         limits = limits_factory(router_id=router_id, rpm=2)
 
         # Act
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=0, completion_tokens=0, cached_tokens=0
-        )
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=0, completion_tokens=0, cached_tokens=0
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=0, completion_tokens=0, cached_tokens=0)
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=0, completion_tokens=0, cached_tokens=0)
         await background_tasks()
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.rpm.remaining == 0
@@ -312,18 +287,41 @@ class TestRedisRouterRateLimiter:
         user_id = 1008
         router_id = 2008
         limits = limits_factory(router_id=router_id, rpm=10, tpm=50)
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=30, completion_tokens=0, cached_tokens=0
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=30, completion_tokens=0, cached_tokens=0)
         await background_tasks()
 
         # Act
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert result.tpm.remaining == 20
         assert LimitType.TPM.value in result.exceeded_limits(prompt_tokens=25)
         assert LimitType.RPM.value not in result.exceeded_limits(prompt_tokens=25)
+
+    @pytest.mark.parametrize("strategy", list(LimitingStrategy))
+    async def test_should_exhaust_tpm_and_tpd_when_charged_tokens_exceed_remaining(
+        self, test_redis_pool, background_tasks: BackgroundTasks, strategy: LimitingStrategy
+    ):
+        # Arrange
+        rate_limiter = RedisRouterRateLimiter(
+            background_tasks=background_tasks, redis_pool=test_redis_pool, strategy=strategy, cached_tokens_discount=0.8
+        )
+        user_id = 1013
+        router_id = 2013
+        limits = limits_factory(router_id=router_id, rpm=10, tpm=50, tpd=200)
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=30, completion_tokens=0, cached_tokens=0)
+        await background_tasks()
+
+        # Act
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=10, completion_tokens=290, cached_tokens=0)
+        await background_tasks()
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
+
+        # Assert
+        assert result.tpm.remaining == 0
+        assert result.tpd.remaining == 0
+        assert LimitType.TPM.value in result.exceeded_limits(prompt_tokens=1)
+        assert LimitType.TPD.value in result.exceeded_limits(prompt_tokens=1)
 
     async def test_reset_clears_rate_limit_state(
         self, rate_limiter: RedisRouterRateLimiter, background_tasks: BackgroundTasks, redis_client: AsyncRedis
@@ -332,15 +330,13 @@ class TestRedisRouterRateLimiter:
         user_id = 1007
         router_id = 2007
         limits = limits_factory(router_id=router_id, rpm=5)
-        rate_limiter.update_rate_limit_state(
-            user_id=user_id, router_limits=limits, router_id=router_id, prompt_tokens=0, completion_tokens=0, cached_tokens=0
-        )
+        rate_limiter.update_rate_limit_state(user_id=user_id, router_policy=limits, prompt_tokens=0, completion_tokens=0, cached_tokens=0)
         await background_tasks()
         assert await redis_client.keys("LIMITS*")
 
         # Act
         await rate_limiter.reset()
-        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_limits=limits, router_id=router_id)
+        result = await rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=limits)
 
         # Assert
         assert await redis_client.keys("LIMITS*") == []

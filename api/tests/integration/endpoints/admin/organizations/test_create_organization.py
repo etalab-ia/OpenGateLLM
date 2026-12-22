@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import create_organization_use_case_factory
-from api.domain.organization.errors import OrganizationAlreadyExistsError
+from api.domain.organization.errors import OrganizationAlreadyExistsError, OrganizationNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import UserSQLFactory
@@ -32,7 +32,7 @@ class TestCreateOrganization:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -53,6 +53,11 @@ class TestCreateOrganization:
                 409,
                 "Organization existing-organization already exists.",
             ),
+            (
+                OrganizationNotFoundError(id=42),
+                404,
+                "Organization 42 not found.",
+            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -62,7 +67,7 @@ class TestCreateOrganization:
 
         response = await client.post(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -76,7 +81,7 @@ class TestCreateOrganization:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text

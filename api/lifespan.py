@@ -28,18 +28,21 @@ from api.infrastructure.configuration import Model as ModelConfiguration
 from api.infrastructure.context import global_context
 from api.infrastructure.http import HttpProviderAdapterBuilder, HttpProviderClient
 from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaBootstrapAuthorization
+from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFgaOrganizationAuthorization
+from api.infrastructure.openfga._openfgaprojectauthorization import OpenFgaProjectAuthorization
 from api.infrastructure.postgres import (
     AutocommitSession,
-    PostgresLimitRepository,
     PostgresOrganizationRepository,
     PostgresPermissionRepository,
+    PostgresPlanRepository,
+    PostgresProjectRepository,
     PostgresProviderRepository,
     PostgresRolesRepository,
     PostgresRouterRepository,
     PostgresUsageRepository,
     PostgresUserRepository,
 )
-from api.infrastructure.redis import RedisCommandDeniedError, RedisProviderConcurrencyLimiter
+from api.infrastructure.redis import RedisCommandDeniedError, RedisRouterConcurrencyLimiter
 from api.use_cases.admin import (
     BootstrapAdminCommand,
     BootstrapAdminUseCase,
@@ -106,7 +109,7 @@ async def create_redis_pool(configuration: Configuration) -> redis.ConnectionPoo
 
 async def check_redis_permissions(pool: redis.ConnectionPool) -> None:
     async with redis.Redis(connection_pool=pool) as client:
-        result = await RedisProviderConcurrencyLimiter(redis_client=client).check_permissions()
+        result = await RedisRouterConcurrencyLimiter(redis_client=client).check_permissions()
 
     match result:
         case RedisCommandDeniedError() as error:
@@ -130,19 +133,22 @@ def create_autocommit_postgres_session_factory(engine: AsyncEngine) -> async_ses
 async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_session: AsyncSession) -> int | None:
     user_repository = PostgresUserRepository(postgres_session=postgres_session)
     role_repository = PostgresRolesRepository(postgres_session=postgres_session)
-    limit_repository = PostgresLimitRepository(postgres_session=postgres_session)
     permission_repository = PostgresPermissionRepository(postgres_session=postgres_session)
     organization_repository = PostgresOrganizationRepository(postgres_session=postgres_session)
-    bootstrap_authorization = OpenFgaBootstrapAuthorization(openfga_client=OpenFgaAuthorizationClient(client=global_context.openfga_client))
+    openfga_client = OpenFgaAuthorizationClient(client=global_context.openfga_client)
+    plan_repository = PostgresPlanRepository(postgres_session=postgres_session)
 
     result = await BootstrapAdminUseCase(
         user_repository=user_repository,
         role_repository=role_repository,
-        limit_repository=limit_repository,
         permission_repository=permission_repository,
         organization_repository=organization_repository,
+        project_repository=PostgresProjectRepository(postgres_session=postgres_session),
+        plan_repository=plan_repository,
         user_password_encoder=BcryptUserPasswordEncoder(),
-        bootstrap_authorization=bootstrap_authorization,
+        bootstrap_authorization=OpenFgaBootstrapAuthorization(openfga_client=openfga_client),
+        organization_authorization=OpenFgaOrganizationAuthorization(openfga_client=openfga_client),
+        project_authorization=OpenFgaProjectAuthorization(openfga_client=openfga_client),
     ).execute(
         BootstrapAdminCommand(email=configuration.settings.auth_bootsrap_admin_username, password=configuration.settings.auth_bootsrap_admin_password)
     )

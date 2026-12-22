@@ -2,10 +2,10 @@ from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
 from api.tests.integration.globalcontext import override_global_context
 
 URL = f"/v1{EndpointRoute.LIMITS}"
@@ -25,12 +25,11 @@ class TestGetLimits:
         # Arrange
         router = RouterSQLFactory(user=self.router_owner, name="router_1", providers=1)
         limits = {LimitType.TPM: None, LimitType.TPD: 10000, LimitType.RPM: 20, LimitType.RPD: 10000}
-        for limit_type, value in limits.items():
-            LimitSQLFactory(role=self.user.role, router=router, type=limit_type, value=value)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: value for limit_type, value in limits.items()})
         await db_session.flush()
 
         # Act
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text

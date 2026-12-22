@@ -1,0 +1,37 @@
+from dataclasses import dataclass
+
+
+@dataclass
+class ProjectNotFoundError:
+    id: int
+
+
+@dataclass
+class ProjectIsDefaultError:
+    id: int
+
+
+@dataclass
+class UserCannotReadProjectError:
+    user_id: int
+
+
+@dataclass
+class UserCannotReadProjectsError:
+    user_id: int
+
+
+@dataclass
+class UserCannotDeleteProjectError:
+    user_id: int
+
+
+@dataclass
+class ProjectUserAlreadyExistsError:
+    project_id: int
+    user_id: int
+
+
+@dataclass
+class UserCannotReadProjectUsersError:
+    user_id: int

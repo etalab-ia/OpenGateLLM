@@ -20,6 +20,10 @@ class UsersState(EntityState):
     def organizations_name_list(self) -> list[str]:
         return sorted([organization["name"] for organization in self.organizations_list])
 
+    @rx.var
+    def plans_name_list(self) -> list[str]:
+        return sorted([plan["name"] for plan in self.plans_list])
+
     def _format_user(self, user: dict) -> User:
         """Format user."""
         return User(
@@ -27,6 +31,7 @@ class UsersState(EntityState):
             email=user["email"],
             name=user["name"],
             role_id=user["role_id"],
+            plan_id=user["plan_id"],
             organization_id=user["organization_id"],
             priority=user["priority"],
             expires=format_date(user["expires"]) if user["expires"] else None,
@@ -42,6 +47,8 @@ class UsersState(EntityState):
     roles_dict: dict[str, int] = {}
     organizations_list: list[dict[str, str | int]] = []
     organizations_dict: dict[str, int] = {}
+    plans_list: list[dict[str, str | int]] = []
+    plans_dict: dict[str, int] = {}
 
     @rx.var
     def users(self) -> list[User]:
@@ -122,12 +129,14 @@ class UsersState(EntityState):
                 return items
 
     async def _load_form_options(self):
-        """Load the roles and organizations the create and edit forms select from."""
+        """Load the roles, organizations and plans the create and edit forms select from."""
         async with httpx.AsyncClient() as client:
             self.roles_list = await self._fetch_all_names(client, "/v1/admin/roles")
             self.organizations_list = await self._fetch_all_names(client, "/v1/admin/organizations")
+            self.plans_list = await self._fetch_all_names(client, "/v1/admin/plans")
         self.roles_dict = {role["name"]: role["id"] for role in self.roles_list}
         self.organizations_dict = {organization["name"]: organization["id"] for organization in self.organizations_list}
+        self.plans_dict = {plan["name"]: plan["id"] for plan in self.plans_list}
 
     @rx.event
     async def handle_form_select_open_change(self, is_open: bool):
@@ -220,6 +229,10 @@ class UsersState(EntityState):
             yield rx.toast.warning("Organization is required", position="bottom-right")
             return
 
+        if not self.entity_to_create.plan:
+            yield rx.toast.warning("Plan is required", position="bottom-right")
+            return
+
         for role in self.roles_list:
             if role["name"] == self.entity_to_create.role:
                 role_id = role["id"]
@@ -236,6 +249,11 @@ class UsersState(EntityState):
             yield rx.toast.warning("Organization not found", position="bottom-right")
             return
 
+        plan_id = self.plans_dict.get(self.entity_to_create.plan)
+        if plan_id is None:
+            yield rx.toast.warning("Plan not found", position="bottom-right")
+            return
+
         self.create_entity_loading = True
 
         yield
@@ -244,6 +262,7 @@ class UsersState(EntityState):
             "email": self.entity_to_create.email,
             "password": self.entity_to_create.password,
             "role_id": role_id,
+            "plan_id": plan_id,
             "organization_id": organization_id,
             "priority": self.entity_to_create.priority,
         }
@@ -294,6 +313,8 @@ class UsersState(EntityState):
         organization_names = {organization_id: name for name, organization_id in self.organizations_dict.items()}
         self.entity.role = role_names.get(self.entity.role_id)
         self.entity.organization = organization_names.get(self.entity.organization_id)
+        plan_names = {plan_id: name for name, plan_id in self.plans_dict.items()}
+        self.entity.plan = plan_names.get(self.entity.plan_id)
 
     @rx.event
     def set_edit_entity_attribut(self, attribute: str, value: str | bool | None):
@@ -317,6 +338,10 @@ class UsersState(EntityState):
     @rx.event
     async def edit_entity(self):
         """Update a user."""
+        if self.entity.plan not in self.plans_dict:
+            yield rx.toast.warning("Plan is required", position="bottom-right")
+            return
+
         self.edit_entity_loading = True
         yield
 
@@ -324,6 +349,7 @@ class UsersState(EntityState):
             "email": self.entity.email,
             "name": self.entity.name or None,
             "role_id": self.roles_dict[self.entity.role],
+            "plan_id": self.plans_dict[self.entity.plan],
             "organization_id": self.organizations_dict[self.entity.organization],
             "expires": date_to_timestamp(self.entity.expires) if self.entity.expires else None,
             "priority": self.entity.priority,

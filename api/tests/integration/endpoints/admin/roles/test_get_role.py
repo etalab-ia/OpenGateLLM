@@ -5,11 +5,11 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import get_one_role_use_case_factory
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, PermissionSQLFactory, RoleSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PermissionSQLFactory, RoleSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROLES}"
 
@@ -22,16 +22,14 @@ class TestGetRole:
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
     async def test_should_return_the_role_when_the_user_is_allowed_to_read_it(self, client: AsyncClient, db_session, grant_platform_admin):
-        router = RouterSQLFactory()
         role = RoleSQLFactory(name="my-role")
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=100)
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
         response = await client.get(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -39,6 +37,7 @@ class TestGetRole:
         assert data["id"] == role.id
         assert data["created"] == int(role.created.timestamp())
         assert data["updated"] == int(role.updated.timestamp())
+        assert "limits" not in data
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
@@ -57,7 +56,7 @@ class TestGetRole:
 
         response = await client.get(
             url=f"{URL}/999",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == expected_status
@@ -71,7 +70,7 @@ class TestGetRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.get(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

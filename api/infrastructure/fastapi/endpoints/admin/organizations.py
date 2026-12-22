@@ -60,7 +60,9 @@ from api.use_cases.admin.organizations import (
     path=EndpointRoute.ADMIN_ORGANIZATIONS,
     dependencies=[Security(dependency=AccessController())],
     status_code=201,
-    responses=get_documentation_responses([UnauthorizedActionHTTPException, OrganizationAlreadyExistsHTTPException]),
+    responses=get_documentation_responses(
+        [UnauthorizedActionHTTPException, OrganizationAlreadyExistsHTTPException, OrganizationNotFoundHTTPException]
+    ),
 )
 async def create_organization(
     body: CreateOrganizationBody = Body(description="The organization creation request."),
@@ -75,6 +77,8 @@ async def create_organization(
             return OrganizationResponse.model_validate(organization, from_attributes=True)
         case OrganizationAlreadyExistsError(name=name):
             raise OrganizationAlreadyExistsHTTPException(name)
+        case OrganizationNotFoundError(id=organization_id, name=name):
+            raise OrganizationNotFoundHTTPException(organization_id=organization_id, name=name)
         case UserCannotCreateOrganizationError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 

@@ -6,14 +6,19 @@ from openfga_sdk.client.models import ClientTuple
 from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 
 from api.dependencies import update_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project.entities import ProjectUserRole
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
 
@@ -23,9 +28,10 @@ def _valid_body(**overrides) -> dict:
         "email": "updated@example.com",
         "name": "Updated Name",
         "role_id": 1,
+        "plan_id": 1,
         "organization_id": 1,
         "expires": None,
-        "priority": 0,
+        "priority": 5,
     }
     body.update(overrides)
     return body
@@ -41,14 +47,25 @@ class TestUpdateUser:
 
     async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
         user = UserSQLFactory()
+        previous_projects = [
+            ProjectUserSQLFactory(user=user, project=ProjectSQLFactory(organization=user.organization), role=ProjectUserRole.ADMIN),
+            ProjectUserSQLFactory(user=user, project=ProjectSQLFactory(organization=user.organization), role=ProjectUserRole.USER),
+        ]
         organization = OrganizationSQLFactory()
+        default_project = ProjectSQLFactory(organization=organization, default=True)
         await db_session.flush()
-        await openfga_client.write_tuples([ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")])
+        await openfga_client.write_tuples(
+            [ClientTuple(user=f"user:{user.id}", relation="user", object=f"organization:{user.organization_id}")]
+            + [
+                ClientTuple(user=f"user:{user.id}", relation=membership.role, object=f"project:{membership.project_id}")
+                for membership in previous_projects
+            ]
+        )
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=organization.id, priority=2),
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=organization.id, priority=2),
         )
 
         assert response.status_code == 200, response.text
@@ -61,6 +78,14 @@ class TestUpdateUser:
         assert data["organization_id"] == organization.id
         memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="organization:"))
         assert [membership.key.object for membership in memberships.tuples] == [f"organization:{organization.id}"]
+        project_users = (
+            await db_session.execute(select(ProjectUserTable.project_id, ProjectUserTable.role).where(ProjectUserTable.user_id == user.id))
+        ).all()
+        assert project_users == [(default_project.id, "user")]
+        project_memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="project:"))
+        assert [membership.key.object for membership in project_memberships.tuples] == [f"project:{default_project.id}"]
+        project_administrations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="admin", object="project:"))
+        assert project_administrations.tuples == []
 
     async def test_clears_nullable_fields_sent_as_null(self, client: AsyncClient, db_session):
         user = UserSQLFactory(expires=dt.datetime.now() + dt.timedelta(days=30))
@@ -68,8 +93,8 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=user.organization_id, name=None, expires=None),
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, name=None, expires=None),
         )
 
         assert response.status_code == 200, response.text
@@ -86,12 +111,25 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=user.organization_id, expires=expires),
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, expires=expires),
         )
 
         assert response.status_code == 200, response.text
         assert response.json()["expires"] == expires
+
+    @pytest.mark.parametrize("priority", [0, 11])
+    async def test_should_reject_the_priority_when_it_is_out_of_range(self, client: AsyncClient, priority):
+        # Act
+        response = await client.patch(
+            url=f"{URL}/1",
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(priority=priority),
+        )
+
+        # Assert
+        assert response.status_code == 422, response.text
+        assert [error["loc"] for error in response.json()["detail"]] == [["body", "priority"]]
 
     async def test_keeps_password_when_password_is_omitted(self, client: AsyncClient, db_session):
         user = UserSQLFactory()
@@ -100,8 +138,8 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(role_id=user.role_id, organization_id=user.organization_id),
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id),
         )
 
         assert response.status_code == 200, response.text
@@ -121,7 +159,7 @@ class TestUpdateUser:
         )
 
         # Act
-        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -143,7 +181,7 @@ class TestUpdateUser:
         )
 
         # Act
-        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.token}"}, json=body)
+        response = await client.patch(url=f"{URL}/{user.id}", headers={"Authorization": f"Bearer {self.key.value}"}, json=body)
 
         # Assert
         assert response.status_code == 422, response.text
@@ -167,7 +205,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/{user.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=body,
         )
 
@@ -192,6 +230,11 @@ class TestUpdateUser:
                 "Role 99 not found.",
             ),
             (
+                PlanNotFoundError(id=99),
+                404,
+                "Plan 99 not found.",
+            ),
+            (
                 OrganizationNotFoundError(id=99),
                 404,
                 "Organization 99 not found.",
@@ -200,6 +243,16 @@ class TestUpdateUser:
                 IncorrectCurrentPasswordError(user_id=1),
                 401,
                 "Invalid current password.",
+            ),
+            (
+                ProjectNotFoundError(id=99),
+                404,
+                "Project 99 not found.",
+            ),
+            (
+                ProjectUserAlreadyExistsError(project_id=99, user_id=1),
+                409,
+                "User 1 is already in project 99.",
             ),
         ],
     )
@@ -210,7 +263,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -223,7 +276,7 @@ class TestUpdateUser:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {key.token}"},
+            headers={"Authorization": f"Bearer {key.value}"},
             json=_valid_body(),
         )
 

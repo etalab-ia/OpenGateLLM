@@ -3,12 +3,17 @@ from fastapi import APIRouter, Depends, Request
 from api.dependencies import auth_login_use_case_factory, auth_sso_login_use_case_factory
 from api.domain.auth.errors import SSOAccessDeniedError, SsoInvalidSessionError, SsoProviderNotAvailableError
 from api.domain.organization.errors import OrganizationNotFoundError
+from api.domain.plan.errors import PlanNotFoundError
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import InvalidUserPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.exceptions import (
     InvalidCredentialsHTTPException,
     OrganizationNotFoundHTTPException,
+    PlanNotFoundHTTPException,
+    ProjectNotFoundHTTPException,
+    ProjectUserAlreadyExistsHTTPException,
     RoleNotFoundHTTPException,
     SSOAccessDeniedHTTPException,
     SsoInvalidSessionHTTPException,
@@ -55,11 +60,14 @@ async def login(body: AuthLoginBody, auth_login_use_case: AuthLoginUseCase = Dep
         [
             OrganizationNotFoundHTTPException,
             RoleNotFoundHTTPException,
+            PlanNotFoundHTTPException,
             UserNotFoundHTTPException,
             UserAlreadyExistsHTTPException,
             SSOAccessDeniedHTTPException,
             SsoInvalidSessionHTTPException,
             SsoProviderNotAvailableHTTPException,
+            ProjectNotFoundHTTPException,
+            ProjectUserAlreadyExistsHTTPException,
         ],
         add_auth_exceptions=False,
     ),
@@ -91,11 +99,17 @@ async def sso_login(
             raise SsoProviderNotAvailableHTTPException()
         case RoleNotFoundError(id=role_id, name=name):
             raise RoleNotFoundHTTPException(role_id=role_id, name=name)
+        case PlanNotFoundError(id=plan_id):
+            raise PlanNotFoundHTTPException(plan_id=plan_id)
         case OrganizationNotFoundError(id=organization_id, name=name):
             raise OrganizationNotFoundHTTPException(organization_id=organization_id, name=name)
-        case UserNotFoundError(email=email):
-            raise UserNotFoundHTTPException(email=email)
+        case UserNotFoundError(id=user_id, email=email):
+            raise UserNotFoundHTTPException(user_id=user_id, email=email)
         case UserAlreadyExistsError(email=email):
             raise UserAlreadyExistsHTTPException(email=email)
         case SSOAccessDeniedError():
             raise SSOAccessDeniedHTTPException()
+        case ProjectNotFoundError(id=project_id):
+            raise ProjectNotFoundHTTPException(project_id)
+        case ProjectUserAlreadyExistsError(project_id=project_id, user_id=user_id):
+            raise ProjectUserAlreadyExistsHTTPException(project_id=project_id, user_id=user_id)

@@ -8,22 +8,25 @@ from api.domain.key.entities import Key
 from api.domain.model.entities import ModelCosts
 from api.domain.model.views import ModelView
 from api.domain.organization.entities import Organization
+from api.domain.plan.entities import PlanPolicy
 from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
-from api.domain.role.entities import Limit, LimitType, PermissionType, Role
+from api.domain.role.entities import PermissionType, Role
 from api.domain.router.entities import Router, RouterType
-from api.domain.user.entities import User
+from api.domain.user.entities import User, UserPriority
 from api.domain.user.views import AuthenticatedUserView
 from api.use_cases.models import ProviderToCreate, RouterToCreate
 
 
 # Entity factories
-class LimitFactory(factory.Factory):
+class PlanPolicyFactory(factory.Factory):
     class Meta:
-        model = Limit
+        model = PlanPolicy
 
-    router_id = factory.Faker("random_int", min=1, max=1000)
-    type = fuzzy.FuzzyChoice([LimitType.TPM, LimitType.TPD, LimitType.RPM, LimitType.RPD])
-    value = fuzzy.FuzzyInteger(100, 10000)
+    router_id = factory.Sequence(lambda n: n + 1)
+    tpm = fuzzy.FuzzyInteger(100, 10000)
+    tpd = fuzzy.FuzzyInteger(100, 10000)
+    rpm = fuzzy.FuzzyInteger(100, 10000)
+    rpd = fuzzy.FuzzyInteger(100, 10000)
 
 
 class RoleFactory(factory.Factory):
@@ -33,7 +36,6 @@ class RoleFactory(factory.Factory):
     id = factory.Sequence(lambda n: n + 1)
     name = factory.Faker("bothify", text="role_????")
     permissions = factory.LazyFunction(lambda: random.sample(list(PermissionType), k=random.randint(0, len(PermissionType))))
-    limits = factory.LazyFunction(list)
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
@@ -128,9 +130,10 @@ class UserFactory(factory.Factory):
     iss = None
     claims = None
     role_id = factory.Faker("random_int", min=1, max=100)
+    plan_id = factory.Faker("random_int", min=1, max=100)
     organization_id = factory.Faker("random_int", min=1, max=10000)
     expires = None
-    priority = 0
+    priority = UserPriority(5)
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
@@ -144,7 +147,7 @@ class AuthenticatedUserFactory(factory.Factory):
     name = factory.Faker("name")
     organization_id = factory.Faker("random_int", min=1, max=1000)
     permissions = factory.LazyFunction(lambda: random.sample(list(PermissionType), k=random.randint(1, len(PermissionType))))
-    limits = factory.LazyFunction(lambda: [LimitFactory() for _ in range(random.randint(1, 3))])
+    policies = factory.LazyFunction(lambda: [PlanPolicyFactory() for _ in range(random.randint(1, 3))])
     expires = factory.LazyFunction(lambda: datetime.now(tz=UTC) + timedelta(days=365))
 
     class Params:

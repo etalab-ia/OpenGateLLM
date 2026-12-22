@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from humanize import naturalsize
 
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType
 
 
 # 400
@@ -163,6 +163,40 @@ class PlanNotFoundHTTPException(HTTPException):
     def __init__(self, plan_id: int | None = None) -> None:
         detail = f"Plan {plan_id} not found." if plan_id is not None else "Plan not found."
         super().__init__(status_code=self.status_code, detail=detail)
+
+
+class PlanHasUsersHTTPException(HTTPException):
+    status_code = 409
+    detail = "Plan {plan_id} still has users and cannot be removed."
+
+    def __init__(self, plan_id: int) -> None:
+        super().__init__(status_code=409, detail=f"Plan {plan_id} still has users and cannot be removed.")
+
+
+class ProjectIsDefaultHTTPException(HTTPException):
+    status_code = 409
+    detail = "Project {project_id} is the default project of its organization and cannot be removed."
+
+    def __init__(self, project_id: int) -> None:
+        super().__init__(
+            status_code=self.status_code, detail=f"Project {project_id} is the default project of its organization and cannot be removed."
+        )
+
+
+class ProjectUserAlreadyExistsHTTPException(HTTPException):
+    status_code = 409
+    detail = "User {user_id} is already in project {project_id}."
+
+    def __init__(self, project_id: int, user_id: int) -> None:
+        super().__init__(status_code=self.status_code, detail=f"User {user_id} is already in project {project_id}.")
+
+
+class ProjectNotFoundHTTPException(HTTPException):
+    status_code = 404
+    detail = "Project {project_id} not found."
+
+    def __init__(self, project_id: int) -> None:
+        super().__init__(status_code=self.status_code, detail=f"Project {project_id} not found.")
 
 
 class RoleNotFoundHTTPException(HTTPException):

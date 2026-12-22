@@ -2,10 +2,10 @@ from httpx import AsyncClient
 import pytest
 import pytest_asyncio
 
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, PermissionSQLFactory, RoleSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PermissionSQLFactory, RoleSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROLES}"
 
@@ -18,16 +18,14 @@ class TestGetRoles:
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
     async def test_should_return_the_roles_when_the_user_is_allowed_to_read_them(self, client: AsyncClient, db_session, grant_platform_admin):
-        router = RouterSQLFactory()
         role = RoleSQLFactory(name="my-role")
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=100)
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
         response = await client.get(
             url=URL,
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
         )
 
         assert response.status_code == 200, response.text
@@ -40,6 +38,7 @@ class TestGetRoles:
         assert len(data["data"]) >= 1
         role_names = [r["name"] for r in data["data"]]
         assert "my-role" in role_names
+        assert all("limits" not in r for r in data["data"])
 
     @pytest.mark.usefixtures("openfga_client")
     async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
@@ -48,7 +47,7 @@ class TestGetRoles:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=URL, headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

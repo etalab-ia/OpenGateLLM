@@ -32,6 +32,7 @@ def default_command():
     return GetUsersCommand(
         authenticated_user_id=1,
         role_id=None,
+        plan_id=None,
         organization_id=None,
         offset=0,
         limit=10,
@@ -94,6 +95,7 @@ class TestGetUsersUseCase:
         command = GetUsersCommand(
             authenticated_user_id=1,
             role_id=5,
+            plan_id=7,
             organization_id=3,
             email="target",
             role_name="admin",
@@ -110,6 +112,7 @@ class TestGetUsersUseCase:
         # Assert
         mock_user_repository.get_users.assert_awaited_once_with(
             role_id=5,
+            plan_id=7,
             organization_id=3,
             email="target",
             role_name="admin",

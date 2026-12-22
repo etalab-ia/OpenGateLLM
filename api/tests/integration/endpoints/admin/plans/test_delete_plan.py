@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import delete_plan_use_case_factory
-from api.domain.plan.errors import PlanNotFoundError, UserCannotDeletePlanError
+from api.domain.plan.errors import PlanHasUsersError, PlanNotFoundError, UserCannotDeletePlanError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import PlanSQLFactory, UserSQLFactory
@@ -27,7 +27,7 @@ class TestDeletePlan:
         await grant_platform_admin(self.admin_user.id)
 
         # Act
-        response = await client.delete(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.delete(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == 200, response.text
@@ -40,6 +40,7 @@ class TestDeletePlan:
         "use_case_result,expected_status,expected_detail",
         [
             (PlanNotFoundError(id=999), 404, "Plan 999 not found."),
+            (PlanHasUsersError(id=999), 409, "Plan 999 still has users and cannot be removed."),
             (UserCannotDeletePlanError(user_id=7), 403, "User 7 is not allowed to perform this action."),
         ],
     )
@@ -50,7 +51,7 @@ class TestDeletePlan:
         app.dependency_overrides[delete_plan_use_case_factory] = lambda: mock_use_case
 
         # Act
-        response = await client.delete(url=f"{URL}/999", headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.delete(url=f"{URL}/999", headers={"Authorization": f"Bearer {self.key.value}"})
 
         # Assert
         assert response.status_code == expected_status
@@ -64,7 +65,7 @@ class TestDeletePlan:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.delete(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.delete(url=f"{URL}/{plan.id}", headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text
@@ -74,7 +75,7 @@ class TestDeletePlan:
         "headers,expected_status,expected_detail",
         [
             ({}, 401, "Not authenticated"),
-            ({"Authorization": "Bearer malformed-token"}, 401, "Invalid API key."),
+            ({"Authorization": "Bearer malformed-key"}, 401, "Invalid API key."),
             ({"Authorization": f"Bearer {INVALID_API_KEY}"}, 401, "Invalid API key."),
         ],
     )

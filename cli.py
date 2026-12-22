@@ -265,6 +265,8 @@ def run_local_api(console: Console, env: EnvFile) -> tuple[subprocess.Popen, str
             "export POSTGRES_HOST=localhost; "
             "export OPENFGA_HOST=localhost; "
             "python -m alembic -c api/alembic.ini upgrade head && "
+            "bash scripts/setup_openfga.sh && "
+            "python -m api.infrastructure.openfga.migrations && "
             f"python -u -m uvicorn api.main:app --host localhost --port {env.api_port} --reload --reload-dir api --log-level {log_level} --use-colors"
         ),
     ]

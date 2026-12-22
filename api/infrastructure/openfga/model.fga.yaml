@@ -17,6 +17,18 @@ tuples:
   - user: organization:1
     relation: organization
     object: project:1
+  - user: organization:2
+    relation: organization
+    object: project:2
+  - user: user:dave
+    relation: user
+    object: project:1
+  - user: user:erin
+    relation: admin
+    object: project:1
+  - user: user:frank
+    relation: admin
+    object: organization:1
 
 tests:
   - name: a platform admin has every platform permission
@@ -27,6 +39,8 @@ tests:
           admin: true
           can_create_organization: true
           can_read_organization: true
+          can_read_project: true
+          can_delete_project: true
           can_create_user: true
           can_read_user: true
           can_update_user: true
@@ -52,6 +66,8 @@ tests:
           admin: false
           can_create_organization: false
           can_read_organization: false
+          can_read_project: false
+          can_delete_project: false
           can_create_user: false
           can_read_user: false
           can_update_user: false
@@ -96,6 +112,13 @@ tests:
           can_update: false
           can_delete: false
 
+  - name: an organization's admin can read it
+    check:
+      - user: user:frank
+        object: organization:1
+        assertions:
+          can_read: true
+
   - name: a platform admin cannot act on another platform's organizations
     check:
       - user: user:alice
@@ -112,7 +135,52 @@ tests:
         assertions:
           organization:
             - project:1
-      - user: organization:2
+      - user: organization:3
         type: project
         assertions:
           organization: []
+
+  - name: a project's users and admins can read it
+    check:
+      - user: user:dave
+        object: project:1
+        assertions:
+          can_read: true
+      - user: user:erin
+        object: project:1
+        assertions:
+          can_read: true
+
+  - name: a user who is not in the project cannot read it
+    check:
+      - user: user:carol
+        object: project:1
+        assertions:
+          can_read: false
+      - user: user:alice
+        object: project:1
+        assertions:
+          can_read: false
+      - user: user:dave
+        object: project:2
+        assertions:
+          can_read: false
+
+  - name: an organization's admin is admin of its projects
+    check:
+      - user: user:frank
+        object: project:1
+        assertions:
+          admin: true
+          can_read: true
+
+  - name: an admin of another organization or a platform admin is not admin of the project
+    check:
+      - user: user:frank
+        object: project:2
+        assertions:
+          admin: false
+      - user: user:alice
+        object: project:1
+        assertions:
+          admin: false

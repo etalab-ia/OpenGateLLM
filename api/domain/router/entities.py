@@ -5,9 +5,9 @@ from pydantic import BaseModel, Field
 
 from api.domain import EntitiesPage, RouterType, UtcDatetime
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
+from api.domain.plan.entities import LimitType
 from api.domain.provider.entities import Provider, ProviderCapabilities, Providers, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
-from api.domain.role.entities import LimitType
 
 RouterPage = EntitiesPage["Router"]
 
@@ -115,8 +115,16 @@ class Router(BaseModel):
         return self.providers.open_providers
 
     @property
+    def limited_open_providers(self) -> list[Provider]:
+        return self.providers.limited_open_providers
+
+    @property
     def enforces_limits(self) -> bool:
         return self.qos_retries_before_reject is not None
+
+    def enforced_qos_limit(self, provider: Provider) -> QosLimit:
+        """The limit a reservation on the provider enforces: unlimited when the router does not enforce limits."""
+        return provider.qos_limit if self.enforces_limits else QosLimit(None)
 
     @property
     def is_ranked_by_load_rate(self) -> bool:
@@ -168,9 +176,7 @@ class RouterRateLimitState(BaseModel):
         # floor at 1 so a zero-token request is still blocked by a value == 0 limit
         token_cost = max(prompt_tokens, 1)
         costs = {LimitType.TPM: token_cost, LimitType.TPD: token_cost, LimitType.RPM: 1, LimitType.RPD: 1}
-        return [
-            limit.value for limit in LimitType if getattr(self, limit.value).value is not None and getattr(self, limit.value).remaining < costs[limit]
-        ]
+        return [limit for limit in LimitType if getattr(self, limit.value).value is not None and getattr(self, limit.value).remaining < costs[limit]]
 
     @classmethod
     def unlimited(cls) -> "RouterRateLimitState":

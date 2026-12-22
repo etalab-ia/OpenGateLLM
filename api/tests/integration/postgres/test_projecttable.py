@@ -29,3 +29,15 @@ async def test_should_delete_the_projects_when_their_organization_is_deleted(db_
 
     # Assert
     assert (await db_session.scalars(select(ProjectTable).where(ProjectTable.organization_id == organization.id))).all() == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_reject_a_second_default_project_in_the_same_organization(db_session):
+    # Arrange
+    organization = OrganizationSQLFactory()
+    ProjectSQLFactory(organization=organization, default=True)
+    await db_session.flush()
+
+    # Act / Assert
+    with pytest.raises(IntegrityError):
+        await db_session.execute(insert(ProjectTable).values(name="Project", organization_id=organization.id, default=True))

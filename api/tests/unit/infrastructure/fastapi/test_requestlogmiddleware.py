@@ -62,7 +62,7 @@ def mock_tracer():
 
 @pytest.fixture
 def user() -> AuthenticatedUserView:
-    return AuthenticatedUserView(id=42, email="alice@example.com", name="Alice", organization_id=1, permissions=[], limits=[], expires=None)
+    return AuthenticatedUserView(id=42, email="alice@example.com", name="Alice", organization_id=1, permissions=[], policies=[], expires=None)
 
 
 @pytest.fixture

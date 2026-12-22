@@ -5,18 +5,18 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import update_role_use_case_factory
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import LimitSQLFactory, PermissionSQLFactory, RoleSQLFactory, RouterSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import PermissionSQLFactory, RoleSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_ROLES}"
 
 
 def _valid_body(**overrides) -> dict:
     """A full update payload: every persisted field is required."""
-    body = {"name": "updated-role", "permissions": [], "limits": []}
+    body = {"name": "updated-role", "permissions": []}
     body.update(overrides)
     return body
 
@@ -30,20 +30,14 @@ class TestUpdateRole:
 
     async def test_should_return_the_updated_role_when_the_user_is_allowed_to_update_it(self, client: AsyncClient, db_session, grant_platform_admin):
         role = RoleSQLFactory()
-        router = RouterSQLFactory()
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=100)
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(
-                name="updated-role",
-                permissions=[PermissionType.PROVIDE_MODELS],
-                limits=[{"router_id": router.id, "type": LimitType.RPM, "value": 10}],
-            ),
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(name="updated-role", permissions=[PermissionType.PROVIDE_MODELS]),
         )
 
         assert response.status_code == 200, response.text
@@ -52,26 +46,39 @@ class TestUpdateRole:
         assert data["object"] == "role"
         assert data["name"] == "updated-role"
         assert data["permissions"] == [PermissionType.PROVIDE_MODELS]
-        assert data["limits"] == [{"router_id": router.id, "type": LimitType.RPM, "value": 10}]
+        assert "limits" not in data
 
-    async def test_should_clear_permissions_and_limits_when_they_are_sent_as_empty_lists(self, client: AsyncClient, db_session, grant_platform_admin):
+    async def test_should_ignore_limits_when_the_body_still_sends_them(self, client: AsyncClient, db_session, grant_platform_admin):
+        # Arrange
         role = RoleSQLFactory()
-        router = RouterSQLFactory()
-        LimitSQLFactory(role=role, router=router, type=LimitType.TPM, value=100)
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
+
+        # Act
+        response = await client.patch(
+            url=f"{URL}/{role.id}",
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(limits=[{"router_id": 1, "type": "rpm", "value": 10}]),
+        )
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert "limits" not in response.json()
+
+    async def test_should_clear_permissions_when_they_are_sent_as_an_empty_list(self, client: AsyncClient, db_session, grant_platform_admin):
+        role = RoleSQLFactory()
         PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
-            json=_valid_body(permissions=[], limits=[]),
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(permissions=[]),
         )
 
         assert response.status_code == 200, response.text
-        data = response.json()
-        assert data["permissions"] == []
-        assert data["limits"] == []
+        assert response.json()["permissions"] == []
 
     async def test_should_return_422_when_the_body_misses_a_required_field(self, client: AsyncClient, db_session):
         role = RoleSQLFactory()
@@ -79,7 +86,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/{role.id}",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json={"name": "updated-role"},
         )
 
@@ -107,7 +114,7 @@ class TestUpdateRole:
 
         response = await client.patch(
             url=f"{URL}/1",
-            headers={"Authorization": f"Bearer {self.key.token}"},
+            headers={"Authorization": f"Bearer {self.key.value}"},
             json=_valid_body(),
         )
 
@@ -122,7 +129,7 @@ class TestUpdateRole:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.patch(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.token}"}, json=_valid_body())
+        response = await client.patch(url=f"{URL}/{role.id}", headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body())
 
         # Assert
         assert response.status_code == 403, response.text

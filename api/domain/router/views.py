@@ -1,7 +1,7 @@
 from pydantic import ConfigDict
 
 from api.domain import BaseModel
-from api.domain.role.entities import LimitType
+from api.domain.plan.entities import LimitType
 
 
 class RouterLimitView(BaseModel):

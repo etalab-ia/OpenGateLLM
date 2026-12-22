@@ -28,7 +28,7 @@ class TestGetOneRouterProvider:
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
 
-        response = await client.get(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=_url(router.id, provider.id), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == 200, response.text
         assert response.json()["id"] == provider.id
@@ -45,7 +45,7 @@ class TestGetOneRouterProvider:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[get_one_provider_use_case_factory] = lambda: mock_use_case
 
-        response = await client.get(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.token}"})
+        response = await client.get(url=_url(1, 1), headers={"Authorization": f"Bearer {self.key.value}"})
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
@@ -58,7 +58,7 @@ class TestGetOneRouterProvider:
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act
-        response = await client.get(url=_url(provider.router.id, provider.id), headers={"Authorization": f"Bearer {key.token}"})
+        response = await client.get(url=_url(provider.router.id, provider.id), headers={"Authorization": f"Bearer {key.value}"})
 
         # Assert
         assert response.status_code == 403, response.text

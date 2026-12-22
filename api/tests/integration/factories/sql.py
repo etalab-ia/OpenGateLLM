@@ -6,21 +6,22 @@ from factory import fuzzy
 from factory.alchemy import SQLAlchemyModelFactory
 from faker import Faker
 
+from api.domain.project.entities import ProjectUserRole
 from api.domain.provider.entities import HostingZone, ProviderType
-from api.domain.role.entities import LimitType, PermissionType
+from api.domain.role.entities import PermissionType
 from api.domain.router.entities import RouterType
 from api.infrastructure.postgres.models import (
-    Limit,
+    Key,
     Organization,
     Permission,
     Plan,
     PlanPolicy,
     Project,
+    ProjectUser,
     Provider,
     Role,
     Router,
     RouterAlias,
-    Token,
     Usage,
     User,
 )
@@ -71,12 +72,6 @@ class RoleSQLFactory(BaseSQLFactory):
             for permission in extracted:
                 PermissionSQLFactory(role=self, permission=permission)
 
-    @factory.post_generation
-    def limits(self, create, extracted, **kwargs):
-        if extracted:
-            for limit in extracted:
-                LimitSQLFactory(role=self, **limit)
-
     class Params:
         admin = factory.Trait(
             name="admin",
@@ -106,6 +101,15 @@ class PermissionSQLFactory(BaseSQLFactory):
         provide_models = factory.Trait(permission=PermissionType.PROVIDE_MODELS)
 
 
+class PlanSQLFactory(BaseSQLFactory):
+    class Meta:
+        model = Plan
+
+    name = factory.Sequence(lambda n: f"plan_{n}")
+    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
+
+
 class UserSQLFactory(BaseSQLFactory):
     class Meta:
         model = User
@@ -115,12 +119,14 @@ class UserSQLFactory(BaseSQLFactory):
     role_id = None
     id = None
     role = factory.SubFactory(RoleSQLFactory)
+    plan_id = None
+    plan = factory.SubFactory(PlanSQLFactory)
     sub = None
     iss = None
     claims = None
     organization = factory.SubFactory(OrganizationSQLFactory)
     password = "$2b$12$I7iMWv/FqLtb7Az6iX9uTuPkvGWU1xh.Gtwb3qb0.fm8kCYJkLRwq"
-    priority = 0
+    priority = 5
     expires = None
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
@@ -135,18 +141,28 @@ class UserSQLFactory(BaseSQLFactory):
         return f"{clean_name}@{domain}"
 
     class Params:
-        admin_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, admin=True), priority=10)
-        regular_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, user=True), priority=0)
-        guest_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, guest=True), priority=-1)
+        admin_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, admin=True))
+        regular_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, user=True))
+        guest_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, guest=True))
+
+
+class ProjectUserSQLFactory(BaseSQLFactory):
+    class Meta:
+        model = ProjectUser
+
+    project = factory.SubFactory(ProjectSQLFactory)
+    user = factory.SubFactory(UserSQLFactory, organization=factory.SelfAttribute("..project.organization"))
+    role = ProjectUserRole.USER
+    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
 
 class KeySQLFactory(BaseSQLFactory):
     class Meta:
-        model = Token
+        model = Key
 
     user_id = None
     user = factory.SubFactory(UserSQLFactory)
-    token = "tmp"
+    value = "tmp"
     name = factory.Sequence(lambda n: f"key_{n}")
     expires = factory.LazyFunction(lambda: datetime.now(tz=UTC) + timedelta(days=30))
     created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
@@ -232,29 +248,6 @@ class ProviderSQLFactory(BaseSQLFactory):
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
 
-class LimitSQLFactory(BaseSQLFactory):
-    class Meta:
-        model = Limit
-        sqlalchemy_session_persistence = "flush"
-
-    id = None
-    type = fuzzy.FuzzyChoice([LimitType.TPM, LimitType.TPD, LimitType.RPM, LimitType.RPD])
-    value = fuzzy.FuzzyInteger(100, 10000)
-    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-
-    role = factory.SubFactory(RoleSQLFactory)
-    router = factory.SubFactory(RouterSQLFactory)
-
-
-class PlanSQLFactory(BaseSQLFactory):
-    class Meta:
-        model = Plan
-
-    name = factory.Sequence(lambda n: f"plan_{n}")
-    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-
-
 class PlanPolicySQLFactory(BaseSQLFactory):
     class Meta:
         model = PlanPolicy
@@ -277,11 +270,11 @@ class UsageSQLFactory(BaseSQLFactory):
 
     user_id = None
     user = factory.SubFactory(UserSQLFactory)
-    token_id = None
+    key_id = None
     router_id = None
     provider_id = None
     user_email = factory.LazyAttribute(lambda o: o.user.email if o.user is not None else None)
-    token_name = factory.Sequence(lambda n: f"key_{n}")
+    key_name = factory.Sequence(lambda n: f"key_{n}")
     router_name = factory.Sequence(lambda n: f"model_{n}")
     provider_model_name = None
     request_id = factory.Sequence(lambda n: f"{n:032x}")
