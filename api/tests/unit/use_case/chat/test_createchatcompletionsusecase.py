@@ -1,12 +1,11 @@
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
 import json
-from unittest.mock import AsyncMock, create_autospec, patch
+from unittest.mock import ANY, AsyncMock, create_autospec
 
 import pytest
 
 from api.domain.chat.entities import ChatCompletion, CreateChatCompletionsBody
-from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
+from api.domain.model import ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
 from api.domain.plan.entities import LimitType
 from api.domain.provider import ProviderClient
@@ -19,8 +18,8 @@ from api.domain.router import (
 )
 from api.domain.router.entities import RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterNotFoundError, RouterRateLimitExceededError
-from api.domain.usage import UsageContext, UsageRepository
-from api.domain.usage.entities import EnvironmentalImpacts
+from api.domain.usage import UsageContext
+from api.domain.usage.entities import EnvironmentalImpacts, PromptTokensDetails, Usage
 from api.domain.user.entities import UserPriority
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory, ProviderFactory, RouterFactory
 from api.use_cases.chat import (
@@ -29,10 +28,11 @@ from api.use_cases.chat import (
     CreateChatCompletionsUseCase,
     CreateChatCompletionsUseCaseSuccess,
 )
-from api.use_cases.services import ProviderReserver
+from api.use_cases.services import ProviderReserver, UsageBiller
 
 MODEL_NAME = "chat-router"
 REQUEST_ID = "req-123"
+BILLED_USAGE = Usage(prompt_tokens=30, completion_tokens=10, total_tokens=40, impacts=EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0))
 
 
 @pytest.fixture
@@ -50,8 +50,10 @@ def mock_usage_recorder():
 
 
 @pytest.fixture
-def mock_usage_repository():
-    return create_autospec(UsageRepository, instance=True, spec_set=True)
+def mock_usage_biller():
+    usage_biller = create_autospec(UsageBiller, instance=True, spec_set=True)
+    usage_biller.bill.return_value = BILLED_USAGE
+    return usage_biller
 
 
 @pytest.fixture
@@ -98,16 +100,15 @@ def sample_completion():
 
 
 @pytest.fixture
-def use_case(mock_model_tokenizer, mock_usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseCase:
+def use_case(mock_model_tokenizer, mock_usage_biller, mock_usage_recorder) -> CreateChatCompletionsUseCase:
     return CreateChatCompletionsUseCase(
-        model_environmental_impacts_computer=create_autospec(ModelEnvironmentalImpactsComputer, instance=True, spec_set=True),
         model_tokenizer=mock_model_tokenizer,
         provider_client=create_autospec(ProviderClient, instance=True, spec_set=True),
         provider_reserver=create_autospec(ProviderReserver, instance=True, spec_set=True),
         router_rate_limiter=create_autospec(RouterRateLimiter, instance=True, spec_set=True),
         router_repository=create_autospec(RouterRepository, instance=True, spec_set=True),
+        usage_biller=mock_usage_biller,
         usage_context=mock_usage_recorder,
-        usage_repository=mock_usage_repository,
     )
 
 
@@ -116,9 +117,12 @@ async def _chunk_stream(*contents: str, status_code: int = 200) -> AsyncGenerato
         yield ProviderChunkResponse(content=content, status_code=status_code)
 
 
+STREAM_USER = AuthenticatedUserFactory(without_permission=True)
+
+
 def _forward_stream_to_client(use_case, router, provider, provider_chunks, estimated_prompt_tokens=1):
     return use_case._forward_stream_to_client(
-        authenticated_user=AuthenticatedUserFactory(without_permission=True),
+        authenticated_user=STREAM_USER,
         router=router,
         reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID),
         provider_chunks=provider_chunks,
@@ -168,7 +172,6 @@ class TestCreateChatCompletionsUseCaseExecute:
     ):
         # Arrange
         command = make_command(stream=True)
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
 
         # Act
         result = await use_case.execute(command=command)
@@ -199,9 +202,8 @@ class TestCreateChatCompletionsUseCaseExecute:
         use_case.provider_client.forward_stream.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_should_stamp_streamed_chunks_with_the_generated_request_id(self, use_case, make_command, mock_usage_recorder):
+    async def test_should_stamp_streamed_chunks_with_the_generated_request_id(self, use_case, make_command):
         # Arrange: the provider emits its own id; the gateway must replace it
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         use_case.provider_client.forward_stream.return_value = _chunk_stream(
             'data: {"id": "provider-id", "choices": [{"delta": {"content": "hi"}}]}',
             "data: [DONE]",
@@ -307,9 +309,8 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         return [chunk async for chunk in chunks]
 
     @pytest.mark.asyncio
-    async def test_should_append_a_usage_chunk_before_the_done_chunk(self, use_case, router, provider, mock_usage_recorder, mock_usage_repository):  # fmt: off
+    async def test_should_append_a_usage_chunk_before_the_done_chunk(self, use_case, router, provider):
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream(
             'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}',
             "data: [DONE]",
@@ -327,38 +328,37 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         usage_chunk = json.loads(chunks[1].content.removeprefix("data: "))
         assert usage_chunk["id"] == REQUEST_ID
         assert usage_chunk["choices"] == []
-        assert usage_chunk["usage"]["prompt_tokens"] == 3
-        assert usage_chunk["usage"]["completion_tokens"] == 1
+        assert usage_chunk["usage"]["prompt_tokens"] == BILLED_USAGE.prompt_tokens
+        assert usage_chunk["usage"]["completion_tokens"] == BILLED_USAGE.completion_tokens
         assert chunks[2].content == "data: [DONE]"
-        mock_usage_recorder.record_usage.assert_called_once()
-        mock_usage_repository.save_record.assert_called_once_with(record=mock_usage_recorder.get_record.return_value)
-        use_case.router_rate_limiter.update_rate_limit_state.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_should_measure_the_ttft_from_the_first_content_chunk(self, use_case, router, provider, mock_usage_recorder):
-        # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
-        first_token_at = datetime(2026, 9, 18, 15, 0, tzinfo=UTC)
-        chunks = _chunk_stream(
-            'data: {"id": "chat-1", "choices": [{"delta": {"role": "assistant"}}]}',
-            'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}',
-            "data: [DONE]",
+        use_case.usage_biller.bill.assert_called_once_with(
+            authenticated_user=STREAM_USER,
+            router=router,
+            provider=provider,
+            estimated_prompt_tokens=3,
+            completions=["hi"],
+            provider_usage=None,
+            latency=ANY,
+            ttft=ANY,
         )
 
+    @pytest.mark.asyncio
+    async def test_should_bill_the_ttft_measured_at_the_first_token_and_the_latency_measured_now(self, use_case, router, provider, mock_usage_recorder):  # fmt: off
+        # Arrange
+        chunks = _chunk_stream('data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
+        mock_usage_recorder.elapsed_ms.side_effect = lambda at=None: 900 if at is None else 250
+
         # Act
-        with patch("api.domain.chat.entities.datetime") as mock_datetime:
-            mock_datetime.now.return_value = first_token_at
-            await self._collect(
-                _forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-            )
+        await self._collect(_forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1))
 
         # Assert
-        mock_usage_recorder.elapsed_ms.assert_any_call(at=first_token_at)
+        billed = use_case.usage_biller.bill.call_args.kwargs
+        assert billed["ttft"] == 250
+        assert billed["latency"] == 900
 
     @pytest.mark.asyncio
     async def test_should_append_usage_and_done_when_the_provider_emits_no_chunks(self, use_case, router, provider):
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream()
 
         # Act
@@ -375,7 +375,6 @@ class TestCreateChatCompletionsUseCaseFormatStream:
     @pytest.mark.asyncio
     async def test_should_append_a_usage_chunk_when_the_provider_closes_without_a_done_chunk(self, use_case, router, provider):
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream('data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}')
 
         # Act
@@ -402,13 +401,11 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         assert len(chunks) == 1
         assert chunks[0].status_code == 503
         use_case.usage_context.record_error.assert_called_once_with(error="StatusCodeModelError")
-        use_case.usage_context.record_usage.assert_not_called()
-        use_case.router_rate_limiter.update_rate_limit_state.assert_not_called()
+        use_case.usage_biller.bill.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_should_relay_data_chunks_under_the_router_name(self, use_case, router, provider):
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream('data: {"id": "chat-1", "model": "provider-internal", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
 
         # Act
@@ -423,9 +420,8 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         assert relayed["choices"] == [{"delta": {"content": "hi"}}]
 
     @pytest.mark.asyncio
-    async def test_should_stop_at_the_terminator_and_emit_a_single_usage_chunk(self, use_case, router, provider, mock_usage_recorder):
+    async def test_should_stop_at_the_terminator_and_emit_a_single_usage_chunk(self, use_case, router, provider):
         # Arrange: a provider that keeps talking after [DONE]
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream('data: {"id": "chat-1", "choices": []}', "data: [DONE]", "data: [DONE]")
 
         # Act
@@ -435,12 +431,11 @@ class TestCreateChatCompletionsUseCaseFormatStream:
 
         # Assert
         assert [chunk.content for chunk in collected].count("data: [DONE]") == 1
-        mock_usage_recorder.record_usage.assert_called_once()
+        use_case.usage_biller.bill.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_should_relay_an_unparseable_line_untouched_and_keep_it_out_of_the_usage(self, use_case, router, provider):
         # Arrange: an SSE keep-alive comment, which carries no completion to count
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream(": keep-alive", 'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
 
         # Act
@@ -450,13 +445,11 @@ class TestCreateChatCompletionsUseCaseFormatStream:
 
         # Assert
         assert collected[0].content == ": keep-alive"
-        usage_chunk = json.loads(collected[2].content.removeprefix("data: "))
-        assert usage_chunk["usage"]["completion_tokens"] == 1  # the comment never reached the buffer
+        assert use_case.usage_biller.bill.call_args.kwargs["completions"] == ["hi"]  # the comment never reached the buffer
 
     @pytest.mark.asyncio
-    async def test_should_use_the_provider_usage_when_the_stream_reports_it(self, use_case, router, provider, mock_usage_recorder):
+    async def test_should_use_the_provider_usage_when_the_stream_reports_it(self, use_case, router, provider):
         # Arrange: the tokenizer would count 3 prompt and 1 completion tokens, vLLM reports 12, 5 and 8 cached
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream(
             'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}',
             'data: {"id": "chat-1", "choices": [], "usage": {"prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17, "prompt_tokens_details": {"cached_tokens": 8}}}',  # fmt: off
@@ -470,15 +463,13 @@ class TestCreateChatCompletionsUseCaseFormatStream:
 
         # Assert
         assert len(collected) == 3  # the content chunk, our usage chunk, [DONE]: the provider's usage chunk is not relayed
-        recorded = mock_usage_recorder.record_usage.call_args.kwargs["usage"]
-        assert recorded.prompt_tokens == 12
-        assert recorded.completion_tokens == 5
-        assert recorded.prompt_tokens_details.cached_tokens == 8
+        assert use_case.usage_biller.bill.call_args.kwargs["provider_usage"] == Usage(
+            prompt_tokens=12, completion_tokens=5, total_tokens=17, prompt_tokens_details=PromptTokensDetails(cached_tokens=8)
+        )
 
     @pytest.mark.asyncio
-    async def test_should_use_the_provider_usage_reported_on_a_content_chunk(self, use_case, router, provider, mock_usage_recorder):
+    async def test_should_use_the_provider_usage_reported_on_a_content_chunk(self, use_case, router, provider):
         # Arrange: Mistral reports the usage on its last content chunk instead of a separate `choices: []` chunk
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream(
             'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17}}',  # fmt: off
             "data: [DONE]",
@@ -492,15 +483,11 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         # Assert
         assert len(collected) == 3  # the content chunk, our usage chunk, [DONE]: the content chunk is still relayed
         assert '"content": "hi"' in collected[0].content
-        recorded = mock_usage_recorder.record_usage.call_args.kwargs["usage"]
-        assert recorded.prompt_tokens == 12
-        assert recorded.completion_tokens == 5
+        assert use_case.usage_biller.bill.call_args.kwargs["provider_usage"] == Usage(prompt_tokens=12, completion_tokens=5, total_tokens=17)
 
     @pytest.mark.asyncio
-    async def test_should_record_the_delivered_tokens_when_the_provider_fails_mid_stream(self, use_case, router, provider, mock_usage_recorder):
+    async def test_should_bill_the_delivered_tokens_when_the_provider_fails_mid_stream(self, use_case, router, provider, mock_usage_recorder):
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
-
         async def failing_stream() -> AsyncGenerator[ProviderChunkResponse]:
             yield ProviderChunkResponse(content='data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', status_code=200)
             yield ProviderChunkResponse(content='{"detail": "Model is too busy"}', status_code=503)
@@ -517,10 +504,11 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         assert [chunk.status_code for chunk in collected] == [200, 503]
         assert all("usage" not in chunk.content for chunk in collected), "an error chunk must not be followed by a usage event"
         mock_usage_recorder.record_error.assert_called_once_with(error="StatusCodeModelError")
-        mock_usage_recorder.record_usage.assert_called_once()
-        recorded = mock_usage_recorder.record_usage.call_args.kwargs["usage"]
-        assert recorded.prompt_tokens == 3
-        assert recorded.completion_tokens == 1, "the chunk the client already received must be billed"
+        use_case.usage_biller.bill.assert_called_once()
+        billed = use_case.usage_biller.bill.call_args.kwargs
+        assert billed["estimated_prompt_tokens"] == 3
+        assert billed["completions"] == ["hi"], "the chunk the client already received must be billed"
+        assert billed["provider_usage"] is None
 
     @pytest.mark.asyncio
     async def test_should_close_the_provider_stream_when_the_consumer_abandons_the_stream(self, use_case, router, provider):
@@ -535,7 +523,6 @@ class TestCreateChatCompletionsUseCaseFormatStream:
             finally:
                 provider_stream_was_closed = True  # where httpx releases the connection
 
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = provider_stream()  # the local reference is the point: no garbage collection can do this for us
         stream = _forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
 
@@ -550,10 +537,10 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         )
 
     @pytest.mark.asyncio
-    async def test_should_record_the_delivered_tokens_when_the_consumer_abandons_the_stream(self, use_case, router, provider, mock_usage_recorder, mock_usage_repository):  # fmt: off
+    async def test_should_bill_the_delivered_tokens_when_the_consumer_abandons_the_stream(self, use_case, router, provider, mock_usage_recorder):  # fmt: off
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream('data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
+        mock_usage_recorder.elapsed_ms.side_effect = lambda at=None: 900 if at is None else 250
         stream = _forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
 
         # Act: read the first data chunk, then drop the generator before it reaches the usage event
@@ -561,15 +548,16 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         await stream.aclose()
 
         # Assert
-        mock_usage_recorder.record_usage.assert_called_once()
-        recorded = mock_usage_recorder.record_usage.call_args.kwargs["usage"]
-        assert recorded.completion_tokens == 1, "the chunk the client already received must be billed"
-        mock_usage_repository.save_record.assert_called_once_with(record=mock_usage_recorder.get_record.return_value)
+        use_case.usage_biller.bill.assert_called_once()
+        billed = use_case.usage_biller.bill.call_args.kwargs
+        assert billed["completions"] == ["hi"], "the chunk the client already received must be billed"
+        assert billed["provider_usage"] is None
+        assert billed["ttft"] == 250
+        assert billed["latency"] == 900
 
     @pytest.mark.asyncio
-    async def test_should_bill_the_tokenizer_count_when_a_stream_with_running_counts_is_cut(self, use_case, router, provider, mock_usage_recorder):  # fmt: off
+    async def test_should_bill_the_tokenizer_count_when_a_stream_with_running_counts_is_cut(self, use_case, router, provider):
         # Arrange: vLLM `continuous_usage_stats` puts a running count on every content chunk
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream(
             'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}], "usage": {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19}}',  # fmt: off
             'data: {"id": "chat-1", "choices": [{"delta": {"content": " there"}}], "usage": {"prompt_tokens": 12, "completion_tokens": 9, "total_tokens": 21}}',  # fmt: off
@@ -583,31 +571,12 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         await stream.aclose()
 
         # Assert
-        recorded = mock_usage_recorder.record_usage.call_args.kwargs["usage"]
-        assert recorded.prompt_tokens == 3
-        assert recorded.completion_tokens == 2, "a cut stream is billed the same whether or not the client asked for running counts"
+        billed = use_case.usage_biller.bill.call_args.kwargs
+        assert billed["completions"] == ["hi", "there"]
+        assert billed["provider_usage"] is None, "a cut stream is billed the same whether or not the client asked for running counts"
 
     @pytest.mark.asyncio
-    async def test_should_end_the_stream_with_no_completion_tokens_billed_when_the_completion_cannot_be_tokenized(self, use_case, router, provider, mock_usage_recorder):  # fmt: off
-        # Arrange: the provider reports no usage, so the delivered deltas go through the tokenizer
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
-        use_case.model_tokenizer.compute_tokens.side_effect = None
-        use_case.model_tokenizer.compute_tokens.return_value = TextNotTokenizableError()
-        chunks = _chunk_stream('data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
-        stream = _forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
-
-        # Act
-        result = await self._collect(stream)
-
-        # Assert
-        assert result[-1].content == "data: [DONE]"
-        recorded = mock_usage_recorder.record_usage.call_args.kwargs["usage"]
-        assert recorded.prompt_tokens == 3
-        assert recorded.completion_tokens == 0
-        mock_usage_recorder.record_error.assert_called_once_with(error="TextNotTokenizableError")
-
-    @pytest.mark.asyncio
-    async def test_should_not_record_usage_when_the_consumer_abandons_before_any_chunk(self, use_case, router, provider, mock_usage_recorder, mock_usage_repository):  # fmt: off
+    async def test_should_bill_nothing_when_the_consumer_abandons_before_any_chunk(self, use_case, router, provider):
         # Arrange: an SSE comment is relayed but never enters the buffer, so nothing was delivered
         chunks = _chunk_stream(": keep-alive", "data: [DONE]")
         stream = _forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
@@ -617,13 +586,11 @@ class TestCreateChatCompletionsUseCaseFormatStream:
         await stream.aclose()
 
         # Assert
-        mock_usage_recorder.record_usage.assert_not_called()
-        mock_usage_repository.save_record.assert_not_called()
+        use_case.usage_biller.bill.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_should_release_the_reservation_when_the_consumer_abandons_the_stream(self, use_case, router, provider):
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream('data: {"id": "chat-1", "choices": []}', "data: [DONE]")
         stream = _forward_stream_to_client(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
 
@@ -637,7 +604,6 @@ class TestCreateChatCompletionsUseCaseFormatStream:
     @pytest.mark.asyncio
     async def test_should_release_the_reservation_when_the_stream_completes(self, use_case, router, provider):
         # Arrange
-        use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
         chunks = _chunk_stream(
             'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}',
             "data: [DONE]",

@@ -11,7 +11,7 @@ from api.domain.audio.entities import (
 from api.domain.audio.errors import AudioFileSizeLimitExceededError
 from api.domain.provider.entities import ProviderEndpoint, ProviderResponse
 from api.domain.router.entities import RouterRateLimitState, RouterType
-from api.domain.usage import UsageContext, UsageRepository
+from api.domain.usage import UsageContext
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory, ProviderFactory, RouterFactory
 from api.use_cases.audio import (
     CreateAudioTranscriptionsCommand,
@@ -19,6 +19,7 @@ from api.use_cases.audio import (
     CreateAudioTranscriptionsTextUseCaseSuccess,
     CreateAudioTranscriptionsUseCase,
 )
+from api.use_cases.services import UsageBiller
 
 REQUEST_ID = "a" * 32
 
@@ -35,11 +36,6 @@ def mock_usage_context():
     usage_context = create_autospec(UsageContext, instance=True, spec_set=True)
     usage_context.get_request_id.return_value = REQUEST_ID
     return usage_context
-
-
-@pytest.fixture
-def mock_usage_repository():
-    return create_autospec(UsageRepository, instance=True, spec_set=True)
 
 
 @pytest.fixture
@@ -92,16 +88,15 @@ def make_command():
 
 
 @pytest.fixture
-def use_case(model_tokenizer, mock_usage_context, mock_usage_repository) -> CreateAudioTranscriptionsUseCase:
+def use_case(model_tokenizer, mock_usage_context) -> CreateAudioTranscriptionsUseCase:
     return CreateAudioTranscriptionsUseCase(
-        model_environmental_impacts_computer=MagicMock(),
         model_tokenizer=model_tokenizer,
         provider_client=AsyncMock(),
         provider_reserver=AsyncMock(),
         router_rate_limiter=AsyncMock(),
         router_repository=AsyncMock(),
+        usage_biller=create_autospec(UsageBiller, instance=True, spec_set=True),
         usage_context=mock_usage_context,
-        usage_repository=mock_usage_repository,
         audio_file_size_limit=None,
     )
 

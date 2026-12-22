@@ -5,10 +5,10 @@ from pydantic import BaseModel
 
 from api.domain import ForwardablePayload
 from api.domain.key.entities import Key
-from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
+from api.domain.model import ModelTokenizer
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
 from api.domain.provider import ProviderClient
-from api.domain.provider.entities import Provider, ProviderEndpoint, ProviderRequest, ProviderResponse
+from api.domain.provider.entities import ProviderEndpoint, ProviderRequest, ProviderResponse
 from api.domain.provider.errors import (
     NoAvailableProviderError,
     ProviderAdapterValidationRequestError,
@@ -18,11 +18,10 @@ from api.domain.provider.errors import (
 from api.domain.router import ProviderReservation, RouterRateLimiter, RouterRepository
 from api.domain.router.entities import Router, RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
-from api.domain.usage import UsageContext, UsageRepository
-from api.domain.usage.entities import BilledTokens, PromptTokensDetails, Usage
+from api.domain.usage import UsageContext
 from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.domain.user.views import AuthenticatedUserView
-from api.use_cases.services import ProviderReserver
+from api.use_cases.services import ProviderReserver, UsageBiller
 
 
 class ForwardingCommand[TPayload: ForwardablePayload](BaseModel):
@@ -68,16 +67,14 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
 
     def __init__(
         self,
-        model_environmental_impacts_computer: ModelEnvironmentalImpactsComputer,
         model_tokenizer: ModelTokenizer,
         provider_client: ProviderClient,
         provider_reserver: ProviderReserver,
         router_rate_limiter: RouterRateLimiter,
         router_repository: RouterRepository,
+        usage_biller: UsageBiller,
         usage_context: UsageContext,
-        usage_repository: UsageRepository,
     ) -> None:
-        self.model_environmental_impacts_computer = model_environmental_impacts_computer
         self.model_tokenizer = model_tokenizer
         self.provider_client = provider_client
         self.provider_reserver = provider_reserver
@@ -85,8 +82,8 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
         self.router_rate_limiter = router_rate_limiter
         self.router_repository = router_repository
 
+        self.usage_biller = usage_biller
         self.usage_context = usage_context
-        self.usage_repository = usage_repository
 
     async def execute(self, command: TCommand) -> TResult:
         authenticated_user = command.authenticated_user
@@ -218,82 +215,18 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
 
         match result:
             case ProviderResponse() as provider_response:
-                billed_tokens = self._get_billed_tokens(
+                usage = self.usage_biller.bill(
+                    authenticated_user=authenticated_user,
+                    router=router,
+                    provider=provider,
                     estimated_prompt_tokens=estimated_prompt_tokens,
                     completions=provider_response.get_completions(),
                     provider_usage=provider_response.get_usage(),
+                    latency=latency,
                 )
-                usage = self._compute_usage(provider=provider, router=router, billed_tokens=billed_tokens, latency=latency)
-
-                provider_response = provider_response.with_usage(usage)
-
+                return provider_response.with_usage(usage)
             case error:
                 return error
-
-        self._record_and_save_usage(usage=usage, latency=latency)
-        self._charge_rate_limits(authenticated_user=authenticated_user, router=router, usage=usage)
-
-        return provider_response
-
-    def _get_billed_tokens(self, estimated_prompt_tokens: int, completions: list[str], provider_usage: Usage | None) -> BilledTokens:
-        if provider_usage is None:
-            return BilledTokens(prompt_tokens=estimated_prompt_tokens, completion_tokens=self._count_completion_tokens(completions=completions))
-
-        return BilledTokens(
-            prompt_tokens=provider_usage.prompt_tokens,
-            completion_tokens=provider_usage.completion_tokens,
-            cached_tokens=provider_usage.prompt_tokens_details.cached_tokens,
-        )
-
-    def _count_completion_tokens(self, completions: list[str]) -> int:
-        result = self.model_tokenizer.compute_tokens(texts=completions)
-        match result:
-            case int() as completion_tokens:
-                return completion_tokens
-            case TextNotTokenizableError() as error:
-                # the provider already answered: the client gets its completion, unbilled, and the trace shows why
-                self.usage_context.record_error(error=type(error).__name__)
-                return 0
-
-    def _compute_usage(self, provider: Provider, router: Router, billed_tokens: BilledTokens, latency: int) -> Usage:
-        environmental_impacts = self.model_environmental_impacts_computer.compute(
-            model_active_params=provider.model_active_params,
-            model_total_params=provider.model_total_params,
-            model_zone=provider.model_hosting_zone,
-            completion_tokens=billed_tokens.completion_tokens,
-            request_latency=latency,
-        )
-        cost = Usage.compute_request_cost(
-            prompt_tokens=billed_tokens.prompt_tokens,
-            completion_tokens=billed_tokens.completion_tokens,
-            cost_prompt_tokens=router.cost_prompt_tokens,
-            cost_completion_tokens=router.cost_completion_tokens,
-        )
-
-        return Usage(
-            prompt_tokens=billed_tokens.prompt_tokens,
-            completion_tokens=billed_tokens.completion_tokens,
-            total_tokens=billed_tokens.prompt_tokens + billed_tokens.completion_tokens,
-            cost=cost,
-            impacts=environmental_impacts,
-            prompt_tokens_details=PromptTokensDetails(cached_tokens=billed_tokens.cached_tokens),
-        )
-
-    def _record_and_save_usage(self, usage: Usage, latency: int, ttft: int | None = None) -> None:
-        self.usage_context.record_usage(usage=usage, latency=latency, ttft=ttft)
-        self.usage_repository.save_record(record=self.usage_context.get_record())
-
-    def _charge_rate_limits(self, authenticated_user: AuthenticatedUserView, router: Router, usage: Usage) -> None:
-        if authenticated_user.is_admin:
-            return
-
-        self.router_rate_limiter.update_rate_limit_state(
-            user_id=authenticated_user.id,
-            router_policy=authenticated_user.policy_for(router_id=router.id),
-            prompt_tokens=usage.prompt_tokens,
-            completion_tokens=usage.completion_tokens,
-            cached_tokens=usage.prompt_tokens_details.cached_tokens,
-        )
 
     def _build_success(self, command: TCommand, response: ProviderResponse, headers: dict[str, str]) -> TResult:
         return ProviderRequestForwardingUseCaseSuccess(data=response.data, headers=headers)

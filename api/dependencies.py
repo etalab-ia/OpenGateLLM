@@ -92,7 +92,7 @@ from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
 from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectsUseCase, GetMyProjectUseCase, GetMyProjectUsersUseCase
 from api.use_cases.reranks import CreateRerankUseCase
-from api.use_cases.services import ProviderCapabilitiesProbe, ProviderReserver
+from api.use_cases.services import ProviderCapabilitiesProbe, ProviderReserver, UsageBiller
 from api.use_cases.usage import GetUsagesUseCase
 
 
@@ -297,6 +297,22 @@ def _usage_recorder(request: Request) -> UsageContext:
     return recorder
 
 
+def _usage_biller(
+    model_environmental_impacts_computer: ModelEnvironmentalImpactsComputer,
+    model_tokenizer: ModelTokenizer,
+    router_rate_limiter: RouterRateLimiter,
+    usage_context: UsageContext,
+    usage_repository: UsageRepository,
+) -> UsageBiller:
+    return UsageBiller(
+        model_environmental_impacts_computer=model_environmental_impacts_computer,
+        model_tokenizer=model_tokenizer,
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_context,
+        usage_repository=usage_repository,
+    )
+
+
 # audio use cases
 def create_audio_transcriptions_use_case_factory(
     postgres_session: AutocommitSession = Depends(get_autocommit_postgres_session),
@@ -310,14 +326,19 @@ def create_audio_transcriptions_use_case_factory(
     configuration: Configuration = Depends(get_app_configuration),
 ) -> CreateAudioTranscriptionsUseCase:
     return CreateAudioTranscriptionsUseCase(
-        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
         provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
+        usage_biller=_usage_biller(
+            model_environmental_impacts_computer=model_environmental_impacts_computer,
+            model_tokenizer=model_tokenizer,
+            router_rate_limiter=router_rate_limiter,
+            usage_context=usage_context,
+            usage_repository=usage_repository,
+        ),
         usage_context=usage_context,
-        usage_repository=usage_repository,
         audio_file_size_limit=configuration.settings.audio_file_size_limit,
     )
 
@@ -334,14 +355,19 @@ def create_chat_completions_use_case_factory(
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateChatCompletionsUseCase:
     return CreateChatCompletionsUseCase(
-        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
         provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
+        usage_biller=_usage_biller(
+            model_environmental_impacts_computer=model_environmental_impacts_computer,
+            model_tokenizer=model_tokenizer,
+            router_rate_limiter=router_rate_limiter,
+            usage_context=usage_context,
+            usage_repository=usage_repository,
+        ),
         usage_context=usage_context,
-        usage_repository=usage_repository,
     )
 
 
@@ -411,14 +437,19 @@ def create_embeddings_use_case_factory(
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateEmbeddingsUseCase:
     return CreateEmbeddingsUseCase(
-        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
         provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
+        usage_biller=_usage_biller(
+            model_environmental_impacts_computer=model_environmental_impacts_computer,
+            model_tokenizer=model_tokenizer,
+            router_rate_limiter=router_rate_limiter,
+            usage_context=usage_context,
+            usage_repository=usage_repository,
+        ),
         usage_context=usage_context,
-        usage_repository=usage_repository,
     )
 
 
@@ -502,14 +533,19 @@ def create_ocr_use_case_factory(
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateOCRUseCase:
     return CreateOCRUseCase(
-        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
         provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
+        usage_biller=_usage_biller(
+            model_environmental_impacts_computer=model_environmental_impacts_computer,
+            model_tokenizer=model_tokenizer,
+            router_rate_limiter=router_rate_limiter,
+            usage_context=usage_context,
+            usage_repository=usage_repository,
+        ),
         usage_context=usage_context,
-        usage_repository=usage_repository,
     )
 
 
@@ -706,14 +742,19 @@ def create_rerank_use_case_factory(
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateRerankUseCase:
     return CreateRerankUseCase(
-        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
         provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
+        usage_biller=_usage_biller(
+            model_environmental_impacts_computer=model_environmental_impacts_computer,
+            model_tokenizer=model_tokenizer,
+            router_rate_limiter=router_rate_limiter,
+            usage_context=usage_context,
+            usage_repository=usage_repository,
+        ),
         usage_context=usage_context,
-        usage_repository=usage_repository,
     )
 
 
