@@ -5,10 +5,9 @@ from datetime import datetime
 
 from api.domain.chat.entities import ChatCompletion, ChatCompletionStreamReader, CreateChatCompletionsBody
 from api.domain.model.errors import StatusCodeModelError
-from api.domain.provider.entities import Provider, ProviderChunkResponse, ProviderEndpoint, ProviderRequest, ProviderResponse
+from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderRequest, ProviderResponse
 from api.domain.router import ProviderReservation
 from api.domain.router.entities import Router, RouterRateLimitState, RouterType
-from api.domain.usage.entities import BilledTokens, Usage
 from api.domain.user.views import AuthenticatedUserView
 from api.use_cases._providerrequestforwardingusecase import ForwardingCommand, ProviderRequestForwardingUseCase, ProviderRequestForwardingUseCaseError
 
@@ -155,49 +154,32 @@ class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCo
                 finally:
                     stream_was_cut_after_delivery = not stream_was_fully_read and stream_reader.has_delivered_chunks
                     if stream_was_cut_after_delivery:
-                        billed_tokens_from_tokenizer = self._get_billed_tokens(
-                            estimated_prompt_tokens=estimated_prompt_tokens,
-                            completions=stream_reader.delivered_completions,
-                            provider_usage=None,
-                        )
-                        self._bill_stream(
+                        self.usage_biller.bill(
                             authenticated_user=authenticated_user,
                             router=router,
                             provider=provider,
-                            billed_tokens=billed_tokens_from_tokenizer,
-                            first_token_at=stream_reader.first_token_at,
+                            estimated_prompt_tokens=estimated_prompt_tokens,
+                            completions=stream_reader.delivered_completions,
+                            provider_usage=None,
+                            latency=self.usage_context.elapsed_ms(),
+                            ttft=self._measure_ttft(first_token_at=stream_reader.first_token_at),
                         )
 
                 if stream_was_fully_read:
-                    billed_tokens = self._get_billed_tokens(
-                        estimated_prompt_tokens=estimated_prompt_tokens,
-                        completions=stream_reader.delivered_completions,
-                        provider_usage=stream_reader.provider_usage,
-                    )
-                    usage = self._bill_stream(
+                    usage = self.usage_biller.bill(
                         authenticated_user=authenticated_user,
                         router=router,
                         provider=provider,
-                        billed_tokens=billed_tokens,
-                        first_token_at=stream_reader.first_token_at,
+                        estimated_prompt_tokens=estimated_prompt_tokens,
+                        completions=stream_reader.delivered_completions,
+                        provider_usage=stream_reader.provider_usage,
+                        latency=self.usage_context.elapsed_ms(),
+                        ttft=self._measure_ttft(first_token_at=stream_reader.first_token_at),
                     )
                     yield ProviderChunkResponse(content=stream_reader.build_usage_line(usage=usage), status_code=200)
                     yield ProviderChunkResponse(content="data: [DONE]", status_code=200)
         finally:
             await self.provider_reserver.release(reservation=reservation)
 
-    def _bill_stream(
-        self,
-        authenticated_user: AuthenticatedUserView,
-        router: Router,
-        provider: Provider,
-        billed_tokens: BilledTokens,
-        first_token_at: datetime | None,
-    ) -> Usage:
-        latency = self.usage_context.elapsed_ms()
-        usage = self._compute_usage(provider=provider, router=router, billed_tokens=billed_tokens, latency=latency)
-        ttft = self.usage_context.elapsed_ms(at=first_token_at) if first_token_at is not None else None
-        self._record_and_save_usage(usage=usage, latency=latency, ttft=ttft)
-        self._charge_rate_limits(authenticated_user=authenticated_user, router=router, usage=usage)
-
-        return usage
+    def _measure_ttft(self, first_token_at: datetime | None) -> int | None:
+        return self.usage_context.elapsed_ms(at=first_token_at) if first_token_at is not None else None

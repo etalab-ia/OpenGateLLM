@@ -25,7 +25,7 @@ from api.infrastructure.fastapi.dependencies import request_context
 from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.chat import CreateChatCompletionsCommand, CreateChatCompletionsUseCase
-from api.use_cases.services import ProviderReserver
+from api.use_cases.services import ProviderReserver, UsageBiller
 
 DATA_LINE = 'data: {"id": "chat-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-internal", "choices": [{"index": 0, "delta": {"content": "Hello"}}]}'  # noqa: E501
 REQUEST_ID = "req-123"
@@ -91,9 +91,9 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
     tokenizer.compute_tokens.side_effect = lambda texts: len(texts)
     impacts = create_autospec(ModelEnvironmentalImpactsComputer, instance=True, spec_set=True)
     impacts.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
+    router_rate_limiter = create_autospec(RouterRateLimiter, instance=True, spec_set=True)
 
     return CreateChatCompletionsUseCase(
-        model_environmental_impacts_computer=impacts,
         model_tokenizer=tokenizer,
         provider_client=create_autospec(ProviderClient, instance=True, spec_set=True),
         provider_reserver=ProviderReserver(
@@ -101,10 +101,16 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
             router_waiting_queue=create_autospec(RouterWaitingQueue, instance=True, spec_set=True),
             random_generator=random.Random(),
         ),
-        router_rate_limiter=create_autospec(RouterRateLimiter, instance=True, spec_set=True),
+        router_rate_limiter=router_rate_limiter,
         router_repository=create_autospec(RouterRepository, instance=True, spec_set=True),
+        usage_biller=UsageBiller(
+            model_environmental_impacts_computer=impacts,
+            model_tokenizer=tokenizer,
+            router_rate_limiter=router_rate_limiter,
+            usage_context=usage_recorder,
+            usage_repository=mock_usage_repository,
+        ),
         usage_context=usage_recorder,
-        usage_repository=mock_usage_repository,
     )
 
 

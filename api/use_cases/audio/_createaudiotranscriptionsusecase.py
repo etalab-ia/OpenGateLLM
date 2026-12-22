@@ -2,14 +2,14 @@ from dataclasses import dataclass
 
 from api.domain.audio.entities import AudioTranscriptions, AudioTranscriptionsResponseFormat, CreateAudioTranscriptionsForm
 from api.domain.audio.errors import AudioFileSizeLimitExceededError
-from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
+from api.domain.model import ModelTokenizer
 from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderEndpoint, ProviderResponse
 from api.domain.router import RouterRateLimiter, RouterRepository
 from api.domain.router.entities import RouterType
-from api.domain.usage import UsageContext, UsageRepository
+from api.domain.usage import UsageContext
 from api.use_cases._providerrequestforwardingusecase import ForwardingCommand, ProviderRequestForwardingUseCase, ProviderRequestForwardingUseCaseError
-from api.use_cases.services import ProviderReserver
+from api.use_cases.services import ProviderReserver, UsageBiller
 
 
 class CreateAudioTranscriptionsCommand(ForwardingCommand[CreateAudioTranscriptionsForm]):
@@ -49,25 +49,23 @@ class CreateAudioTranscriptionsUseCase(ProviderRequestForwardingUseCase[CreateAu
 
     def __init__(
         self,
-        model_environmental_impacts_computer: ModelEnvironmentalImpactsComputer,
         model_tokenizer: ModelTokenizer,
         provider_client: ProviderClient,
         provider_reserver: ProviderReserver,
         router_rate_limiter: RouterRateLimiter,
         router_repository: RouterRepository,
+        usage_biller: UsageBiller,
         usage_context: UsageContext,
-        usage_repository: UsageRepository,
         audio_file_size_limit: int | None = None,
     ) -> None:
         super().__init__(
-            model_environmental_impacts_computer=model_environmental_impacts_computer,
             model_tokenizer=model_tokenizer,
             provider_client=provider_client,
             provider_reserver=provider_reserver,
             router_rate_limiter=router_rate_limiter,
             router_repository=router_repository,
+            usage_biller=usage_biller,
             usage_context=usage_context,
-            usage_repository=usage_repository,
         )
         self.audio_file_size_limit = audio_file_size_limit
 

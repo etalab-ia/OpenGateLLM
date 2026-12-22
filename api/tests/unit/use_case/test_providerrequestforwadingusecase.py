@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from api.domain import ForwardablePayload
-from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
+from api.domain.model import ModelTokenizer
 from api.domain.model.errors import TextNotTokenizableError, TooBusyModelError
 from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.provider import ProviderClient
@@ -18,8 +18,8 @@ from api.domain.router import (
 )
 from api.domain.router.entities import RouterRateLimitState, RouterType, RpmRateLimitState, TpmRateLimitState
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
-from api.domain.usage import UsageContext, UsageRepository
-from api.domain.usage.entities import EnvironmentalImpacts, PromptTokensDetails, Usage
+from api.domain.usage import UsageContext
+from api.domain.usage.entities import EnvironmentalImpacts, Usage
 from api.domain.user.entities import UserPriority
 from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory, ProviderFactory, RouterFactory
@@ -29,9 +29,10 @@ from api.use_cases._providerrequestforwardingusecase import (
     ProviderRequestForwardingUseCaseResult,
     ProviderRequestForwardingUseCaseSuccess,
 )
-from api.use_cases.services import ProviderReserver
+from api.use_cases.services import ProviderReserver, UsageBiller
 
 REQUEST_ID = uuid4().hex
+BILLED_USAGE = Usage(prompt_tokens=1, completion_tokens=1, total_tokens=2, cost=0.000006, impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0))
 
 
 class ForwardingTestPayload(ForwardablePayload):
@@ -70,13 +71,6 @@ def model_tokenizer():
 
 
 @pytest.fixture
-def model_environmental_impacts_computer():
-    computer = create_autospec(ModelEnvironmentalImpactsComputer, instance=True, spec_set=True)
-    computer.compute.return_value = EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0)
-    return computer
-
-
-@pytest.fixture
 def provider_client():
     return create_autospec(ProviderClient, instance=True, spec_set=True)
 
@@ -104,8 +98,10 @@ def mock_usage_context():
 
 
 @pytest.fixture
-def mock_usage_repository():
-    return create_autospec(UsageRepository, instance=True, spec_set=True)
+def mock_usage_biller():
+    usage_biller = create_autospec(UsageBiller, instance=True, spec_set=True)
+    usage_biller.bill.return_value = BILLED_USAGE
+    return usage_biller
 
 
 @pytest.fixture
@@ -155,24 +151,22 @@ def user_with_router_access():
 
 @pytest.fixture
 def use_case(
-    model_environmental_impacts_computer,
     model_tokenizer,
     provider_client,
     mock_provider_reserver,
     router_rate_limiter,
     router_repository,
+    mock_usage_biller,
     mock_usage_context,
-    mock_usage_repository,
 ) -> ForwardingTestUseCase:
     return ForwardingTestUseCase(
-        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
         provider_client=provider_client,
         provider_reserver=mock_provider_reserver,
         router_rate_limiter=router_rate_limiter,
         router_repository=router_repository,
+        usage_biller=mock_usage_biller,
         usage_context=mock_usage_context,
-        usage_repository=mock_usage_repository,
     )
 
 
@@ -340,9 +334,7 @@ class TestForwardRequestToProvider:
         assert forwarded_request.payload == payload
         assert forwarded_request.id
         use_case.usage_context.record_provider.assert_called_once_with(provider_id=provider.id, provider_model_name=provider.model_name)
-        use_case.usage_context.record_usage.assert_not_called()
-        use_case.usage_repository.save_record.assert_not_called()
-        use_case.router_rate_limiter.update_rate_limit_state.assert_not_called()
+        use_case.usage_biller.bill.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_should_return_forward_error_when_provider_call_fails(self, use_case, router, provider, payload, user_with_router_access):
@@ -357,8 +349,7 @@ class TestForwardRequestToProvider:
 
         # Assert
         assert result == provider_error
-        use_case.usage_context.record_usage.assert_not_called()
-        use_case.usage_repository.save_record.assert_not_called()
+        use_case.usage_biller.bill.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_should_release_the_reservation_when_the_provider_call_raises(self, use_case, router, provider, payload, user_with_router_access):
@@ -393,8 +384,8 @@ class TestForwardRequestToProvider:
         use_case.provider_reserver.release.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_should_enrich_usage_when_formatted_response_has_data(
-        self, use_case, router, provider, sample_data, payload, model_tokenizer, model_environmental_impacts_computer, user_with_router_access
+    async def test_should_bill_the_response_and_attach_its_usage_when_the_provider_answers(
+        self, use_case, router, provider, sample_data, payload, user_with_router_access
     ):
         # Arrange
         use_case.usage_context.elapsed_ms.return_value = 12000
@@ -407,106 +398,29 @@ class TestForwardRequestToProvider:
         # Assert
         assert isinstance(result, ProviderResponse)
         assert result.data.id == sample_data.id
-        assert result.data.usage == Usage(
-            prompt_tokens=1,
-            completion_tokens=1,
-            total_tokens=2,
-            cost=0.000006,
-            impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0),
-        )
+        assert result.data.usage == BILLED_USAGE
         forwarded_request = use_case.provider_client.forward.call_args.kwargs["request"]
         use_case.provider_reserver.reserve.assert_awaited_once_with(router=router, request_id=REQUEST_ID, priority=user_with_router_access.priority)
         use_case.provider_reserver.release.assert_awaited_once_with(reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID))
         assert forwarded_request.endpoint == ForwardingTestUseCase.ENDPOINT
         assert forwarded_request.payload == payload
         assert forwarded_request.id == REQUEST_ID
-
-        model_tokenizer.compute_tokens.assert_called_once_with(texts=["world"])
-        model_environmental_impacts_computer.compute.assert_called_once_with(
-            model_active_params=provider.model_active_params,
-            model_total_params=provider.model_total_params,
-            model_zone=provider.model_hosting_zone,
-            completion_tokens=1,
-            request_latency=12000,
-        )
-        use_case.usage_context.record_usage.assert_called_once_with(
-            usage=Usage(
-                prompt_tokens=1,
-                completion_tokens=1,
-                total_tokens=2,
-                cost=0.000006,
-                impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0),
-            ),
+        use_case.usage_biller.bill.assert_called_once_with(
+            authenticated_user=user_with_router_access,
+            router=router,
+            provider=provider,
+            estimated_prompt_tokens=1,
+            completions=["world"],
+            provider_usage=None,
             latency=12000,
-            ttft=None,
-        )
-        use_case.usage_repository.save_record.assert_called_once_with(record=use_case.usage_context.get_record.return_value)
-        use_case.router_rate_limiter.update_rate_limit_state.assert_called_once_with(
-            user_id=user_with_router_access.id,
-            router_policy=PlanPolicy(router_id=router.id, rpm=100),
-            prompt_tokens=1,
-            completion_tokens=1,
-            cached_tokens=0,
         )
 
     @pytest.mark.asyncio
-    async def test_should_use_provider_token_counts_when_provider_response_reports_usage(
-        self, use_case, router, provider, payload, model_tokenizer, user_with_router_access
-    ):
-        # Arrange
-        provider_data = ForwardingTestData(usage=Usage(prompt_tokens=67, completion_tokens=38, total_tokens=105))
-        use_case.provider_client.forward.return_value = ProviderResponse(data=provider_data)
-        use_case.usage_context.elapsed_ms.return_value = 12000
-        expected_usage = Usage(
-            prompt_tokens=67,
-            completion_tokens=38,
-            total_tokens=105,
-            cost=0.000286,
-            impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0),
-        )
-
-        # Act
-        result = await use_case._forward_request_to_provider(
-            authenticated_user=user_with_router_access, router=router, estimated_prompt_tokens=1, payload=payload, request_id=REQUEST_ID
-        )
-
-        # Assert
-        assert isinstance(result, ProviderResponse)
-        assert result.data.usage == expected_usage
-        model_tokenizer.compute_tokens.assert_not_called()
-        use_case.usage_context.record_usage.assert_called_once_with(usage=expected_usage, latency=12000, ttft=None)
-        use_case.router_rate_limiter.update_rate_limit_state.assert_called_once_with(
-            user_id=user_with_router_access.id,
-            router_policy=PlanPolicy(router_id=router.id, rpm=100),
-            prompt_tokens=67,
-            completion_tokens=38,
-            cached_tokens=0,
-        )
-
-    @pytest.mark.asyncio
-    async def test_should_keep_provider_cached_tokens_when_provider_response_reports_usage(self, use_case, router, payload, user_with_router_access):
-        # Arrange
-        provider_data = ForwardingTestData(
-            usage=Usage(prompt_tokens=67, completion_tokens=38, total_tokens=105, prompt_tokens_details=PromptTokensDetails(cached_tokens=25))
-        )
-        use_case.provider_client.forward.return_value = ProviderResponse(data=provider_data)
-
-        # Act
-        result = await use_case._forward_request_to_provider(
-            authenticated_user=user_with_router_access, router=router, estimated_prompt_tokens=1, payload=payload, request_id=REQUEST_ID
-        )
-
-        # Assert
-        assert isinstance(result, ProviderResponse)
-        assert result.data.usage.prompt_tokens_details.cached_tokens == 25
-
-    @pytest.mark.asyncio
-    async def test_should_record_usage_without_attaching_it_when_formatted_response_has_no_data(
-        self, use_case, router, provider, payload, user_with_router_access
+    async def test_should_bill_the_response_without_attaching_the_usage_when_the_response_has_no_data(
+        self, use_case, router, payload, user_with_router_access
     ):
         # Arrange
         use_case.provider_client.forward.return_value = ProviderResponse(text="hello world")
-        use_case.usage_context.elapsed_ms.return_value = 12000
 
         # Act
         result = await use_case._forward_request_to_provider(
@@ -516,56 +430,7 @@ class TestForwardRequestToProvider:
         # Assert
         assert isinstance(result, ProviderResponse)
         assert result.data is None
-        use_case.usage_context.record_usage.assert_called_once_with(
-            usage=Usage(
-                prompt_tokens=1,
-                completion_tokens=1,
-                total_tokens=2,
-                cost=0.000006,
-                impacts=EnvironmentalImpacts(kgCO2eq=1.0, kWh=2.0),
-            ),
-            latency=12000,
-            ttft=None,
-        )
-
-    @pytest.mark.asyncio
-    async def test_should_bill_no_completion_tokens_and_record_the_error_when_the_completion_cannot_be_tokenized(
-        self, use_case, router, payload, model_tokenizer, user_with_router_access
-    ):
-        # Arrange
-        model_tokenizer.compute_tokens.side_effect = None
-        model_tokenizer.compute_tokens.return_value = TextNotTokenizableError()
-        use_case.usage_context.elapsed_ms.return_value = 12000
-
-        # Act
-        result = await use_case._forward_request_to_provider(
-            authenticated_user=user_with_router_access, router=router, estimated_prompt_tokens=1, payload=payload, request_id=REQUEST_ID
-        )
-
-        # Assert
-        assert isinstance(result, ProviderResponse)
-        assert result.data.usage.prompt_tokens == 1
-        assert result.data.usage.completion_tokens == 0
-        use_case.usage_context.record_error.assert_called_once_with(error="TextNotTokenizableError")
-        use_case.usage_repository.save_record.assert_called_once_with(record=use_case.usage_context.get_record.return_value)
-        use_case.router_rate_limiter.update_rate_limit_state.assert_called_once_with(
-            user_id=user_with_router_access.id,
-            router_policy=PlanPolicy(router_id=router.id, rpm=100),
-            prompt_tokens=1,
-            completion_tokens=0,
-            cached_tokens=0,
-        )
-
-    @pytest.mark.asyncio
-    async def test_should_not_charge_rate_limits_when_user_is_admin(self, use_case, router, payload, admin_user):
-        # Act
-        result = await use_case._forward_request_to_provider(
-            authenticated_user=admin_user, router=router, estimated_prompt_tokens=1, payload=payload, request_id=REQUEST_ID
-        )
-
-        # Assert
-        assert isinstance(result, ProviderResponse)
-        use_case.router_rate_limiter.update_rate_limit_state.assert_not_called()
+        use_case.usage_biller.bill.assert_called_once()
 
 
 class TestExecute:
