@@ -1,12 +1,14 @@
 from abc import ABC, abstractmethod
 
 from api.domain.router.entities import Router
+from api.domain.user.entities import UserPriority
 
 
 class RouterWaitingQueue(ABC):
     @abstractmethod
-    async def join_queue(self, request_id: str, router: Router) -> None:
-        """Take a place at the end of the queue of the router, or keep the one the request holds.
+    async def join_queue(self, request_id: str, priority: UserPriority, router: Router) -> None:
+        """Take a place in the queue of the router, behind the waiting requests of a higher or the same priority, or keep
+        the one the request holds.
 
         Each call renews the place: a place that is not renewed expires, so that a request lost by a stopped instance
         stops holding back the others.

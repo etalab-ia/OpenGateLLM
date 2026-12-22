@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 from api.domain import UtcDatetime
 from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.role.entities import PermissionType
+from api.domain.user.entities import UserPriority
 
 
 class AuthenticatedUserView(BaseModel):
@@ -17,6 +18,7 @@ class AuthenticatedUserView(BaseModel):
     permissions: list[PermissionType]
     policies: list[PlanPolicy]
     expires: UtcDatetime | None
+    priority: UserPriority
 
     @property
     def is_admin(self) -> bool:

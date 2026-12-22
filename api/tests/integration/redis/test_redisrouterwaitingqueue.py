@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from unittest.mock import AsyncMock
 
@@ -5,6 +6,7 @@ import pytest
 import redis.asyncio as redis
 from redis.exceptions import RedisError
 
+from api.domain.user.entities import UserPriority
 from api.infrastructure.redis import RedisCommandDeniedError, RedisRouterWaitingQueue
 from api.tests.unit.use_case.factories import RouterFactory
 
@@ -14,22 +16,36 @@ class TestRedisRouterWaitingQueue:
     async def test_join_queue_should_keep_the_place_of_a_request_when_it_joins_again(self, router_waiting_queue, read_queue):
         # ARRANGE
         router = RouterFactory(id=1)
-        await router_waiting_queue.join_queue(request_id="request-1", router=router)
-        await router_waiting_queue.join_queue(request_id="request-2", router=router)
+        await router_waiting_queue.join_queue(request_id="request-1", priority=UserPriority(), router=router)
+        await router_waiting_queue.join_queue(request_id="request-2", priority=UserPriority(), router=router)
 
         # ACT
-        await router_waiting_queue.join_queue(request_id="request-1", router=router)
+        await router_waiting_queue.join_queue(request_id="request-1", priority=UserPriority(), router=router)
 
         # ASSERT
         assert await read_queue(router) == ["request-1", "request-2"]
+
+    async def test_join_queue_should_order_by_priority_then_by_arrival_when_several_requests_wait(self, router_waiting_queue, read_queue):
+        # ARRANGE
+        router = RouterFactory(id=1)
+
+        # ACT
+        await router_waiting_queue.join_queue(request_id="lowest", priority=UserPriority(10), router=router)
+        await router_waiting_queue.join_queue(request_id="default-first", priority=UserPriority(5), router=router)
+        await asyncio.sleep(0.002)  # places taken in the same millisecond are not ordered by arrival
+        await router_waiting_queue.join_queue(request_id="default-second", priority=UserPriority(5), router=router)
+        await router_waiting_queue.join_queue(request_id="highest", priority=UserPriority(1), router=router)
+
+        # ASSERT
+        assert await read_queue(router) == ["highest", "default-first", "default-second", "lowest"]
 
     async def test_leave_queue_should_remove_only_the_request_that_leaves_when_others_are_waiting(
         self, router_waiting_queue, read_queue, redis_client
     ):
         # ARRANGE
         router = RouterFactory(id=1)
-        await router_waiting_queue.join_queue(request_id="leaving-request", router=router)
-        await router_waiting_queue.join_queue(request_id="next-request", router=router)
+        await router_waiting_queue.join_queue(request_id="leaving-request", priority=UserPriority(), router=router)
+        await router_waiting_queue.join_queue(request_id="next-request", priority=UserPriority(), router=router)
 
         # ACT
         await router_waiting_queue.leave_queue(request_id="leaving-request", router=router)
@@ -47,7 +63,7 @@ class TestRedisRouterWaitingQueue:
         # ACT
         async with client_disconnecting():
             try:
-                await router_waiting_queue.join_queue(request_id="request-1", router=router)
+                await router_waiting_queue.join_queue(request_id="request-1", priority=UserPriority(), router=router)
             finally:
                 await router_waiting_queue.leave_queue(request_id="request-1", router=router)
 
@@ -60,7 +76,7 @@ class TestRedisRouterWaitingQueue:
 
         # ACT
         with caplog.at_level(logging.WARNING, logger="api.infrastructure.redis"):
-            await router_waiting_queue.join_queue(request_id="request-1", router=RouterFactory(id=1))
+            await router_waiting_queue.join_queue(request_id="request-1", priority=UserPriority(), router=RouterFactory(id=1))
 
         # ASSERT
         assert [(record.levelno, record.getMessage()) for record in caplog.records] == [(logging.WARNING, "Failed to queue request request-1.")]

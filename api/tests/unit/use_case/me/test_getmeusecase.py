@@ -1,6 +1,7 @@
 import pytest
 
 from api.domain.role.entities import PermissionType
+from api.domain.user.entities import UserPriority
 from api.domain.user.views import AuthenticatedUserView
 from api.use_cases.me import GetMeCommand, GetMeUseCase, GetMeUseCaseSuccess
 
@@ -20,6 +21,7 @@ def authenticated_user():
         permissions=[PermissionType.READ_METRIC],
         policies=[],
         expires=None,
+        priority=UserPriority(),
     )
 
 

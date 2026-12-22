@@ -10,6 +10,7 @@ import pytest_asyncio
 from starlette.requests import Request
 
 from api.domain.key.entities import Key
+from api.domain.user.entities import UserPriority
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi import (
     RequestContext,
@@ -62,7 +63,9 @@ def mock_tracer():
 
 @pytest.fixture
 def user() -> AuthenticatedUserView:
-    return AuthenticatedUserView(id=42, email="alice@example.com", name="Alice", organization_id=1, permissions=[], policies=[], expires=None)
+    return AuthenticatedUserView(
+        id=42, email="alice@example.com", name="Alice", organization_id=1, permissions=[], policies=[], expires=None, priority=UserPriority()
+    )
 
 
 @pytest.fixture

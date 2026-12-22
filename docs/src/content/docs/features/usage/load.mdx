@@ -47,7 +47,11 @@ Configure what a saturated request does with `qos_retries_before_reject` on the 
 
 When every provider of the router is closed, the request gets a 503 at once, without waiting for retries: no provider could ever accept it.
 
-The requests waiting for a router are served in order of arrival, across every API instance: when a slot frees up, the request that has waited the longest takes it. A new request does not take a free slot ahead of them: it joins the end of the queue, and is served at once only when the free slots outnumber the requests waiting. A request leaves the queue when it is forwarded, when it gets its 503, or when its client disconnects. The place of a request lost by a stopped instance expires after 5 seconds.
+The requests waiting for a router are served by priority, then in order of arrival, across every API instance. The priority is the one of the user who sends the request, from `1` (the highest) to `10` (the lowest), `5` by default: when a slot frees up, the request with the highest priority takes it, and between equal priorities, the one that has waited the longest. A new request goes ahead of the waiting requests of a lower priority only: it is served at once when the free slots outnumber the waiting requests of the same or a higher priority, and joins the queue behind them otherwise. A change of priority applies to the next requests of the user, not to those already waiting.
+
+While a router stays saturated, the requests of a low priority may never be served: they use all their retries, then get a 503.
+
+A request leaves the queue when it is forwarded, when it gets its 503, or when its client disconnects. The place of a request lost by a stopped instance expires after 5 seconds.
 
 ### Choosing a provider
 

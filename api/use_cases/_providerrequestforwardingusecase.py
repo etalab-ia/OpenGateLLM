@@ -202,7 +202,7 @@ class ProviderRequestForwardingUseCase[TCommand: ForwardingCommand, TResult]:
     ):
         request = ProviderRequest(id=request_id, endpoint=self.ENDPOINT, payload=payload)
 
-        result = await self.provider_reserver.reserve(router=router, request_id=request_id)
+        result = await self.provider_reserver.reserve(router=router, request_id=request_id, priority=authenticated_user.priority)
         match result:
             case ProviderReservation() as reservation:
                 provider = reservation.provider

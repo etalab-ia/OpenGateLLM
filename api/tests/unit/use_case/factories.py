@@ -149,6 +149,7 @@ class AuthenticatedUserFactory(factory.Factory):
     permissions = factory.LazyFunction(lambda: random.sample(list(PermissionType), k=random.randint(1, len(PermissionType))))
     policies = factory.LazyFunction(lambda: [PlanPolicyFactory() for _ in range(random.randint(1, 3))])
     expires = factory.LazyFunction(lambda: datetime.now(tz=UTC) + timedelta(days=365))
+    priority = UserPriority(5)
 
     class Params:
         no_expiration = factory.Trait(expires=None)

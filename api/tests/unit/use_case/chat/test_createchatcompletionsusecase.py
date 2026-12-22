@@ -21,6 +21,7 @@ from api.domain.router.entities import RouterRateLimitState, RouterType
 from api.domain.router.errors import RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.usage.entities import EnvironmentalImpacts
+from api.domain.user.entities import UserPriority
 from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory, ProviderFactory, RouterFactory
 from api.use_cases.chat import (
     CreateChatCompletionsCommand,
@@ -65,7 +66,7 @@ def provider():
 
 @pytest.fixture
 def admin_user():
-    return AuthenticatedUserFactory(id=1, admin=True)
+    return AuthenticatedUserFactory(id=1, admin=True, priority=UserPriority(2))
 
 
 @pytest.fixture
@@ -162,7 +163,9 @@ class TestCreateChatCompletionsUseCaseExecute:
         assert result.headers == rate_limit_state.build_limit_headers(1)
 
     @pytest.mark.asyncio
-    async def test_should_return_stream_success_and_hold_the_admission_until_the_stream_is_consumed(self, use_case, make_command, provider):
+    async def test_should_return_stream_success_and_hold_the_admission_until_the_stream_is_consumed(
+        self, use_case, make_command, provider, admin_user, router
+    ):
         # Arrange
         command = make_command(stream=True)
         use_case.model_environmental_impacts_computer.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
@@ -175,6 +178,7 @@ class TestCreateChatCompletionsUseCaseExecute:
         use_case._forward_request_to_provider.assert_not_awaited()
         forwarded_request = use_case.provider_client.forward_stream.call_args.kwargs["request"]
         assert forwarded_request.id == REQUEST_ID
+        use_case.provider_reserver.reserve.assert_awaited_once_with(router=router, request_id=REQUEST_ID, priority=admin_user.priority)
         use_case.usage_context.record_provider.assert_called_once_with(provider_id=provider.id, provider_model_name=provider.model_name)
         use_case.provider_reserver.release.assert_not_awaited()
 

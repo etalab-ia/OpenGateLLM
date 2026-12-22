@@ -5,6 +5,7 @@ import pytest
 
 from api.domain.key.entities import Key
 from api.domain.usage.entities import EnvironmentalImpacts, Usage
+from api.domain.user.entities import UserPriority
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi import RequestTracer, UsageRecorder
 
@@ -23,7 +24,9 @@ def _open(tracer: RequestTracer) -> UsageRecorder:
         tracer=tracer,
         request_id="3f2a",
         endpoint="/v1/chat/completions",
-        user=AuthenticatedUserView(id=USER_ID, email="alice@example.com", name="Alice", organization_id=1, permissions=[], policies=[], expires=None),
+        user=AuthenticatedUserView(
+            id=USER_ID, email="alice@example.com", name="Alice", organization_id=1, permissions=[], policies=[], expires=None, priority=UserPriority()
+        ),
         key=Key(id=7, name="my-key", user_id=USER_ID, value="sk-...", expires=None, created=now),
     )
 

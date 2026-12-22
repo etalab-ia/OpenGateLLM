@@ -76,6 +76,7 @@ class PostgresAuthenticatedUserQuery(AuthenticatedUserQuery):
             UserTable.name,
             UserTable.organization_id,
             UserTable.expires,
+            UserTable.priority,
             permissions_subquery,
             policies_subquery,
         )

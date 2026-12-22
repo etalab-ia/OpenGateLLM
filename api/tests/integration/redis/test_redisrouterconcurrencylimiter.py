@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 from api.domain.provider.entities import Provider, ProviderLoads, ProviderType, QosLimit
 from api.domain.router import ProviderLimitsCannotBeEnforced, ProviderReservation, ProviderReservationRefused
 from api.domain.router.entities import Router
+from api.domain.user.entities import UserPriority
 from api.infrastructure.redis import RedisCommandDeniedError, RedisRouterConcurrencyLimiter, RedisRouterWaitingQueue
 from api.tests.unit.use_case.factories import RouterFactory
 
@@ -70,7 +71,7 @@ def read_reservation_expiry(router_concurrency_limiter, redis_client):
 def reserve_a_provider(router_concurrency_limiter):
     async def reserve_a_provider(request_id: str) -> ProviderReservation | ProviderReservationRefused | ProviderLimitsCannotBeEnforced:
         return await router_concurrency_limiter.reserve(
-            request_id=request_id, provider=provider(1), limit=QosLimit(None), router=router_of(provider(1))
+            request_id=request_id, priority=UserPriority(), provider=provider(1), limit=QosLimit(None), router=router_of(provider(1))
         )
 
     return reserve_a_provider
@@ -121,7 +122,7 @@ class TestReservation:
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="request-1", provider=available_provider, limit=QosLimit(None), router=router_of(available_provider)
+            request_id="request-1", priority=UserPriority(), provider=available_provider, limit=QosLimit(None), router=router_of(available_provider)
         )
         provider_load_while_reserved = await redis_client.zcard(provider_load_key)
         await router_concurrency_limiter.release(reservation=result)
@@ -138,7 +139,7 @@ class TestReservation:
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="request-1", provider=full_provider, limit=QosLimit(1), router=router_of(full_provider)
+            request_id="request-1", priority=UserPriority(), provider=full_provider, limit=QosLimit(1), router=router_of(full_provider)
         )
 
         # ASSERT
@@ -152,7 +153,7 @@ class TestReservation:
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="request-1", provider=full_provider, limit=QosLimit(None), router=router_of(full_provider)
+            request_id="request-1", priority=UserPriority(), provider=full_provider, limit=QosLimit(None), router=router_of(full_provider)
         )
 
         # ASSERT
@@ -167,6 +168,7 @@ class TestReservation:
         # ACT
         result = await router_concurrency_limiter.reserve(
             request_id="request-1",
+            priority=UserPriority(),
             provider=provider_filled_with_expired_reservations,
             limit=QosLimit(1),
             router=router_of(provider_filled_with_expired_reservations),
@@ -184,6 +186,7 @@ class TestReservation:
             *[
                 router_concurrency_limiter.reserve(
                     request_id=f"request-{index}",
+                    priority=UserPriority(),
                     provider=provider_with_three_reservation_slots,
                     limit=QosLimit(3),
                     router=router_of(provider_with_three_reservation_slots),
@@ -215,7 +218,7 @@ class TestReservation:
         reserved_provider = provider(1)
         reservations = [
             await router_concurrency_limiter.reserve(
-                request_id=request_id, provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+                request_id=request_id, priority=UserPriority(), provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
             )
             for request_id in ("request-1", "request-2")
         ]
@@ -238,7 +241,7 @@ class TestReservation:
         # ACT
         async with client_disconnecting():
             reservation = await router_concurrency_limiter.reserve(
-                request_id="request-1", provider=reserved_provider, limit=QosLimit(1), router=router_of(reserved_provider)
+                request_id="request-1", priority=UserPriority(), provider=reserved_provider, limit=QosLimit(1), router=router_of(reserved_provider)
             )
             await router_concurrency_limiter.release(reservation=reservation)
 
@@ -255,7 +258,7 @@ class TestHeartbeat:
         router_concurrency_limiter.HEARTBEAT_INTERVAL_SECONDS = 0.01
         reserved_provider = provider(1)
         await router_concurrency_limiter.reserve(
-            request_id="request-1", provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+            request_id="request-1", priority=UserPriority(), provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
         )
         expiry_at_reservation = await read_reservation_expiry(reserved_provider, request_id="request-1")
 
@@ -276,7 +279,7 @@ class TestHeartbeat:
         router_concurrency_limiter.HEARTBEAT_INTERVAL_SECONDS = 0.01
         reserved_provider = provider(1)
         await router_concurrency_limiter.reserve(
-            request_id="request-1", provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
+            request_id="request-1", priority=UserPriority(), provider=reserved_provider, limit=QosLimit(None), router=router_of(reserved_provider)
         )
         expiry_at_reservation = await read_reservation_expiry(reserved_provider, request_id="request-1")
 
@@ -304,7 +307,7 @@ class TestHeartbeat:
     async def test_release_should_stop_the_heartbeat_of_the_reservation(self, router_concurrency_limiter):
         # ARRANGE
         reservation = await router_concurrency_limiter.reserve(
-            request_id="request-1", provider=provider(1), limit=QosLimit(None), router=router_of(provider(1))
+            request_id="request-1", priority=UserPriority(), provider=provider(1), limit=QosLimit(None), router=router_of(provider(1))
         )
         heartbeat = router_concurrency_limiter._heartbeats["request-1"]
 
@@ -326,7 +329,7 @@ class TestRedisOutage:
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="request-1", provider=reserved_provider, limit=QosLimit(1), router=router_of(reserved_provider)
+            request_id="request-1", priority=UserPriority(), provider=reserved_provider, limit=QosLimit(1), router=router_of(reserved_provider)
         )
 
         # ASSERT
@@ -449,11 +452,11 @@ class TestQueue:
         # ARRANGE
         provider_with_one_free_place = provider(1, qos_limit=1)
         router = router_of(provider_with_one_free_place)
-        await router_waiting_queue.join_queue(request_id="waiting-request", router=router)
+        await router_waiting_queue.join_queue(request_id="waiting-request", priority=UserPriority(), router=router)
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="new-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+            request_id="new-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(1), router=router
         )
 
         # ASSERT
@@ -465,11 +468,11 @@ class TestQueue:
         # ARRANGE
         provider_with_one_free_place = provider(1, qos_limit=1)
         router = router_of(provider_with_one_free_place)
-        await router_waiting_queue.join_queue(request_id="waiting-request", router=router)
+        await router_waiting_queue.join_queue(request_id="waiting-request", priority=UserPriority(), router=router)
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="waiting-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+            request_id="waiting-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(1), router=router
         )
 
         # ASSERT
@@ -482,16 +485,16 @@ class TestQueue:
         # ARRANGE
         provider_with_one_free_place = provider(1, qos_limit=1)
         router = router_of(provider_with_one_free_place)
-        await router_waiting_queue.join_queue(request_id="first-request", router=router)
-        await router_waiting_queue.join_queue(request_id="second-request", router=router)
-        await router_waiting_queue.join_queue(request_id="first-request", router=router)
+        await router_waiting_queue.join_queue(request_id="first-request", priority=UserPriority(), router=router)
+        await router_waiting_queue.join_queue(request_id="second-request", priority=UserPriority(), router=router)
+        await router_waiting_queue.join_queue(request_id="first-request", priority=UserPriority(), router=router)
 
         # ACT
         second_result = await router_concurrency_limiter.reserve(
-            request_id="second-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+            request_id="second-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(1), router=router
         )
         first_result = await router_concurrency_limiter.reserve(
-            request_id="first-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+            request_id="first-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(1), router=router
         )
 
         # ASSERT
@@ -505,10 +508,12 @@ class TestQueue:
         first_provider = provider(1, qos_limit=1)
         second_provider = provider(2, qos_limit=1)
         router = router_of(first_provider, second_provider)
-        await router_waiting_queue.join_queue(request_id="waiting-request", router=router)
+        await router_waiting_queue.join_queue(request_id="waiting-request", priority=UserPriority(), router=router)
 
         # ACT
-        result = await router_concurrency_limiter.reserve(request_id="new-request", provider=second_provider, limit=QosLimit(1), router=router)
+        result = await router_concurrency_limiter.reserve(
+            request_id="new-request", priority=UserPriority(), provider=second_provider, limit=QosLimit(1), router=router
+        )
 
         # ASSERT
         assert result == ProviderReservation(provider=second_provider, request_id="new-request")
@@ -519,24 +524,78 @@ class TestQueue:
         # ARRANGE
         provider_with_one_free_place = provider(1, qos_limit=1)
         router = router_of(provider_with_one_free_place)
-        await router_waiting_queue.join_queue(request_id="waiting-request", router=router)
+        await router_waiting_queue.join_queue(request_id="waiting-request", priority=UserPriority(), router=router)
 
         # ACT
         new_results = await asyncio.gather(
             *[
                 router_concurrency_limiter.reserve(
-                    request_id=f"new-request-{index}", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+                    request_id=f"new-request-{index}",
+                    priority=UserPriority(),
+                    provider=provider_with_one_free_place,
+                    limit=QosLimit(1),
+                    router=router,
                 )
                 for index in range(10)
             ]
         )
         waiting_result = await router_concurrency_limiter.reserve(
-            request_id="waiting-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+            request_id="waiting-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(1), router=router
         )
 
         # ASSERT
         assert new_results == [ProviderReservationRefused()] * 10
         assert waiting_result == ProviderReservation(provider=provider_with_one_free_place, request_id="waiting-request")
+
+    @pytest.mark.parametrize(
+        ("waiting_request_priority", "new_request_priority", "expected_result_type"),
+        [
+            pytest.param(5, 4, ProviderReservation, id="higher_priority"),
+            pytest.param(5, 5, ProviderReservationRefused, id="same_priority"),
+            pytest.param(5, 6, ProviderReservationRefused, id="lower_priority"),
+        ],
+    )
+    async def test_reserve_should_let_a_new_request_go_first_only_when_its_priority_is_higher_than_the_waiting_one(
+        self, router_concurrency_limiter, router_waiting_queue, waiting_request_priority, new_request_priority, expected_result_type
+    ):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        await router_waiting_queue.join_queue(request_id="waiting-request", priority=UserPriority(waiting_request_priority), router=router)
+
+        # ACT
+        result = await router_concurrency_limiter.reserve(
+            request_id="new-request",
+            priority=UserPriority(new_request_priority),
+            provider=provider_with_one_free_place,
+            limit=QosLimit(1),
+            router=router,
+        )
+
+        # ASSERT
+        assert isinstance(result, expected_result_type)
+
+    async def test_reserve_should_keep_the_free_place_for_the_highest_priority_when_it_joined_the_queue_last(
+        self, router_concurrency_limiter, router_waiting_queue
+    ):
+        # ARRANGE
+        provider_with_one_free_place = provider(1, qos_limit=1)
+        router = router_of(provider_with_one_free_place)
+        low, high = UserPriority(10), UserPriority(1)
+        await router_waiting_queue.join_queue(request_id="low-priority-request", priority=low, router=router)
+        await router_waiting_queue.join_queue(request_id="high-priority-request", priority=high, router=router)
+
+        # ACT
+        low_result = await router_concurrency_limiter.reserve(
+            request_id="low-priority-request", priority=low, provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+        high_result = await router_concurrency_limiter.reserve(
+            request_id="high-priority-request", priority=high, provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+        )
+
+        # ASSERT
+        assert low_result == ProviderReservationRefused()
+        assert high_result == ProviderReservation(provider=provider_with_one_free_place, request_id="high-priority-request")
 
     async def test_reserve_should_ignore_the_queue_of_another_router_when_requests_are_waiting_in_it(
         self, router_concurrency_limiter, router_waiting_queue
@@ -545,10 +604,12 @@ class TestQueue:
         busy_router = RouterFactory(id=1, providers=[provider(1, qos_limit=1)])
         free_provider = provider(2, qos_limit=1)
         free_router = RouterFactory(id=2, providers=[free_provider])
-        await router_waiting_queue.join_queue(request_id="waiting-request", router=busy_router)
+        await router_waiting_queue.join_queue(request_id="waiting-request", priority=UserPriority(), router=busy_router)
 
         # ACT
-        result = await router_concurrency_limiter.reserve(request_id="new-request", provider=free_provider, limit=QosLimit(1), router=free_router)
+        result = await router_concurrency_limiter.reserve(
+            request_id="new-request", priority=UserPriority(), provider=free_provider, limit=QosLimit(1), router=free_router
+        )
 
         # ASSERT
         assert result == ProviderReservation(provider=free_provider, request_id="new-request")
@@ -559,13 +620,13 @@ class TestQueue:
         # ARRANGE
         provider_with_one_free_place = provider(1, qos_limit=1)
         router = router_of(provider_with_one_free_place)
-        await router_waiting_queue.join_queue(request_id="lost-request", router=router)
+        await router_waiting_queue.join_queue(request_id="lost-request", priority=UserPriority(), router=router)
         expiry_key = router_waiting_queue.expiry_key(router.id)
         await redis_client.zadd(expiry_key, {"lost-request": 0})
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="new-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+            request_id="new-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(1), router=router
         )
 
         # ASSERT
@@ -576,11 +637,11 @@ class TestQueue:
         # ARRANGE
         provider_with_one_free_place = provider(1, qos_limit=1)
         router = router_of(provider_with_one_free_place)
-        await router_waiting_queue.join_queue(request_id="waiting-request", router=router)
+        await router_waiting_queue.join_queue(request_id="waiting-request", priority=UserPriority(), router=router)
 
         # ACT
         result = await router_concurrency_limiter.reserve(
-            request_id="new-request", provider=provider_with_one_free_place, limit=QosLimit(None), router=router
+            request_id="new-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(None), router=router
         )
 
         # ASSERT
@@ -592,13 +653,13 @@ class TestQueue:
         # ARRANGE
         provider_with_one_free_place = provider(1, qos_limit=1)
         router = router_of(provider_with_one_free_place)
-        await router_waiting_queue.join_queue(request_id="leaving-request", router=router)
-        await router_waiting_queue.join_queue(request_id="next-request", router=router)
+        await router_waiting_queue.join_queue(request_id="leaving-request", priority=UserPriority(), router=router)
+        await router_waiting_queue.join_queue(request_id="next-request", priority=UserPriority(), router=router)
 
         # ACT
         await router_waiting_queue.leave_queue(request_id="leaving-request", router=router)
         result = await router_concurrency_limiter.reserve(
-            request_id="next-request", provider=provider_with_one_free_place, limit=QosLimit(1), router=router
+            request_id="next-request", priority=UserPriority(), provider=provider_with_one_free_place, limit=QosLimit(1), router=router
         )
 
         # ASSERT
@@ -670,7 +731,9 @@ class TestRedisPermissions:
         # ACT
         with caplog.at_level(logging.INFO, logger="api.infrastructure.redis"):
             results = [
-                await limiter.reserve(request_id=f"request-{index}", provider=provider(1), limit=QosLimit(1), router=router_of(provider(1)))
+                await limiter.reserve(
+                    request_id=f"request-{index}", priority=UserPriority(), provider=provider(1), limit=QosLimit(1), router=router_of(provider(1))
+                )
                 for index in range(2)
             ]
 

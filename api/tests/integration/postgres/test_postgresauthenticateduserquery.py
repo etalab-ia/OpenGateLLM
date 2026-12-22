@@ -2,6 +2,7 @@ import pytest
 
 from api.domain.plan.entities import PlanPolicy
 from api.domain.role.entities import PermissionType
+from api.domain.user.entities import UserPriority
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.postgres import PostgresAuthenticatedUserQuery
@@ -31,7 +32,7 @@ class TestGetAuthenticatedUserById:
         plan = PlanSQLFactory()
         PlanPolicySQLFactory(plan=plan, router=router, tpm=100, tpd=None, rpm=10, rpd=0)
 
-        user = UserSQLFactory(role=role, plan=plan, name="Alice", priority=5)
+        user = UserSQLFactory(role=role, plan=plan, name="Alice", priority=2)
         await db_session.flush()
 
         # Act
@@ -45,6 +46,7 @@ class TestGetAuthenticatedUserById:
         assert result.organization_id == user.organization_id
         assert set(result.permissions) == {PermissionType.ADMIN, PermissionType.READ_METRIC}
         assert result.policies == [PlanPolicy(router_id=router.id, tpm=100, tpd=None, rpm=10, rpd=0)]
+        assert result.priority == UserPriority(2)
 
     async def test_should_return_different_limits_when_same_role_different_plans(self, query, db_session):
         # Arrange
