@@ -8,7 +8,7 @@ dependencies = [
     "jinja2==3.1.6",
     "requests==2.34.2",
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
     "httpx==0.29.0",
     "pyyaml==6.0.4",
     "pycountry==26.2.16",
@@ -17,22 +17,22 @@ dependencies = [
 [project.optional-dependencies]
 playground = [
     "reflex==0.11.0",
-    "sqlalchemy[asyncio]==2.1.9",
+    "sqlalchemy[asyncio]==2.1.10",
 ]
 api = [
     "alembic==1.20.1",
     "asyncpg==0.32.0",
-    "bcrypt==5.0.0",
+    "bcrypt==5.1.0",
     "ecologits==0.12.0",
-    "fastapi==0.165.0",
+    "fastapi==0.165.2",
     "gunicorn==27.0.1",
     "humanize==4.17.0",
     "itsdangerous==2.2.0",
-    "langfuse==5.2.0",
+    "langfuse==5.3.0",
     "limits==5.8.0",
-    "mistralai==3.10.0",
-    "openai==3.61.0",
-    "openfga-sdk==0.10.6",
+    "mistralai==3.11.0",
+    "openai==3.66.0",
+    "openfga-sdk==0.11.0",
     "prometheus-fastapi-instrumentator==8.1.0",
     "psycopg2-binary==2.9.13",
     "pyjwt==2.15.1",
@@ -40,14 +40,14 @@ api = [
     "redis==8.2.0",
     "sentry-sdk[fastapi]==3.0.2",
     "sqlalchemy-utils==0.43.0",
-    "sqlalchemy[asyncio]==2.1.9",
+    "sqlalchemy[asyncio]==2.1.10",
     "tiktoken==0.14.0",
-    "uvicorn==0.55.0"
+    "uvicorn==0.56.0"
 ]
 dev = [
     "pre-commit>=4.5.1",
     "ruff==0.17.6",
-    "squawk-cli==2.74.0",
+    "squawk-cli==2.75.0",
     "tabulate==0.10.0",
     "rich==15.0.0",
 ]
