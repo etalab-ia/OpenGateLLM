@@ -79,7 +79,7 @@ class TestCreateResponses:
             status_code=VllmResponsesResponseFactory._status_code,
         )
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body())
 
         assert response.status_code == 200, response.text
         data = response.json()
@@ -140,7 +140,7 @@ class TestCreateResponses:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[create_responses_use_case_factory] = lambda: mock_use_case
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
@@ -157,7 +157,7 @@ class TestCreateResponses:
         mock_use_case.execute.return_value = use_case_result
         app.dependency_overrides[create_responses_use_case_factory] = lambda: mock_use_case
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.token}"}, json=_valid_body())
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
 
         assert response.status_code == 422
         assert response.json().get("detail") == SAMPLE_VALIDATION_ERRORS
