@@ -1,10 +1,10 @@
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.domain.project import ProjectUserRepository
 from api.domain.project.entities import ProjectUser, ProjectUserPage, ProjectUserRole
-from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError, ProjectUserNotFoundError
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
 from api.infrastructure.postgres.models import Project as ProjectTable
@@ -31,6 +31,37 @@ class PostgresProjectUserRepository(ProjectUserRepository):
             raise
 
         return ProjectUser.model_validate(result.scalar_one(), from_attributes=True)
+
+    async def get_project_user(self, project_id: int, user_id: int) -> ProjectUser | ProjectUserNotFoundError:
+        statement = select(ProjectUserTable).where(ProjectUserTable.project_id == project_id, ProjectUserTable.user_id == user_id)
+        row = await self.postgres_session.scalar(statement)
+        if row is None:
+            return ProjectUserNotFoundError(project_id=project_id, user_id=user_id)
+
+        return ProjectUser.model_validate(row, from_attributes=True)
+
+    async def update_project_user(self, project_user: ProjectUser) -> ProjectUser | ProjectUserNotFoundError:
+        statement = (
+            update(ProjectUserTable)
+            .where(ProjectUserTable.project_id == project_user.project_id, ProjectUserTable.user_id == project_user.user_id)
+            .values(role=project_user.role)
+            .returning(ProjectUserTable)
+        )
+        row = (await self.postgres_session.execute(statement)).scalar_one_or_none()
+        if row is None:
+            return ProjectUserNotFoundError(project_id=project_user.project_id, user_id=project_user.user_id)
+
+        return ProjectUser.model_validate(row, from_attributes=True)
+
+    async def delete_project_user(self, project_id: int, user_id: int) -> ProjectUser | ProjectUserNotFoundError:
+        statement = (
+            delete(ProjectUserTable).where(ProjectUserTable.project_id == project_id, ProjectUserTable.user_id == user_id).returning(ProjectUserTable)
+        )
+        row = (await self.postgres_session.execute(statement)).scalar_one_or_none()
+        if row is None:
+            return ProjectUserNotFoundError(project_id=project_id, user_id=user_id)
+
+        return ProjectUser.model_validate(row, from_attributes=True)
 
     async def get_project_users_page(self, project_id: int, limit: int, offset: int) -> ProjectUserPage:
         condition = ProjectUserTable.project_id == project_id

@@ -1,10 +1,23 @@
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from api.domain import BaseModel
 from api.domain.project.entities import ProjectUserRole
 from api.infrastructure.fastapi.schemas import UnixTimestamp
+
+
+class UpdateProjectBody(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(..., description="Name of the project.", examples=["my-project"])]  # fmt: off
+
+
+class CreateProjectUserBody(BaseModel):
+    user_id: Annotated[int, Field(description="ID of the user to add to the project.")]
+    role: Annotated[ProjectUserRole, Field(description="Role of the user in the project.")]
+
+
+class UpdateProjectUserBody(BaseModel):
+    role: Annotated[ProjectUserRole, Field(description="Role of the user in the project.")]
 
 
 class ProjectResponse(BaseModel):

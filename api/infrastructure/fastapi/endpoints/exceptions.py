@@ -173,6 +173,14 @@ class PlanHasUsersHTTPException(HTTPException):
         super().__init__(status_code=409, detail=f"Plan {plan_id} still has users and cannot be removed.")
 
 
+class UserNotInProjectOrganizationHTTPException(HTTPException):
+    status_code = 409
+    detail = "User {user_id} does not belong to the organization of project {project_id}."
+
+    def __init__(self, user_id: int, project_id: int) -> None:
+        super().__init__(status_code=self.status_code, detail=f"User {user_id} does not belong to the organization of project {project_id}.")
+
+
 class ProjectIsDefaultHTTPException(HTTPException):
     status_code = 409
     detail = "Project {project_id} is the default project of its organization and cannot be removed."
@@ -181,6 +189,14 @@ class ProjectIsDefaultHTTPException(HTTPException):
         super().__init__(
             status_code=self.status_code, detail=f"Project {project_id} is the default project of its organization and cannot be removed."
         )
+
+
+class ProjectUserNotFoundHTTPException(HTTPException):
+    status_code = 404
+    detail = "User {user_id} is not in project {project_id}."
+
+    def __init__(self, project_id: int, user_id: int) -> None:
+        super().__init__(status_code=self.status_code, detail=f"User {user_id} is not in project {project_id}.")
 
 
 class ProjectUserAlreadyExistsHTTPException(HTTPException):

@@ -20,7 +20,7 @@ from api.domain.provider import (
     ProviderRepository,
 )
 from api.domain.role import PermissionRepository, RoleAuthorization
-from api.domain.router import RouterAuthorization, RouterConcurrencyLimiter, RouterRateLimiter, RouterWaitingQueue
+from api.domain.router import RouterAuthorization, RouterConcurrencyLimiter, RouterRateLimiter, RouterRepository, RouterWaitingQueue
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.user import AuthenticatedUserQuery, UserAuthorization, UserPasswordEncoder
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
@@ -69,7 +69,16 @@ from api.use_cases.admin.organizations import (
     UpdateOrganizationUseCase,
 )
 from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
-from api.use_cases.admin.projects import DeleteProjectUseCase, GetOneProjectUseCase, GetProjectsUseCase, GetProjectUsersUseCase
+from api.use_cases.admin.projects import (
+    CreateProjectUserUseCase,
+    DeleteProjectUseCase,
+    DeleteProjectUserUseCase,
+    GetOneProjectUseCase,
+    GetProjectsUseCase,
+    GetProjectUsersUseCase,
+    UpdateProjectUseCase,
+    UpdateProjectUserUseCase,
+)
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -90,9 +99,18 @@ from api.use_cases.limits import GetLimitsUseCase
 from api.use_cases.me import GetMeUseCase, UpdateMeUseCase
 from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
-from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectsUseCase, GetMyProjectUseCase, GetMyProjectUsersUseCase
+from api.use_cases.organizations import (
+    CreateMyProjectUserUseCase,
+    DeleteMyProjectUserUseCase,
+    GetMyOrganizationUseCase,
+    GetMyProjectsUseCase,
+    GetMyProjectUseCase,
+    GetMyProjectUsersUseCase,
+    UpdateMyProjectUseCase,
+    UpdateMyProjectUserUseCase,
+)
 from api.use_cases.reranks import CreateRerankUseCase
-from api.use_cases.services import ProviderCapabilitiesProbe, ProviderReserver, UsageBiller
+from api.use_cases.services import ProviderCapabilitiesProbe, ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
 from api.use_cases.usage import GetUsagesUseCase
 
 
@@ -313,6 +331,36 @@ def _usage_biller(
     )
 
 
+def _request_admitter(
+    model_tokenizer: ModelTokenizer,
+    router_rate_limiter: RouterRateLimiter,
+    router_repository: RouterRepository,
+    usage_context: UsageContext,
+) -> RequestAdmitter:
+    return RequestAdmitter(
+        model_tokenizer=model_tokenizer,
+        router_rate_limiter=router_rate_limiter,
+        router_repository=router_repository,
+        usage_context=usage_context,
+    )
+
+
+def _provider_request_forwarder(
+    provider_client: ProviderClient,
+    provider_reserver: ProviderReserver,
+    request_admitter: RequestAdmitter,
+    usage_biller: UsageBiller,
+    usage_context: UsageContext,
+) -> ProviderRequestForwarder:
+    return ProviderRequestForwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+
+
 # audio use cases
 def create_audio_transcriptions_use_case_factory(
     postgres_session: AutocommitSession = Depends(get_autocommit_postgres_session),
@@ -325,20 +373,29 @@ def create_audio_transcriptions_use_case_factory(
     usage_repository: UsageRepository = Depends(_usage_repository),
     configuration: Configuration = Depends(get_app_configuration),
 ) -> CreateAudioTranscriptionsUseCase:
-    return CreateAudioTranscriptionsUseCase(
+    usage_biller = _usage_biller(
+        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
-        provider_client=provider_client,
-        provider_reserver=_provider_reserver(redis_client),
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_context,
+        usage_repository=usage_repository,
+    )
+    request_admitter = _request_admitter(
+        model_tokenizer=model_tokenizer,
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
-        usage_biller=_usage_biller(
-            model_environmental_impacts_computer=model_environmental_impacts_computer,
-            model_tokenizer=model_tokenizer,
-            router_rate_limiter=router_rate_limiter,
-            usage_context=usage_context,
-            usage_repository=usage_repository,
-        ),
         usage_context=usage_context,
+    )
+    provider_reserver = _provider_reserver(redis_client)
+    provider_request_forwarder = _provider_request_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateAudioTranscriptionsUseCase(
+        provider_request_forwarder=provider_request_forwarder,
         audio_file_size_limit=configuration.settings.audio_file_size_limit,
     )
 
@@ -354,19 +411,33 @@ def create_chat_completions_use_case_factory(
     usage_context: UsageContext = Depends(_usage_recorder),
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateChatCompletionsUseCase:
-    return CreateChatCompletionsUseCase(
+    usage_biller = _usage_biller(
+        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
-        provider_client=provider_client,
-        provider_reserver=_provider_reserver(redis_client),
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_context,
+        usage_repository=usage_repository,
+    )
+    request_admitter = _request_admitter(
+        model_tokenizer=model_tokenizer,
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
-        usage_biller=_usage_biller(
-            model_environmental_impacts_computer=model_environmental_impacts_computer,
-            model_tokenizer=model_tokenizer,
-            router_rate_limiter=router_rate_limiter,
-            usage_context=usage_context,
-            usage_repository=usage_repository,
-        ),
+        usage_context=usage_context,
+    )
+    provider_reserver = _provider_reserver(redis_client)
+    provider_request_forwarder = _provider_request_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateChatCompletionsUseCase(
+        provider_client=provider_client,
+        provider_request_forwarder=provider_request_forwarder,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
         usage_context=usage_context,
     )
 
@@ -436,21 +507,28 @@ def create_embeddings_use_case_factory(
     usage_context: UsageContext = Depends(_usage_recorder),
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateEmbeddingsUseCase:
-    return CreateEmbeddingsUseCase(
+    usage_biller = _usage_biller(
+        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
-        provider_client=provider_client,
-        provider_reserver=_provider_reserver(redis_client),
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_context,
+        usage_repository=usage_repository,
+    )
+    request_admitter = _request_admitter(
+        model_tokenizer=model_tokenizer,
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
-        usage_biller=_usage_biller(
-            model_environmental_impacts_computer=model_environmental_impacts_computer,
-            model_tokenizer=model_tokenizer,
-            router_rate_limiter=router_rate_limiter,
-            usage_context=usage_context,
-            usage_repository=usage_repository,
-        ),
         usage_context=usage_context,
     )
+    provider_reserver = _provider_reserver(redis_client)
+    provider_request_forwarder = _provider_request_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateEmbeddingsUseCase(provider_request_forwarder=provider_request_forwarder)
 
 
 # keys use cases
@@ -532,21 +610,28 @@ def create_ocr_use_case_factory(
     usage_context: UsageContext = Depends(_usage_recorder),
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateOCRUseCase:
-    return CreateOCRUseCase(
+    usage_biller = _usage_biller(
+        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
-        provider_client=provider_client,
-        provider_reserver=_provider_reserver(redis_client),
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_context,
+        usage_repository=usage_repository,
+    )
+    request_admitter = _request_admitter(
+        model_tokenizer=model_tokenizer,
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
-        usage_biller=_usage_biller(
-            model_environmental_impacts_computer=model_environmental_impacts_computer,
-            model_tokenizer=model_tokenizer,
-            router_rate_limiter=router_rate_limiter,
-            usage_context=usage_context,
-            usage_repository=usage_repository,
-        ),
         usage_context=usage_context,
     )
+    provider_reserver = _provider_reserver(redis_client)
+    provider_request_forwarder = _provider_request_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateOCRUseCase(provider_request_forwarder=provider_request_forwarder)
 
 
 # organization use cases
@@ -610,6 +695,13 @@ def get_my_project_use_case_factory(
     return GetMyProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
 
 
+def update_my_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> UpdateMyProjectUseCase:
+    return UpdateMyProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
 def get_one_project_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
@@ -651,11 +743,82 @@ def get_my_project_users_use_case_factory(
     )
 
 
+def create_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> CreateProjectUserUseCase:
+    return CreateProjectUserUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        user_repository=_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def create_my_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> CreateMyProjectUserUseCase:
+    return CreateMyProjectUserUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        user_repository=_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def update_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> UpdateProjectUserUseCase:
+    return UpdateProjectUserUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def update_my_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> UpdateMyProjectUserUseCase:
+    return UpdateMyProjectUserUseCase(
+        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
+    )
+
+
+def delete_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> DeleteProjectUserUseCase:
+    return DeleteProjectUserUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def delete_my_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> DeleteMyProjectUserUseCase:
+    return DeleteMyProjectUserUseCase(
+        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
+    )
+
+
 def delete_project_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
     project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> DeleteProjectUseCase:
     return DeleteProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
+
+
+def update_project_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> UpdateProjectUseCase:
+    return UpdateProjectUseCase(project_repository=_project_repository(session=postgres_session), project_authorization=project_authorization)
 
 
 def update_organization_use_case_factory(
@@ -741,21 +904,28 @@ def create_rerank_use_case_factory(
     usage_context: UsageContext = Depends(_usage_recorder),
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateRerankUseCase:
-    return CreateRerankUseCase(
+    usage_biller = _usage_biller(
+        model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
-        provider_client=provider_client,
-        provider_reserver=_provider_reserver(redis_client),
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_context,
+        usage_repository=usage_repository,
+    )
+    request_admitter = _request_admitter(
+        model_tokenizer=model_tokenizer,
         router_rate_limiter=router_rate_limiter,
         router_repository=_router_repository(postgres_session),
-        usage_biller=_usage_biller(
-            model_environmental_impacts_computer=model_environmental_impacts_computer,
-            model_tokenizer=model_tokenizer,
-            router_rate_limiter=router_rate_limiter,
-            usage_context=usage_context,
-            usage_repository=usage_repository,
-        ),
         usage_context=usage_context,
     )
+    provider_reserver = _provider_reserver(redis_client)
+    provider_request_forwarder = _provider_request_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateRerankUseCase(provider_request_forwarder=provider_request_forwarder)
 
 
 # roles use cases

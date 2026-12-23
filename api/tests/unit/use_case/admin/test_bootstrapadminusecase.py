@@ -9,8 +9,9 @@ from api.domain.organization.errors import OrganizationAlreadyExistsError, Organ
 from api.domain.plan import PlanRepository
 from api.domain.plan.entities import Plan
 from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
-from api.domain.project import ProjectAuthorization, ProjectRepository
-from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project, ProjectUser, ProjectUserRole
+from api.domain.project.errors import ProjectUserAlreadyExistsError
 from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
@@ -74,6 +75,15 @@ def mock_project_repository():
 
 
 @pytest.fixture
+def mock_project_user_repository():
+    repository = create_autospec(ProjectUserRepository, instance=True, spec_set=True)
+    repository.add_project_user.return_value = ProjectUser(
+        project_id=4, user_id=11, role=ProjectUserRole.USER, created=datetime(2030, 1, 1, tzinfo=UTC)
+    )
+    return repository
+
+
+@pytest.fixture
 def mock_organization_authorization():
     return create_autospec(OrganizationAuthorization, instance=True, spec_set=True)
 
@@ -90,6 +100,7 @@ def use_case(
     permission_repository,
     organization_repository,
     mock_project_repository,
+    mock_project_user_repository,
     mock_plan_repository,
     user_password_encoder,
     bootstrap_authorization,
@@ -102,6 +113,7 @@ def use_case(
         permission_repository=permission_repository,
         organization_repository=organization_repository,
         project_repository=mock_project_repository,
+        project_user_repository=mock_project_user_repository,
         plan_repository=mock_plan_repository,
         user_password_encoder=user_password_encoder,
         bootstrap_authorization=bootstrap_authorization,
@@ -147,6 +159,80 @@ class TestBootstrapAdminUserUseCase:
             name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_USER_NAME,
         )
         bootstrap_authorization.grant_platform_admin.assert_awaited_once_with(user_id=10)
+
+    @pytest.mark.asyncio
+    async def test_should_add_the_created_admin_to_its_organization_when_creating_it(
+        self, use_case, user_repository, role_repository, mock_organization_authorization, command
+    ):
+        # Arrange
+        role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
+        user_repository.get_first_admin_user.return_value = UserNotFoundError()
+        role_repository.get_role_with_permissions_by_name.return_value = role
+        user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
+        user_repository.create_user.return_value = UserFactory(id=11, email=command.email, role_id=5, organization_id=1)
+
+        # Act
+        await use_case.execute(command)
+
+        # Assert
+        mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=1, user_id=11)
+
+    @pytest.mark.asyncio
+    async def test_should_add_the_created_admin_to_the_default_project_of_its_organization_when_creating_it(
+        self, use_case, user_repository, role_repository, mock_project_repository, mock_project_user_repository, mock_project_authorization, command
+    ):
+        # Arrange
+        role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
+        user_repository.get_first_admin_user.return_value = UserNotFoundError()
+        role_repository.get_role_with_permissions_by_name.return_value = role
+        user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
+        user_repository.create_user.return_value = UserFactory(id=11, email=command.email, role_id=5, organization_id=1)
+        mock_project_repository.get_default_project.return_value = Project(
+            id=4,
+            name=DEFAULT_PROJECT_NAME,
+            organization_id=1,
+            default=True,
+            created=datetime(2030, 1, 1, tzinfo=UTC),
+            updated=datetime(2030, 1, 1, tzinfo=UTC),
+        )
+
+        # Act
+        result = await use_case.execute(command)
+
+        # Assert
+        assert result == BootstrapAdminUseCaseSuccess(user_id=11, email=command.email, role_id=5)
+        mock_project_repository.get_default_project.assert_awaited_once_with(organization_id=1)
+        mock_project_user_repository.add_project_user.assert_awaited_once_with(project_id=4, user_id=11, role=ProjectUserRole.USER)
+        mock_project_authorization.add_project_user.assert_awaited_once_with(project_id=4, user_id=11)
+
+    @pytest.mark.asyncio
+    async def test_should_skip_without_writing_authorizations_when_the_admin_cannot_join_the_default_project(
+        self,
+        use_case,
+        user_repository,
+        role_repository,
+        mock_project_user_repository,
+        mock_organization_authorization,
+        mock_project_authorization,
+        bootstrap_authorization,
+        command,
+    ):
+        # Arrange
+        role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
+        user_repository.get_first_admin_user.return_value = UserNotFoundError()
+        role_repository.get_role_with_permissions_by_name.return_value = role
+        user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
+        user_repository.create_user.return_value = UserFactory(id=11, email=command.email, role_id=5, organization_id=1)
+        mock_project_user_repository.add_project_user.return_value = ProjectUserAlreadyExistsError(project_id=4, user_id=11)
+
+        # Act
+        result = await use_case.execute(command)
+
+        # Assert
+        assert result == BootstrapAdminUseCaseSkipped()
+        mock_organization_authorization.add_organization_user.assert_not_awaited()
+        mock_project_authorization.add_project_user.assert_not_awaited()
+        bootstrap_authorization.grant_platform_admin.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_skip_when_admin_user_already_exists(self, use_case, user_repository, role_repository, bootstrap_authorization, command):

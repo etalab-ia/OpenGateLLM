@@ -12,6 +12,12 @@ class ProjectIsDefaultError:
 
 
 @dataclass
+class UserNotInProjectOrganizationError:
+    user_id: int
+    project_id: int
+
+
+@dataclass
 class UserCannotReadProjectError:
     user_id: int
 
@@ -22,7 +28,33 @@ class UserCannotReadProjectsError:
 
 
 @dataclass
+class UserCannotUpdateProjectError:
+    user_id: int
+
+
+@dataclass
+class UserCannotCreateProjectUserError:
+    user_id: int
+
+
+@dataclass
 class UserCannotDeleteProjectError:
+    user_id: int
+
+
+@dataclass
+class UserCannotUpdateProjectUserError:
+    user_id: int
+
+
+@dataclass
+class UserCannotDeleteProjectUserError:
+    user_id: int
+
+
+@dataclass
+class ProjectUserNotFoundError:
+    project_id: int
     user_id: int
 
 

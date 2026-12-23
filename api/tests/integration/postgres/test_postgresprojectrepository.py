@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 from sqlalchemy import select
 
@@ -182,6 +184,36 @@ class TestGetProjectsPage:
         # Assert
         assert result.total == 0
         assert result.data == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestUpdateProject:
+    async def test_should_rename_and_return_the_project_when_it_exists(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory(name="old-name", updated=datetime(2020, 1, 1, tzinfo=UTC))
+        await db_session.flush()
+        loaded = await repository.get_project_by_id(project_id=project.id)
+
+        # Act
+        result = await repository.update_project(project=loaded.with_name("new-name"))
+
+        # Assert
+        assert result == loaded.model_copy(update={"name": "new-name", "updated": result.updated})
+        assert result.updated > loaded.updated
+        stored = await db_session.scalar(select(ProjectTable).where(ProjectTable.id == project.id))
+        assert stored.name == "new-name"
+
+    async def test_should_return_project_not_found_when_the_project_is_unknown(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory()
+        await db_session.flush()
+        loaded = await repository.get_project_by_id(project_id=project.id)
+
+        # Act
+        result = await repository.update_project(project=loaded.model_copy(update={"id": UNKNOWN_PROJECT_ID}))
+
+        # Assert
+        assert result == ProjectNotFoundError(id=UNKNOWN_PROJECT_ID)
 
 
 @pytest.mark.asyncio(loop_scope="session")

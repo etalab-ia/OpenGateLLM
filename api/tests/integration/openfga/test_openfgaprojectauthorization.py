@@ -187,3 +187,189 @@ class TestCanDeleteProject:
 
         # Assert
         assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanUpdateProject:
+    async def test_should_allow_a_platform_admin(self, project_authorization, platform_admin_id):
+        # Act
+        allowed = await project_authorization.can_update_project(user_id=platform_admin_id)
+
+        # Assert
+        assert allowed is True
+
+    @pytest.mark.usefixtures("platform_admin_id")
+    async def test_should_deny_a_user_who_is_not_a_platform_admin(self, project_authorization):
+        # Act
+        allowed = await project_authorization.can_update_project(user_id=NON_MEMBER_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanUpdateMyProject:
+    async def test_should_allow_an_admin_of_the_project(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="admin", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_update_my_project(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is True
+
+    async def test_should_allow_an_admin_of_the_organization_of_the_project(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples(
+            [
+                ClientTuple(user=f"organization:{ORGANIZATION_ID}", relation="organization", object=f"project:{PROJECT_ID}"),
+                ClientTuple(user=f"user:{MEMBER_ID}", relation="admin", object=f"organization:{ORGANIZATION_ID}"),
+            ]
+        )
+
+        # Act
+        allowed = await project_authorization.can_update_my_project(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is True
+
+    async def test_should_deny_a_user_of_the_project_who_is_not_its_admin(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="user", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_update_my_project(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is False
+
+    async def test_should_deny_a_platform_admin_who_is_not_admin_of_the_project(self, project_authorization, platform_admin_id):
+        # Act
+        allowed = await project_authorization.can_update_my_project(user_id=platform_admin_id, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanCreateProjectUser:
+    async def test_should_allow_a_platform_admin(self, project_authorization, platform_admin_id):
+        # Act
+        allowed = await project_authorization.can_create_project_user(user_id=platform_admin_id)
+
+        # Assert
+        assert allowed is True
+
+    @pytest.mark.usefixtures("platform_admin_id")
+    async def test_should_deny_a_user_who_is_not_a_platform_admin(self, project_authorization):
+        # Act
+        allowed = await project_authorization.can_create_project_user(user_id=NON_MEMBER_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanCreateMyProjectUser:
+    async def test_should_allow_an_admin_of_the_project(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="admin", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_create_my_project_user(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is True
+
+    async def test_should_deny_a_user_of_the_project_who_is_not_its_admin(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="user", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_create_my_project_user(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanUpdateProjectUser:
+    async def test_should_allow_a_platform_admin(self, project_authorization, platform_admin_id):
+        # Act
+        allowed = await project_authorization.can_update_project_user(user_id=platform_admin_id)
+
+        # Assert
+        assert allowed is True
+
+    @pytest.mark.usefixtures("platform_admin_id")
+    async def test_should_deny_a_user_who_is_not_a_platform_admin(self, project_authorization):
+        # Act
+        allowed = await project_authorization.can_update_project_user(user_id=NON_MEMBER_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanUpdateMyProjectUser:
+    async def test_should_allow_an_admin_of_the_project(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="admin", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_update_my_project_user(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is True
+
+    async def test_should_deny_a_user_of_the_project_who_is_not_its_admin(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="user", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_update_my_project_user(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanDeleteProjectUser:
+    async def test_should_allow_a_platform_admin(self, project_authorization, platform_admin_id):
+        # Act
+        allowed = await project_authorization.can_delete_project_user(user_id=platform_admin_id)
+
+        # Assert
+        assert allowed is True
+
+    @pytest.mark.usefixtures("platform_admin_id")
+    async def test_should_deny_a_user_who_is_not_a_platform_admin(self, project_authorization):
+        # Act
+        allowed = await project_authorization.can_delete_project_user(user_id=NON_MEMBER_ID)
+
+        # Assert
+        assert allowed is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCanDeleteMyProjectUser:
+    async def test_should_allow_an_admin_of_the_project(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="admin", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_delete_my_project_user(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is True
+
+    async def test_should_deny_a_user_of_the_project_who_is_not_its_admin(self, project_authorization, openfga_client):
+        # Arrange
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{MEMBER_ID}", relation="user", object=f"project:{PROJECT_ID}")])
+
+        # Act
+        allowed = await project_authorization.can_delete_my_project_user(user_id=MEMBER_ID, project_id=PROJECT_ID)
+
+        # Assert
+        assert allowed is False
