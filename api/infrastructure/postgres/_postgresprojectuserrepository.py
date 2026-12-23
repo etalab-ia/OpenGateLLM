@@ -63,6 +63,12 @@ class PostgresProjectUserRepository(ProjectUserRepository):
 
         return ProjectUser.model_validate(row, from_attributes=True)
 
+    async def delete_project_users(self, project_id: int) -> list[ProjectUser]:
+        statement = delete(ProjectUserTable).where(ProjectUserTable.project_id == project_id).returning(ProjectUserTable)
+        rows = (await self.postgres_session.execute(statement)).scalars().all()
+
+        return [ProjectUser.model_validate(row, from_attributes=True) for row in rows]
+
     async def get_project_users_page(self, project_id: int, limit: int, offset: int) -> ProjectUserPage:
         condition = ProjectUserTable.project_id == project_id
         project_users_query = (

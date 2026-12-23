@@ -25,6 +25,10 @@ class ProjectUserRepository(ABC):
         pass
 
     @abstractmethod
+    async def delete_project_users(self, project_id: int) -> list[ProjectUser]:
+        pass
+
+    @abstractmethod
     async def get_project_users_page(self, project_id: int, limit: int, offset: int) -> ProjectUserPage:
         pass
 

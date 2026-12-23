@@ -199,6 +199,7 @@ tests:
         object: project:1
         assertions:
           can_update: true
+          can_delete: true
           can_create_user: true
           can_update_user: true
           can_delete_user: true
@@ -206,6 +207,7 @@ tests:
         object: project:1
         assertions:
           can_update: true
+          can_delete: true
           can_create_user: true
           can_update_user: true
           can_delete_user: true
@@ -213,6 +215,7 @@ tests:
         object: project:1
         assertions:
           can_update: false
+          can_delete: false
           can_create_user: false
           can_update_user: false
           can_delete_user: false
@@ -223,6 +226,7 @@ tests:
         object: project:1
         assertions:
           can_update: false
+          can_delete: false
           can_create_user: false
           can_update_user: false
           can_delete_user: false
@@ -230,6 +234,7 @@ tests:
         object: project:2
         assertions:
           can_update: false
+          can_delete: false
           can_create_user: false
           can_update_user: false
           can_delete_user: false

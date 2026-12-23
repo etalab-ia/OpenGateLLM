@@ -63,6 +63,7 @@ class ProjectRelation(StrEnum):
     USER = "user"
     CAN_READ = "can_read"
     CAN_UPDATE = "can_update"
+    CAN_DELETE = "can_delete"
     CAN_CREATE_USER = "can_create_user"
     CAN_UPDATE_USER = "can_update_user"
     CAN_DELETE_USER = "can_delete_user"

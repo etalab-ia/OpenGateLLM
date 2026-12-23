@@ -55,6 +55,7 @@ type project
 
     define can_read: user
     define can_update: admin
+    define can_delete: admin
 
     define can_create_user: admin
     define can_update_user: admin
