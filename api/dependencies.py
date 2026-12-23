@@ -69,7 +69,14 @@ from api.use_cases.admin.organizations import (
     UpdateOrganizationUseCase,
 )
 from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetOnePlanUseCase, GetPlansUseCase, UpdatePlanUseCase
-from api.use_cases.admin.projects import DeleteProjectUseCase, GetOneProjectUseCase, GetProjectsUseCase, GetProjectUsersUseCase, UpdateProjectUseCase
+from api.use_cases.admin.projects import (
+    CreateProjectUserUseCase,
+    DeleteProjectUseCase,
+    GetOneProjectUseCase,
+    GetProjectsUseCase,
+    GetProjectUsersUseCase,
+    UpdateProjectUseCase,
+)
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
     DeleteProviderUseCase,
@@ -91,6 +98,7 @@ from api.use_cases.me import GetMeUseCase, UpdateMeUseCase
 from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
 from api.use_cases.organizations import (
+    CreateMyProjectUserUseCase,
     GetMyOrganizationUseCase,
     GetMyProjectsUseCase,
     GetMyProjectUseCase,
@@ -727,6 +735,26 @@ def get_my_project_users_use_case_factory(
     project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> GetMyProjectUsersUseCase:
     return GetMyProjectUsersUseCase(
+        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
+    )
+
+
+def create_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> CreateProjectUserUseCase:
+    return CreateProjectUserUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def create_my_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> CreateMyProjectUserUseCase:
+    return CreateMyProjectUserUseCase(
         project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
     )
 
