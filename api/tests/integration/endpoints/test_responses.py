@@ -182,6 +182,30 @@ class TestCreateResponses:
         assert state.tpm.remaining == limits[LimitType.TPM] - total_tokens
 
     @respx.mock
+    async def test_rate_limited_streamed_request_does_not_charge_the_router_limits(self, client: AsyncClient, db_session, router_rate_limiter):
+        limits = {LimitType.RPM: 1, LimitType.RPD: 200}
+        router = await self._create_router(db_session)
+        PlanPolicySQLFactory(plan=self.user.plan, router=router, **{limit_type.value: limits.get(limit_type) for limit_type in LimitType})
+        await db_session.flush()
+        router_policy = PlanPolicy(router_id=router.id, **{limit_type.value: value for limit_type, value in limits.items()})
+        user_id = self.user.id  # read before the requests expire the ORM objects
+        mock_responses_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=responses_stream_body())
+        allowed_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
+        assert allowed_response.status_code == 200, allowed_response.text
+
+        rate_limited_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
+
+        assert rate_limited_response.status_code == 429, rate_limited_response.text
+        state = await router_rate_limiter.get_rate_limit_state(user_id=user_id, router_policy=router_policy)
+        assert state.rpd.remaining == limits[LimitType.RPD] - 1
+
+    @pytest.mark.parametrize("invalid_input", [["Hello, how are you?"], 42, None], ids=["list-of-strings", "number", "null"])
+    async def test_malformed_input_returns_422(self, client: AsyncClient, invalid_input):
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(input=invalid_input))
+
+        assert response.status_code == 422, response.text
+
+    @respx.mock
     async def test_streamed_provider_error_is_forwarded_with_its_status(self, client: AsyncClient, db_session):
         admin_key = await create_key(db_session, name="admin_responses_stream_error_key", user=self.router_owner)
         await self._create_router(db_session)

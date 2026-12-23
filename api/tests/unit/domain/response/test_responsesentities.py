@@ -66,6 +66,33 @@ class TestCreateResponsesBodyPrompts:
         # Assert
         assert prompts == ["hello"]
 
+    def test_should_skip_a_message_whose_content_is_null(self):
+        # Arrange
+        body = _body(input=[{"role": "assistant", "content": None}, {"role": "user", "content": "hello"}])
+
+        # Act
+        prompts = body.get_prompts()
+
+        # Assert
+        assert prompts == ["hello"]
+
+    def test_should_return_only_the_message_texts_when_the_input_mixes_messages_and_function_calls(self):
+        # Arrange
+        body = _body(
+            input=[
+                {"role": "user", "content": "what is the weather?"},
+                {"type": "function_call", "call_id": "1", "name": "get_weather", "arguments": '{"city": "Paris"}'},
+                {"type": "function_call_output", "call_id": "1", "output": "sunny"},
+                {"role": "user", "content": [{"type": "input_text", "text": "and tomorrow?"}]},
+            ]
+        )
+
+        # Act
+        prompts = body.get_prompts()
+
+        # Assert
+        assert prompts == ["what is the weather?", "and tomorrow?"]
+
     def test_should_put_the_instructions_first_when_provided(self):
         # Act
         prompts = _body(input="hello", instructions="be brief").get_prompts()
@@ -135,6 +162,18 @@ class TestResponseCompletions:
 
         # Assert
         assert completions == ["no"]
+
+    def test_should_return_every_part_of_the_message_in_order_when_it_mixes_text_and_refusal(self):
+        # Arrange
+        response = _response(
+            [_message({"type": "output_text", "text": "I can tell you that", "annotations": []}, {"type": "refusal", "refusal": "but not this"})]
+        )
+
+        # Act
+        completions = response.get_completions()
+
+        # Assert
+        assert completions == ["I can tell you that", "but not this"]
 
     def test_should_return_nothing_when_the_reasoning_has_no_content(self):
         # Arrange
