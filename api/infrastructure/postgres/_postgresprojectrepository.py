@@ -1,4 +1,4 @@
-from sqlalchemy import asc, delete, desc, func, insert, select
+from sqlalchemy import asc, delete, desc, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +63,14 @@ class PostgresProjectRepository(ProjectRepository):
 
         projects = [Project.model_validate(row[0], from_attributes=True) for row in rows]
         return ProjectPage(total=total, data=projects)
+
+    async def update_project(self, project: Project) -> Project | ProjectNotFoundError:
+        statement = update(ProjectTable).where(ProjectTable.id == project.id).values(name=project.name).returning(ProjectTable)
+        row = (await self.postgres_session.execute(statement)).scalar_one_or_none()
+        if row is None:
+            return ProjectNotFoundError(id=project.id)
+
+        return Project.model_validate(row, from_attributes=True)
 
     async def delete_project(self, project_id: int) -> Project | ProjectNotFoundError:
         statement = delete(ProjectTable).where(ProjectTable.id == project_id).returning(ProjectTable)

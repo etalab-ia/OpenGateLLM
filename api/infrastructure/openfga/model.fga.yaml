@@ -40,6 +40,7 @@ tests:
           can_create_organization: true
           can_read_organization: true
           can_read_project: true
+          can_update_project: true
           can_delete_project: true
           can_create_user: true
           can_read_user: true
@@ -67,6 +68,7 @@ tests:
           can_create_organization: false
           can_read_organization: false
           can_read_project: false
+          can_update_project: false
           can_delete_project: false
           can_create_user: false
           can_read_user: false
@@ -184,3 +186,29 @@ tests:
         object: project:1
         assertions:
           admin: false
+
+  - name: a project's admins can update it, its users cannot
+    check:
+      - user: user:erin
+        object: project:1
+        assertions:
+          can_update: true
+      - user: user:frank
+        object: project:1
+        assertions:
+          can_update: true
+      - user: user:dave
+        object: project:1
+        assertions:
+          can_update: false
+
+  - name: a platform admin or an admin of another organization cannot update the project through the project
+    check:
+      - user: user:alice
+        object: project:1
+        assertions:
+          can_update: false
+      - user: user:frank
+        object: project:2
+        assertions:
+          can_update: false

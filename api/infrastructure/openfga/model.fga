@@ -11,6 +11,7 @@ type platform
     define can_read_organization: admin
 
     define can_read_project: admin
+    define can_update_project: admin
     define can_delete_project: admin
 
     define can_create_user: admin
@@ -50,3 +51,4 @@ type project
     define user: [user] or admin
 
     define can_read: user
+    define can_update: admin
