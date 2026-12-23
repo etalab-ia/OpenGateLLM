@@ -25,7 +25,7 @@ from api.infrastructure.fastapi.dependencies import request_context
 from api.infrastructure.fastapi.endpoints.streamutils import as_stream_chunks
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.chat import CreateChatCompletionsCommand, CreateChatCompletionsUseCase
-from api.use_cases.services import ProviderRequestForwarder, ProviderRequestStreamForwarder, ProviderReserver, RequestAdmitter, UsageBiller
+from api.use_cases.services import ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
 
 DATA_LINE = 'data: {"id": "chat-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-internal", "choices": [{"index": 0, "delta": {"content": "Hello"}}]}'  # noqa: E501
 REQUEST_ID = "req-123"
@@ -121,13 +121,6 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
             usage_biller=usage_biller,
             usage_context=usage_recorder,
         ),
-        provider_request_stream_forwarder=ProviderRequestStreamForwarder(
-            provider_client=provider_client,
-            provider_reserver=provider_reserver,
-            request_admitter=request_admitter,
-            usage_biller=usage_biller,
-            usage_context=usage_recorder,
-        ),
     )
 
 
@@ -161,7 +154,7 @@ def _streaming_app(use_case, router, provider):
     async def app(scope, receive, send) -> None:
         response = StreamingResponseWithStatusCode(
             content=as_stream_chunks(
-                use_case.provider_request_stream_forwarder._forward_stream_to_client(
+                use_case.provider_request_forwarder._forward_stream_to_client(
                     authenticated_user=_authenticated_user(),
                     router=router,
                     reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID),

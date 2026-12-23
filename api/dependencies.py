@@ -96,7 +96,6 @@ from api.use_cases.responses import CreateResponsesUseCase
 from api.use_cases.services import (
     ProviderCapabilitiesProbe,
     ProviderRequestForwarder,
-    ProviderRequestStreamForwarder,
     ProviderReserver,
     RequestAdmitter,
     UsageBiller,
@@ -351,22 +350,6 @@ def _provider_request_forwarder(
     )
 
 
-def _provider_request_stream_forwarder(
-    provider_client: ProviderClient,
-    provider_reserver: ProviderReserver,
-    request_admitter: RequestAdmitter,
-    usage_biller: UsageBiller,
-    usage_context: UsageContext,
-) -> ProviderRequestStreamForwarder:
-    return ProviderRequestStreamForwarder(
-        provider_client=provider_client,
-        provider_reserver=provider_reserver,
-        request_admitter=request_admitter,
-        usage_biller=usage_biller,
-        usage_context=usage_context,
-    )
-
-
 # audio use cases
 def create_audio_transcriptions_use_case_factory(
     postgres_session: AutocommitSession = Depends(get_autocommit_postgres_session),
@@ -438,17 +421,7 @@ def create_chat_completions_use_case_factory(
         usage_biller=usage_biller,
         usage_context=usage_context,
     )
-    provider_request_stream_forwarder = _provider_request_stream_forwarder(
-        provider_client=provider_client,
-        provider_reserver=provider_reserver,
-        request_admitter=request_admitter,
-        usage_biller=usage_biller,
-        usage_context=usage_context,
-    )
-    return CreateChatCompletionsUseCase(
-        provider_request_forwarder=provider_request_forwarder,
-        provider_request_stream_forwarder=provider_request_stream_forwarder,
-    )
+    return CreateChatCompletionsUseCase(provider_request_forwarder=provider_request_forwarder)
 
 
 # responses use cases
@@ -483,17 +456,7 @@ def create_responses_use_case_factory(
         usage_biller=usage_biller,
         usage_context=usage_context,
     )
-    provider_request_stream_forwarder = _provider_request_stream_forwarder(
-        provider_client=provider_client,
-        provider_reserver=provider_reserver,
-        request_admitter=request_admitter,
-        usage_biller=usage_biller,
-        usage_context=usage_context,
-    )
-    return CreateResponsesUseCase(
-        provider_request_forwarder=provider_request_forwarder,
-        provider_request_stream_forwarder=provider_request_stream_forwarder,
-    )
+    return CreateResponsesUseCase(provider_request_forwarder=provider_request_forwarder)
 
 
 # auth use cases

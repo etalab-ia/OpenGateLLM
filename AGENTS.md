@@ -175,7 +175,7 @@ Thin: build the command, call the use case, `match` the result, map errors to `*
 - A cut stream is billed on the delivered tokens. Each generator level closes the next explicitly (`aclosing`); never rely on a finalizer.
 - Usage saves and traces are logged on failure, never raised.
 - Every model-forward use case gets a `ForwardScenario` in `test_autocommitsession.py` (two for a streaming one).
-- A use case that can stream takes a `ProviderRequestStreamForwarder` next to its `ProviderRequestForwarder`, and gives it the endpoint's stream reader and sentinel.
+- A use case that can stream calls `ProviderRequestForwarder.forward_stream` with the endpoint's stream reader and sentinel; `execute()` branches on `command.stream`.
 
 ## OpenFGA
 

@@ -17,7 +17,7 @@ from api.use_cases.responses import (
     CreateResponsesUseCase,
     CreateResponsesUseCaseSuccess,
 )
-from api.use_cases.services import ForwardedResponse, ForwardedStream, ProviderRequestForwarder, ProviderRequestStreamForwarder
+from api.use_cases.services import ForwardedResponse, ForwardedStream, ProviderRequestForwarder
 
 MODEL_NAME = "responses-router"
 HEADERS = {"x-ratelimit-remaining-requests": "9"}
@@ -27,7 +27,6 @@ HEADERS = {"x-ratelimit-remaining-requests": "9"}
 def use_case() -> CreateResponsesUseCase:
     return CreateResponsesUseCase(
         provider_request_forwarder=create_autospec(ProviderRequestForwarder, instance=True, spec_set=True),
-        provider_request_stream_forwarder=create_autospec(ProviderRequestStreamForwarder, instance=True, spec_set=True),
     )
 
 
@@ -60,7 +59,7 @@ class TestCreateResponsesUseCase:
         use_case.provider_request_forwarder.forward.assert_awaited_once_with(
             command=command, router_type=RouterType.TEXT_GENERATION, endpoint=ProviderEndpoint.RESPONSES
         )
-        use_case.provider_request_stream_forwarder.forward_stream.assert_not_awaited()
+        use_case.provider_request_forwarder.forward_stream.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_should_return_the_forwarding_error_when_the_full_response_fails(self, use_case):
@@ -78,7 +77,7 @@ class TestCreateResponsesUseCase:
     async def test_should_stream_with_the_responses_reader_and_no_sentinel_when_the_request_asks_for_a_stream(self, use_case):
         # Arrange
         chunks = _chunk_stream("event: response.completed")
-        use_case.provider_request_stream_forwarder.forward_stream.return_value = ForwardedStream(chunks=chunks, headers=HEADERS)
+        use_case.provider_request_forwarder.forward_stream.return_value = ForwardedStream(chunks=chunks, headers=HEADERS)
         command = _command(stream=True)
 
         # Act
@@ -86,7 +85,7 @@ class TestCreateResponsesUseCase:
 
         # Assert
         assert result == CreateResponsesStreamUseCaseSuccess(chunks=chunks, headers=HEADERS)
-        use_case.provider_request_stream_forwarder.forward_stream.assert_awaited_once_with(
+        use_case.provider_request_forwarder.forward_stream.assert_awaited_once_with(
             command=command,
             router_type=RouterType.TEXT_GENERATION,
             endpoint=ProviderEndpoint.RESPONSES,
@@ -98,7 +97,7 @@ class TestCreateResponsesUseCase:
     async def test_should_return_the_forwarding_error_when_the_stream_cannot_be_opened(self, use_case):
         # Arrange
         error = RouterRateLimitExceededError(id=1, limit_type=LimitType.RPM, headers={})
-        use_case.provider_request_stream_forwarder.forward_stream.return_value = error
+        use_case.provider_request_forwarder.forward_stream.return_value = error
 
         # Act
         result = await use_case.execute(command=_command(stream=True))
