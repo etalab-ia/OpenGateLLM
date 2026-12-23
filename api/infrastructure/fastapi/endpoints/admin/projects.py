@@ -1,6 +1,7 @@
 from fastapi import Body, Depends, Path, Query, Security
 
 from api.dependencies import (
+    create_project_user_use_case_factory,
     delete_project_use_case_factory,
     get_one_project_use_case_factory,
     get_project_users_use_case_factory,
@@ -12,12 +13,15 @@ from api.domain.project.entities import ProjectSortField
 from api.domain.project.errors import (
     ProjectIsDefaultError,
     ProjectNotFoundError,
+    ProjectUserAlreadyExistsError,
+    UserCannotCreateProjectUserError,
     UserCannotDeleteProjectError,
     UserCannotReadProjectError,
     UserCannotReadProjectsError,
     UserCannotReadProjectUsersError,
     UserCannotUpdateProjectError,
 )
+from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
@@ -26,10 +30,13 @@ from api.infrastructure.fastapi.endpoints.admin import router
 from api.infrastructure.fastapi.endpoints.exceptions import (
     ProjectIsDefaultHTTPException,
     ProjectNotFoundHTTPException,
+    ProjectUserAlreadyExistsHTTPException,
     UnauthorizedActionHTTPException,
+    UserNotFoundHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.fastapi.schemas.projects import (
+    CreateProjectUserBody,
     ProjectResponse,
     ProjectsResponse,
     ProjectUserResponse,
@@ -37,6 +44,9 @@ from api.infrastructure.fastapi.schemas.projects import (
     UpdateProjectBody,
 )
 from api.use_cases.admin.projects import (
+    CreateProjectUserCommand,
+    CreateProjectUserUseCase,
+    CreateProjectUserUseCaseSuccess,
     DeleteProjectCommand,
     DeleteProjectUseCase,
     DeleteProjectUseCaseSuccess,
@@ -219,4 +229,41 @@ async def get_project_users(
         case ProjectNotFoundError(id=not_found_project_id):
             raise ProjectNotFoundHTTPException(not_found_project_id)
         case UserCannotReadProjectUsersError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.post(
+    path=EndpointRoute.ADMIN_PROJECT_USERS,
+    dependencies=[Security(dependency=AccessController())],
+    status_code=201,
+    responses=get_documentation_responses(
+        [ProjectNotFoundHTTPException, UserNotFoundHTTPException, ProjectUserAlreadyExistsHTTPException, UnauthorizedActionHTTPException]
+    ),
+)
+async def create_project_user(
+    organization_id: int = Path(description="The ID of the organization the project belongs to."),
+    project_id: int = Path(description="The ID of the project to add the user to."),
+    body: CreateProjectUserBody = Body(description="The user to add and their role."),
+    create_project_user_use_case: CreateProjectUserUseCase = Depends(create_project_user_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> ProjectUserResponse:
+    """
+    Add a user to a project of any organization, with a role.
+    """
+
+    command = CreateProjectUserCommand(
+        authenticated_user_id=authenticated_user.id, organization_id=organization_id, project_id=project_id, user_id=body.user_id, role=body.role
+    )
+    result = await create_project_user_use_case.execute(command)
+
+    match result:
+        case CreateProjectUserUseCaseSuccess(project_user=project_user):
+            return ProjectUserResponse.model_validate(project_user, from_attributes=True)
+        case ProjectNotFoundError(id=not_found_project_id):
+            raise ProjectNotFoundHTTPException(not_found_project_id)
+        case UserNotFoundError(id=not_found_user_id):
+            raise UserNotFoundHTTPException(user_id=not_found_user_id)
+        case ProjectUserAlreadyExistsError(project_id=existing_project_id, user_id=existing_user_id):
+            raise ProjectUserAlreadyExistsHTTPException(project_id=existing_project_id, user_id=existing_user_id)
+        case UserCannotCreateProjectUserError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)

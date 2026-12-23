@@ -11,6 +11,11 @@ class UpdateProjectBody(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(..., description="Name of the project.", examples=["my-project"])]  # fmt: off
 
 
+class CreateProjectUserBody(BaseModel):
+    user_id: Annotated[int, Field(description="ID of the user to add to the project.")]
+    role: Annotated[ProjectUserRole, Field(description="Role of the user in the project.")]
+
+
 class ProjectResponse(BaseModel):
     object: Annotated[Literal["project"], Field(default="project", description="Type of the object.")]
     id: Annotated[int, Field(description="ID of the project.")]
