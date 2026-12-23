@@ -6,17 +6,20 @@ from api.dependencies import (
     get_my_project_users_use_case_factory,
     get_my_projects_use_case_factory,
     update_my_project_use_case_factory,
+    update_my_project_user_use_case_factory,
 )
 from api.domain import SortOrder
 from api.domain.project.entities import ProjectSortField
 from api.domain.project.errors import (
     ProjectNotFoundError,
     ProjectUserAlreadyExistsError,
+    ProjectUserNotFoundError,
     UserCannotCreateProjectUserError,
     UserCannotReadProjectError,
     UserCannotReadProjectsError,
     UserCannotReadProjectUsersError,
     UserCannotUpdateProjectError,
+    UserCannotUpdateProjectUserError,
     UserNotInProjectOrganizationError,
 )
 from api.domain.user.errors import UserNotFoundError
@@ -27,6 +30,7 @@ from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.exceptions import (
     ProjectNotFoundHTTPException,
     ProjectUserAlreadyExistsHTTPException,
+    ProjectUserNotFoundHTTPException,
     UnauthorizedActionHTTPException,
     UserNotFoundHTTPException,
     UserNotInProjectOrganizationHTTPException,
@@ -39,6 +43,7 @@ from api.infrastructure.fastapi.schemas.projects import (
     ProjectUserResponse,
     ProjectUsersResponse,
     UpdateProjectBody,
+    UpdateProjectUserBody,
 )
 from api.use_cases.organizations import (
     CreateMyProjectUserCommand,
@@ -56,6 +61,9 @@ from api.use_cases.organizations import (
     UpdateMyProjectCommand,
     UpdateMyProjectUseCase,
     UpdateMyProjectUseCaseSuccess,
+    UpdateMyProjectUserCommand,
+    UpdateMyProjectUserUseCase,
+    UpdateMyProjectUserUseCaseSuccess,
 )
 
 router = APIRouter(prefix="/v1", tags=[RouterName.PROJECTS.title()])
@@ -228,3 +236,32 @@ async def create_my_project_user(
             raise ProjectUserAlreadyExistsHTTPException(project_id=existing_project_id, user_id=existing_user_id)
         case UserCannotCreateProjectUserError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.patch(
+    path=EndpointRoute.PROJECT_USERS + "/{user_id}",
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([ProjectUserNotFoundHTTPException, UnauthorizedActionHTTPException]),
+)
+async def update_my_project_user(
+    project_id: int = Path(description="The ID of the project."),
+    user_id: int = Path(description="The ID of the user whose role to change."),
+    body: UpdateProjectUserBody = Body(description="The new role of the user."),
+    update_my_project_user_use_case: UpdateMyProjectUserUseCase = Depends(update_my_project_user_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> ProjectUserResponse:
+    """
+    Change the role of a user in a project the user is an admin of, directly or as an admin of its organization.
+    """
+
+    command = UpdateMyProjectUserCommand(authenticated_user_id=authenticated_user.id, project_id=project_id, user_id=user_id, role=body.role)
+    result = await update_my_project_user_use_case.execute(command)
+
+    match result:
+        case UpdateMyProjectUserUseCaseSuccess(project_user=project_user):
+            return ProjectUserResponse.model_validate(project_user, from_attributes=True)
+        case ProjectUserNotFoundError(project_id=user_project_id, user_id=not_found_user_id):
+            raise ProjectUserNotFoundHTTPException(project_id=user_project_id, user_id=not_found_user_id)
+        case UserCannotUpdateProjectUserError(user_id=authenticated_user_id):
+            raise UnauthorizedActionHTTPException(authenticated_user_id)

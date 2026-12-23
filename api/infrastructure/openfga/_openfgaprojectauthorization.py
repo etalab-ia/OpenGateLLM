@@ -50,6 +50,18 @@ class OpenFgaProjectAuthorization(ProjectAuthorization):
 
         return await self.openfga_client.check(subject=user_subject, relation=ProjectRelation.CAN_CREATE_USER, object=project_object)
 
+    async def can_update_project_user(self, user_id: int) -> bool:
+        user_subject = AuthorizationObject.user(user_id)
+        platform_object = AuthorizationObject.platform()
+
+        return await self.openfga_client.check(subject=user_subject, relation=PlatformRelation.CAN_UPDATE_PROJECT_USER, object=platform_object)
+
+    async def can_update_my_project_user(self, user_id: int, project_id: int) -> bool:
+        user_subject = AuthorizationObject.user(user_id)
+        project_object = AuthorizationObject.project(project_id)
+
+        return await self.openfga_client.check(subject=user_subject, relation=ProjectRelation.CAN_UPDATE_USER, object=project_object)
+
     async def can_delete_project(self, user_id: int) -> bool:
         user_subject = AuthorizationObject.user(user_id)
         platform_object = AuthorizationObject.platform()

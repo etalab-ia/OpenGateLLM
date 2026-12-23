@@ -16,6 +16,10 @@ class CreateProjectUserBody(BaseModel):
     role: Annotated[ProjectUserRole, Field(description="Role of the user in the project.")]
 
 
+class UpdateProjectUserBody(BaseModel):
+    role: Annotated[ProjectUserRole, Field(description="Role of the user in the project.")]
+
+
 class ProjectResponse(BaseModel):
     object: Annotated[Literal["project"], Field(default="project", description="Type of the object.")]
     id: Annotated[int, Field(description="ID of the project.")]

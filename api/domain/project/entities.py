@@ -38,5 +38,8 @@ class ProjectUser(BaseModel):
     role: ProjectUserRole
     created: UtcDatetime
 
+    def with_role(self, role: ProjectUserRole) -> "ProjectUser":
+        return self.model_copy(update={"role": role})
+
 
 ProjectUserPage = EntitiesPage["ProjectUser"]

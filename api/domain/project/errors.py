@@ -43,6 +43,17 @@ class UserCannotDeleteProjectError:
 
 
 @dataclass
+class UserCannotUpdateProjectUserError:
+    user_id: int
+
+
+@dataclass
+class ProjectUserNotFoundError:
+    project_id: int
+    user_id: int
+
+
+@dataclass
 class ProjectUserAlreadyExistsError:
     project_id: int
     user_id: int
