@@ -140,7 +140,7 @@ class BootstrapAdminUseCase:
                 )
                 match result:
                     case User() as user:
-                        pass
+                        await self.organization_authorization.add_organization_user(organization_id=organization.id, user_id=user.id)
                     case UserAlreadyExistsError():
                         return BootstrapAdminUseCaseSkipped()
 
