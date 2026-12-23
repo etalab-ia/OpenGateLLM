@@ -28,11 +28,13 @@ URL = f"/v1{EndpointRoute.CHAT_COMPLETIONS}"
 DEFAULT_MODEL_NAME = "chat-router"
 SAMPLE_VALIDATION_ERRORS = [{"type": "missing", "loc": ["messages"], "msg": "Field required", "input": {}}]
 
-STREAM_LINES = [
-    'data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-model", "choices": [{"index": 0, "delta": {"content": "Hello"}}]}',  # noqa: E501
-    'data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-model", "choices": [{"index": 0, "delta": {"content": " world"}}]}',  # noqa: E501
-    "data: [DONE]",
-]
+STREAM_BODY = "\n\n".join(
+    [
+        'data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-model", "choices": [{"index": 0, "delta": {"content": "Hello"}}]}',  # noqa: E501
+        'data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-model", "choices": [{"index": 0, "delta": {"content": " world"}}]}',  # noqa: E501
+        "data: [DONE]",
+    ]
+)
 
 
 def _valid_body(**overrides) -> dict:
@@ -99,7 +101,7 @@ class TestCreateChatCompletions:
         admin_key = await create_key(db_session, name="admin_chat_stream_key", user=self.router_owner)
         await self._create_router(db_session)
 
-        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, lines=STREAM_LINES)
+        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=STREAM_BODY)
 
         response = await client.post(
             url=URL,
@@ -143,7 +145,7 @@ class TestCreateChatCompletions:
     async def test_streamed_request_charges_the_router_limits(self, client: AsyncClient, db_session, router_rate_limiter):
         limits = {LimitType.RPM: 100, LimitType.RPD: 200, LimitType.TPM: 1000, LimitType.TPD: 2000}
         router = await self._create_router_with_limits(db_session, limits=limits)
-        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, lines=STREAM_LINES)
+        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=STREAM_BODY)
 
         response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
 
@@ -162,7 +164,7 @@ class TestCreateChatCompletions:
         router = await self._create_router_with_limits(db_session, limits=limits)
         router_id = router.id
         user_id = self.user.id
-        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, lines=STREAM_LINES)
+        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body=STREAM_BODY)
         allowed_response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(stream=True))
         assert allowed_response.status_code == 200, allowed_response.text
 
@@ -177,7 +179,7 @@ class TestCreateChatCompletions:
         admin_key = await create_key(db_session, name="admin_chat_stream_error_key", user=self.router_owner)
         await self._create_router(db_session)
 
-        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, lines=['{"detail": "bad request"}'], status_code=400)
+        mock_chat_completions_stream(respx_mock=respx, provider_type=ProviderType.VLLM, body='{"detail": "bad request"}', status_code=400)
 
         response = await client.post(
             url=URL,

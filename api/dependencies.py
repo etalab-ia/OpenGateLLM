@@ -451,6 +451,51 @@ def create_chat_completions_use_case_factory(
     )
 
 
+# responses use cases
+def create_responses_use_case_factory(
+    postgres_session: AutocommitSession = Depends(get_autocommit_postgres_session),
+    redis_client: Redis = Depends(get_redis_client),
+    router_rate_limiter: RouterRateLimiter = Depends(_router_rate_limiter),
+    model_environmental_impacts_computer: ModelEnvironmentalImpactsComputer = Depends(_model_environmental_impacts_computer),
+    model_tokenizer: ModelTokenizer = Depends(_model_tokenizer),
+    provider_client: ProviderClient = Depends(_provider_client),
+    usage_context: UsageContext = Depends(_usage_recorder),
+    usage_repository: UsageRepository = Depends(_usage_repository),
+) -> CreateResponsesUseCase:
+    usage_biller = _usage_biller(
+        model_environmental_impacts_computer=model_environmental_impacts_computer,
+        model_tokenizer=model_tokenizer,
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_context,
+        usage_repository=usage_repository,
+    )
+    request_admitter = _request_admitter(
+        model_tokenizer=model_tokenizer,
+        router_rate_limiter=router_rate_limiter,
+        router_repository=_router_repository(postgres_session),
+        usage_context=usage_context,
+    )
+    provider_reserver = _provider_reserver(redis_client)
+    provider_request_forwarder = _provider_request_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    provider_request_stream_forwarder = _provider_request_stream_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateResponsesUseCase(
+        provider_request_forwarder=provider_request_forwarder,
+        provider_request_stream_forwarder=provider_request_stream_forwarder,
+    )
+
+
 # auth use cases
 def auth_login_use_case_factory(
     postgres_session: AsyncSession = Depends(get_postgres_session),
@@ -1052,49 +1097,4 @@ def get_providers_use_case_factory(
     return GetProvidersUseCase(
         provider_repository=_provider_repository(postgres_session),
         provider_authorization=provider_authorization,
-    )
-
-
-# responses use cases
-def create_responses_use_case_factory(
-    postgres_session: AutocommitSession = Depends(get_autocommit_postgres_session),
-    redis_client: Redis = Depends(get_redis_client),
-    router_rate_limiter: RouterRateLimiter = Depends(_router_rate_limiter),
-    model_environmental_impacts_computer: ModelEnvironmentalImpactsComputer = Depends(_model_environmental_impacts_computer),
-    model_tokenizer: ModelTokenizer = Depends(_model_tokenizer),
-    provider_client: ProviderClient = Depends(_provider_client),
-    usage_context: UsageContext = Depends(_usage_recorder),
-    usage_repository: UsageRepository = Depends(_usage_repository),
-) -> CreateResponsesUseCase:
-    usage_biller = _usage_biller(
-        model_environmental_impacts_computer=model_environmental_impacts_computer,
-        model_tokenizer=model_tokenizer,
-        router_rate_limiter=router_rate_limiter,
-        usage_context=usage_context,
-        usage_repository=usage_repository,
-    )
-    request_admitter = _request_admitter(
-        model_tokenizer=model_tokenizer,
-        router_rate_limiter=router_rate_limiter,
-        router_repository=_router_repository(postgres_session),
-        usage_context=usage_context,
-    )
-    provider_reserver = _provider_reserver(redis_client)
-    provider_request_forwarder = _provider_request_forwarder(
-        provider_client=provider_client,
-        provider_reserver=provider_reserver,
-        request_admitter=request_admitter,
-        usage_biller=usage_biller,
-        usage_context=usage_context,
-    )
-    provider_request_stream_forwarder = _provider_request_stream_forwarder(
-        provider_client=provider_client,
-        provider_reserver=provider_reserver,
-        request_admitter=request_admitter,
-        usage_biller=usage_biller,
-        usage_context=usage_context,
-    )
-    return CreateResponsesUseCase(
-        provider_request_forwarder=provider_request_forwarder,
-        provider_request_stream_forwarder=provider_request_stream_forwarder,
     )

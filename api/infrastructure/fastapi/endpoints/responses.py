@@ -50,6 +50,7 @@ router = APIRouter(prefix="/v1", tags=[RouterName.RESPONSES.title()])
             ModelNotFoundHTTPException,
             RateLimitExceededHTTPException,
             TextNotTokenizableHTTPException,
+            UnsupportedProviderEndpointHTTPException,
             WrongModelTypeHTTPException,
         ]
     ),
@@ -93,7 +94,7 @@ async def create_responses(
             raise WrongModelTypeHTTPException(expected_type=expected_type, actual_type=actual_type)
         case UserHasNoAccessToRouterError():
             raise ModelNotFoundHTTPException(name=body.model)
-        case TooBusyModelError(detail=detail):
+        case TooBusyModelError():
             raise ModelIsTooBusyExceptionHTTPException()
         case TextNotTokenizableError():
             raise TextNotTokenizableHTTPException()
