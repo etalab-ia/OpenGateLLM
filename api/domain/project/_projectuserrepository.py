@@ -21,6 +21,10 @@ class ProjectUserRepository(ABC):
         pass
 
     @abstractmethod
+    async def delete_project_user(self, project_id: int, user_id: int) -> ProjectUser | ProjectUserNotFoundError:
+        pass
+
+    @abstractmethod
     async def get_project_users_page(self, project_id: int, limit: int, offset: int) -> ProjectUserPage:
         pass
 

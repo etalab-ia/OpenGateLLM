@@ -128,6 +128,36 @@ class TestUpdateProjectUser:
 
 
 @pytest.mark.asyncio(loop_scope="session")
+class TestDeleteProjectUser:
+    async def test_should_delete_and_return_only_this_project_user(self, repository, db_session):
+        # Arrange
+        project_user = ProjectUserSQLFactory(role=ProjectUserRole.ADMIN)
+        other_project_user = ProjectUserSQLFactory(project=project_user.project)
+        await db_session.flush()
+
+        # Act
+        result = await repository.delete_project_user(project_id=project_user.project_id, user_id=project_user.user_id)
+
+        # Assert
+        assert result == ProjectUser(
+            project_id=project_user.project_id, user_id=project_user.user_id, role=ProjectUserRole.ADMIN, created=project_user.created
+        )
+        remaining = await db_session.scalars(select(ProjectUserTable.user_id).where(ProjectUserTable.project_id == project_user.project_id))
+        assert list(remaining) == [other_project_user.user_id]
+
+    async def test_should_return_project_user_not_found_when_the_user_is_not_in_the_project(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.delete_project_user(project_id=project.id, user_id=UNKNOWN_USER_ID)
+
+        # Assert
+        assert result == ProjectUserNotFoundError(project_id=project.id, user_id=UNKNOWN_USER_ID)
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestGetProjectUsersPage:
     async def test_should_list_only_the_users_of_the_project_with_their_role(self, repository, db_session):
         # Arrange

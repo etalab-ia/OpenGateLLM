@@ -72,6 +72,7 @@ from api.use_cases.admin.plans import CreatePlanUseCase, DeletePlanUseCase, GetO
 from api.use_cases.admin.projects import (
     CreateProjectUserUseCase,
     DeleteProjectUseCase,
+    DeleteProjectUserUseCase,
     GetOneProjectUseCase,
     GetProjectsUseCase,
     GetProjectUsersUseCase,
@@ -100,6 +101,7 @@ from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
 from api.use_cases.organizations import (
     CreateMyProjectUserUseCase,
+    DeleteMyProjectUserUseCase,
     GetMyOrganizationUseCase,
     GetMyProjectsUseCase,
     GetMyProjectUseCase,
@@ -781,6 +783,26 @@ def update_my_project_user_use_case_factory(
     project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> UpdateMyProjectUserUseCase:
     return UpdateMyProjectUserUseCase(
+        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
+    )
+
+
+def delete_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> DeleteProjectUserUseCase:
+    return DeleteProjectUserUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def delete_my_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> DeleteMyProjectUserUseCase:
+    return DeleteMyProjectUserUseCase(
         project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
     )
 

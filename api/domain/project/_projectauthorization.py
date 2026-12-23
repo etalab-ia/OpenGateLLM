@@ -39,6 +39,14 @@ class ProjectAuthorization(ABC):
         pass
 
     @abstractmethod
+    async def can_delete_project_user(self, user_id: int) -> bool:
+        pass
+
+    @abstractmethod
+    async def can_delete_my_project_user(self, user_id: int, project_id: int) -> bool:
+        pass
+
+    @abstractmethod
     async def can_delete_project(self, user_id: int) -> bool:
         pass
 
