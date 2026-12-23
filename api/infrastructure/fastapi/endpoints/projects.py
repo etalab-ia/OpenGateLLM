@@ -2,6 +2,7 @@ from fastapi import APIRouter, Body, Depends, Path, Query, Security
 
 from api.dependencies import (
     create_my_project_user_use_case_factory,
+    delete_my_project_user_use_case_factory,
     get_my_project_use_case_factory,
     get_my_project_users_use_case_factory,
     get_my_projects_use_case_factory,
@@ -15,6 +16,7 @@ from api.domain.project.errors import (
     ProjectUserAlreadyExistsError,
     ProjectUserNotFoundError,
     UserCannotCreateProjectUserError,
+    UserCannotDeleteProjectUserError,
     UserCannotReadProjectError,
     UserCannotReadProjectsError,
     UserCannotReadProjectUsersError,
@@ -49,6 +51,9 @@ from api.use_cases.organizations import (
     CreateMyProjectUserCommand,
     CreateMyProjectUserUseCase,
     CreateMyProjectUserUseCaseSuccess,
+    DeleteMyProjectUserCommand,
+    DeleteMyProjectUserUseCase,
+    DeleteMyProjectUserUseCaseSuccess,
     GetMyProjectCommand,
     GetMyProjectsCommand,
     GetMyProjectsUseCase,
@@ -264,4 +269,32 @@ async def update_my_project_user(
         case ProjectUserNotFoundError(project_id=user_project_id, user_id=not_found_user_id):
             raise ProjectUserNotFoundHTTPException(project_id=user_project_id, user_id=not_found_user_id)
         case UserCannotUpdateProjectUserError(user_id=authenticated_user_id):
+            raise UnauthorizedActionHTTPException(authenticated_user_id)
+
+
+@router.delete(
+    path=EndpointRoute.PROJECT_USERS + "/{user_id}",
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([ProjectUserNotFoundHTTPException, UnauthorizedActionHTTPException]),
+)
+async def delete_my_project_user(
+    project_id: int = Path(description="The ID of the project."),
+    user_id: int = Path(description="The ID of the user to remove from the project."),
+    delete_my_project_user_use_case: DeleteMyProjectUserUseCase = Depends(delete_my_project_user_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> ProjectUserResponse:
+    """
+    Remove a user from a project the user is an admin of, directly or as an admin of its organization.
+    """
+
+    command = DeleteMyProjectUserCommand(authenticated_user_id=authenticated_user.id, project_id=project_id, user_id=user_id)
+    result = await delete_my_project_user_use_case.execute(command)
+
+    match result:
+        case DeleteMyProjectUserUseCaseSuccess(project_user=project_user):
+            return ProjectUserResponse.model_validate(project_user, from_attributes=True)
+        case ProjectUserNotFoundError(project_id=user_project_id, user_id=not_found_user_id):
+            raise ProjectUserNotFoundHTTPException(project_id=user_project_id, user_id=not_found_user_id)
+        case UserCannotDeleteProjectUserError(user_id=authenticated_user_id):
             raise UnauthorizedActionHTTPException(authenticated_user_id)

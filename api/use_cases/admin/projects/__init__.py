@@ -1,5 +1,6 @@
 from ._createprojectuserusecase import CreateProjectUserCommand, CreateProjectUserUseCase, CreateProjectUserUseCaseSuccess
 from ._deleteprojectusecase import DeleteProjectCommand, DeleteProjectUseCase, DeleteProjectUseCaseSuccess
+from ._deleteprojectuserusecase import DeleteProjectUserCommand, DeleteProjectUserUseCase, DeleteProjectUserUseCaseSuccess
 from ._getoneprojectusecase import GetOneProjectCommand, GetOneProjectUseCase, GetOneProjectUseCaseSuccess
 from ._getprojectsusecase import GetProjectsCommand, GetProjectsUseCase, GetProjectsUseCaseSuccess
 from ._getprojectusersusecase import GetProjectUsersCommand, GetProjectUsersUseCase, GetProjectUsersUseCaseSuccess
@@ -13,6 +14,9 @@ __all__ = [
     "DeleteProjectCommand",
     "DeleteProjectUseCase",
     "DeleteProjectUseCaseSuccess",
+    "DeleteProjectUserCommand",
+    "DeleteProjectUserUseCase",
+    "DeleteProjectUserUseCaseSuccess",
     "GetOneProjectCommand",
     "GetOneProjectUseCase",
     "GetOneProjectUseCaseSuccess",

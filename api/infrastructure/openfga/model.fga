@@ -14,6 +14,7 @@ type platform
     define can_update_project: admin
     define can_create_project_user: admin
     define can_update_project_user: admin
+    define can_delete_project_user: admin
     define can_delete_project: admin
 
     define can_create_user: admin
@@ -57,3 +58,4 @@ type project
 
     define can_create_user: admin
     define can_update_user: admin
+    define can_delete_user: admin

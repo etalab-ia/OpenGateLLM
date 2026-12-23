@@ -53,6 +53,16 @@ class PostgresProjectUserRepository(ProjectUserRepository):
 
         return ProjectUser.model_validate(row, from_attributes=True)
 
+    async def delete_project_user(self, project_id: int, user_id: int) -> ProjectUser | ProjectUserNotFoundError:
+        statement = (
+            delete(ProjectUserTable).where(ProjectUserTable.project_id == project_id, ProjectUserTable.user_id == user_id).returning(ProjectUserTable)
+        )
+        row = (await self.postgres_session.execute(statement)).scalar_one_or_none()
+        if row is None:
+            return ProjectUserNotFoundError(project_id=project_id, user_id=user_id)
+
+        return ProjectUser.model_validate(row, from_attributes=True)
+
     async def get_project_users_page(self, project_id: int, limit: int, offset: int) -> ProjectUserPage:
         condition = ProjectUserTable.project_id == project_id
         project_users_query = (

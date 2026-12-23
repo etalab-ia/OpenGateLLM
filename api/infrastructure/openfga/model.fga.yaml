@@ -43,6 +43,7 @@ tests:
           can_update_project: true
           can_create_project_user: true
           can_update_project_user: true
+          can_delete_project_user: true
           can_delete_project: true
           can_create_user: true
           can_read_user: true
@@ -73,6 +74,7 @@ tests:
           can_update_project: false
           can_create_project_user: false
           can_update_project_user: false
+          can_delete_project_user: false
           can_delete_project: false
           can_create_user: false
           can_read_user: false
@@ -199,18 +201,21 @@ tests:
           can_update: true
           can_create_user: true
           can_update_user: true
+          can_delete_user: true
       - user: user:frank
         object: project:1
         assertions:
           can_update: true
           can_create_user: true
           can_update_user: true
+          can_delete_user: true
       - user: user:dave
         object: project:1
         assertions:
           can_update: false
           can_create_user: false
           can_update_user: false
+          can_delete_user: false
 
   - name: a platform admin or an admin of another organization cannot update the project or add users to it through the project
     check:
@@ -220,9 +225,11 @@ tests:
           can_update: false
           can_create_user: false
           can_update_user: false
+          can_delete_user: false
       - user: user:frank
         object: project:2
         assertions:
           can_update: false
           can_create_user: false
           can_update_user: false
+          can_delete_user: false
