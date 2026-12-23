@@ -20,13 +20,6 @@ from ._providerreserver import ProviderReserver
 from ._requestadmitter import AdmittedRequest, RequestAdmissionError, RequestAdmitter
 from ._usagebiller import UsageBiller
 
-
-@dataclass
-class ProviderRequestForwardingUseCaseSuccess[TData]:
-    data: TData
-    headers: dict[str, str]
-
-
 type ProviderCallError = (
     NoAvailableProviderError
     | ProviderAdapterValidationRequestError
@@ -36,8 +29,7 @@ type ProviderCallError = (
     | UnknownModelError
     | UnsupportedProviderEndpointError
 )
-type ProviderRequestForwardingUseCaseError = RequestAdmissionError | ProviderCallError
-type ProviderRequestForwardingUseCaseResult[TData] = ProviderRequestForwardingUseCaseSuccess[TData] | ProviderRequestForwardingUseCaseError
+type ProviderRequestForwardingError = RequestAdmissionError | ProviderCallError
 
 
 @dataclass
@@ -63,7 +55,7 @@ class ProviderRequestForwarder:
 
     async def forward(
         self, command: ForwardingCommand, router_type: RouterType, endpoint: ProviderEndpoint
-    ) -> ForwardedResponse | ProviderRequestForwardingUseCaseError:
+    ) -> ForwardedResponse | ProviderRequestForwardingError:
         result = await self.request_admitter.admit(command=command, router_type=router_type)
         match result:
             case AdmittedRequest() as admitted_request:

@@ -1,16 +1,33 @@
+from dataclasses import dataclass
+
 from api.domain.provider.entities import ProviderEndpoint
 from api.domain.rerank.entities import CreateRerankBody, Rerank
 from api.domain.router.entities import RouterType
-from api.use_cases._providerrequestforwardingusecase import ProviderRequestForwardingUseCase
-from api.use_cases.services import ForwardingCommand, ProviderRequestForwardingUseCaseResult, ProviderRequestForwardingUseCaseSuccess
+from api.use_cases.services import ForwardedResponse, ForwardingCommand, ProviderRequestForwarder, ProviderRequestForwardingError
 
 
 class CreateRerankCommand(ForwardingCommand[CreateRerankBody]): ...
 
 
-CreateRerankUseCaseSuccess = ProviderRequestForwardingUseCaseSuccess
+@dataclass
+class CreateRerankUseCaseSuccess:
+    data: Rerank
+    headers: dict[str, str]
 
 
-class CreateRerankUseCase(ProviderRequestForwardingUseCase[CreateRerankCommand, ProviderRequestForwardingUseCaseResult[Rerank]]):
-    ROUTER_TYPE = RouterType.TEXT_CLASSIFICATION
-    ENDPOINT = ProviderEndpoint.RERANK
+type CreateRerankUseCaseResult = CreateRerankUseCaseSuccess | ProviderRequestForwardingError
+
+
+class CreateRerankUseCase:
+    def __init__(self, provider_request_forwarder: ProviderRequestForwarder) -> None:
+        self.provider_request_forwarder = provider_request_forwarder
+
+    async def execute(self, command: CreateRerankCommand) -> CreateRerankUseCaseResult:
+        result = await self.provider_request_forwarder.forward(
+            command=command, router_type=RouterType.TEXT_CLASSIFICATION, endpoint=ProviderEndpoint.RERANK
+        )
+        match result:
+            case ForwardedResponse() as forwarded_response:
+                return CreateRerankUseCaseSuccess(data=forwarded_response.response.data, headers=forwarded_response.headers)
+            case error:
+                return error

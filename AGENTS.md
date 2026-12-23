@@ -132,8 +132,8 @@ class VerbNounUseCase:
 
 - **Keep the business flow readable in `execute()`.** A step may be extracted if it returns `Value | Error` and `execute()` does the `match`. A helper that aborts on its own or hides a branch (`_sync_user` choosing create vs update) is wrong: from `execute()` alone you must see every path the request can take.
 - Outside `execute()`: `__init__`, pure `@staticmethod` helpers reused several times (never module-level functions), and override points.
-- **Step-down order**: a method is declared right after its first caller (reference: `api/use_cases/_providerrequestforwardingusecase.py`).
-- Override points: the `AuthSsoLoginUseCase` public hooks (`has_access`, `get_user_name`, `get_role_id`, `get_organization_id`, `get_plan_id`) are a documented operator contract — do not inline them, do not add new ones. `ProviderRequestForwardingUseCase` subclasses vary only `_check_command` and `_build_success`; a subclass with a different flow shape writes its own `execute()` (`CreateChatCompletionsUseCase`) instead of widening the hooks.
+- **Step-down order**: a method is declared right after its first caller (reference: `api/use_cases/services/_providerrequestforwarder.py`).
+- Override points: the `AuthSsoLoginUseCase` public hooks (`has_access`, `get_user_name`, `get_role_id`, `get_organization_id`, `get_plan_id`) are a documented operator contract — do not inline them, do not add new ones.
 - A use case never calls `asyncio.sleep` or the `random` module: they come in through ports / an injected `random.Random`.
 
 ## Postgres session
@@ -212,7 +212,7 @@ Mirror an existing test for the same verb (`test_get_roles.py`, `test_create_key
 - Names: `test_should_<behavior>_when_<condition>`. Mocks and mock fixtures are prefixed `mock_`. Bodies use `# Arrange` / `# Act` / `# Assert`.
 - An endpoint test file has one class per kind of test: `Test<Action><Resource>` runs the whole stack (happy path, auth), `Test<Action><Resource>ErrorMapping` and `Test<Action><Resource><Translation>` double the use case to test how the endpoint maps its result and builds its command (`test_update_router_provider.py`).
 - Async integration tests: `@pytest.mark.asyncio(loop_scope="session")`.
-- **Unit port doubles are `create_autospec(Port, instance=True, spec_set=True)` on the domain port**, never bare `MagicMock()` / `AsyncMock()`, never an infrastructure adapter. If the spec rejects a call, fix the call. Never `patch` or `monkeypatch` a use case test. Reference: `api/tests/unit/use_case/test_providerrequestforwadingusecase.py`.
+- **Unit port doubles are `create_autospec(Port, instance=True, spec_set=True)` on the domain port**, never bare `MagicMock()` / `AsyncMock()`, never an infrastructure adapter. If the spec rejects a call, fix the call. Never `patch` or `monkeypatch` a use case test. Reference: `api/tests/unit/use_case/services/test_providerrequestforwarder.py`.
 - Mock tokenizers with `side_effect = lambda texts: len(texts)`, never a constant `return_value` (empty `texts` must give `0`).
 - Do not test: unused constructor arguments, 500s, generic Pydantic 422s, extra HTTP-exception constructor variants, identical error-propagation arms more than once.
 - Never mock the Langfuse SDK: use `InMemorySpanExporter` + `respx` (`test_langfuserequesttracer.py`).
