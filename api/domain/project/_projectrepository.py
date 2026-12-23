@@ -28,5 +28,9 @@ class ProjectRepository(ABC):
         pass
 
     @abstractmethod
+    async def update_project(self, project: Project) -> Project | ProjectNotFoundError:
+        pass
+
+    @abstractmethod
     async def delete_project(self, project_id: int) -> Project | ProjectNotFoundError:
         pass
