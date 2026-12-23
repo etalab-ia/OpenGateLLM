@@ -61,8 +61,11 @@ class Response(Response, ProviderJsonResponse):
             **usage.model_dump(),
             "input_tokens": extras.get("input_tokens", usage.prompt_tokens),
             "output_tokens": extras.get("output_tokens", usage.completion_tokens),
-            "input_tokens_details": extras.get("input_tokens_details")
-            or {"cached_tokens": usage.prompt_tokens_details.cached_tokens, "cache_write_tokens": 0},
+            "input_tokens_details": {
+                "cached_tokens": usage.prompt_tokens_details.cached_tokens,
+                "cache_write_tokens": 0,
+                **(extras.get("input_tokens_details") or {}),
+            },
             "output_tokens_details": extras.get("output_tokens_details") or {"reasoning_tokens": 0},
         }
 

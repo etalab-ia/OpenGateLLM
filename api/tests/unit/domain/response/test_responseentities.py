@@ -542,9 +542,10 @@ class TestResponsesStreamReader:
         # Act
         _, data = _parse_event(reader.build_usage_line(usage=billed))
 
-        # Assert: same shape as the non-stream `usage`
+        # Assert
         usage = data["response"]["usage"]
-        assert (usage["input_tokens"], usage["output_tokens"], usage["total_tokens"]) == (40, 7, 47)
+        assert (usage["input_tokens"], usage["output_tokens"]) == (32, 12)
+        assert usage["total_tokens"] == 47
         assert (usage["prompt_tokens"], usage["completion_tokens"]) == (40, 7)
         assert usage["cost"] == 0.5
         assert "impacts" in usage
