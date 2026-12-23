@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from api.domain.router import RouterAuthorization, RouterRepository
-from api.domain.router.entities import Router, RouterType
+from api.domain.router.entities import QosMaxWait, Router, RouterType
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, UserCannotCreateRouterError
 
 
@@ -13,7 +13,7 @@ class CreateRouterCommand:
     aliases: list[str]
     cost_prompt_tokens: float
     cost_completion_tokens: float
-    qos_retries_before_reject: int | None = None
+    qos_max_wait_seconds: QosMaxWait = QosMaxWait(None)
 
 
 @dataclass
@@ -40,7 +40,7 @@ class CreateRouterUseCase:
         result = await self.router_repository.create_router(
             name=command.name,
             router_type=command.router_type,
-            qos_retries_before_reject=command.qos_retries_before_reject,
+            qos_max_wait_seconds=command.qos_max_wait_seconds,
             cost_prompt_tokens=command.cost_prompt_tokens,
             cost_completion_tokens=command.cost_completion_tokens,
             user_id=command.user_id,

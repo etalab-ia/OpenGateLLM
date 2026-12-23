@@ -134,7 +134,7 @@ class VerbNounUseCase:
 - Outside `execute()`: `__init__`, pure `@staticmethod` helpers reused several times (never module-level functions), and override points.
 - **Step-down order**: a method is declared right after its first caller (reference: `api/use_cases/services/_providerrequestforwarder.py`).
 - Override points: the `AuthSsoLoginUseCase` public hooks (`has_access`, `get_user_name`, `get_role_id`, `get_organization_id`, `get_plan_id`) are a documented operator contract — do not inline them, do not add new ones.
-- A use case never calls `asyncio.sleep` or the `random` module: they come in through ports / an injected `random.Random`.
+- A use case never calls `asyncio.sleep`, the `random` module or the clock: they come in through ports, an injected `random.Random` or an injected `time.monotonic`.
 
 ## Postgres session
 

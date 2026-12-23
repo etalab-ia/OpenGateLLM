@@ -159,7 +159,7 @@ class RoutersState(EntityState):
                 duplicate = Router(
                     copied_from=router.name,
                     type=router.type,
-                    qos_retries_before_reject=router.qos_retries_before_reject,
+                    qos_max_wait_seconds=router.qos_max_wait_seconds,
                     cost_prompt_tokens=router.cost_prompt_tokens,
                     cost_completion_tokens=router.cost_completion_tokens,
                 )
@@ -179,7 +179,7 @@ class RoutersState(EntityState):
             "name": router.name,
             "type": router.type,
             "aliases": [alias.strip() for alias in (router.aliases or "").split(",") if alias.strip()],
-            "qos_retries_before_reject": router.qos_retries_before_reject if router.qos_retries_before_reject != "" else None,
+            "qos_max_wait_seconds": router.qos_max_wait_seconds if router.qos_max_wait_seconds != "" else None,
             "cost_prompt_tokens": router.cost_prompt_tokens,
             "cost_completion_tokens": router.cost_completion_tokens,
         }

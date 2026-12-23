@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 import random
+import time
 from unittest.mock import create_autospec
 
 from fastapi import FastAPI, Request
@@ -98,6 +99,7 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
         router_concurrency_limiter=create_autospec(RouterConcurrencyLimiter, instance=True, spec_set=True),
         router_waiting_queue=create_autospec(RouterWaitingQueue, instance=True, spec_set=True),
         random_generator=random.Random(),
+        monotonic_clock=time.monotonic,
     )
     request_admitter = RequestAdmitter(
         model_tokenizer=tokenizer,

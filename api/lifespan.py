@@ -21,6 +21,7 @@ from api.domain.model.errors import (
 )
 from api.domain.provider.entities import QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderInvalidResponseError, ProviderNotReachableError
+from api.domain.router.entities import QosMaxWait
 from api.domain.router.errors import RouterNameAlreadyExistsError
 from api.infrastructure.bcrypt import BcryptUserPasswordEncoder
 from api.infrastructure.configuration import Configuration, Tokenizer
@@ -225,7 +226,7 @@ def map_models_to_routers_to_create(models: list[ModelConfiguration]) -> list[Ro
             name=model.name,
             type=model.type,
             aliases=model.aliases,
-            qos_retries_before_reject=model.qos_retries_before_reject,
+            qos_max_wait_seconds=QosMaxWait(model.qos_max_wait_seconds),
             cost_prompt_tokens=model.cost_prompt_tokens,
             cost_completion_tokens=model.cost_completion_tokens,
             providers=[

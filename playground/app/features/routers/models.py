@@ -60,7 +60,7 @@ class Router(Entity):
     user: str | None = None
     type: str | None = None
     aliases: str | None = None
-    qos_retries_before_reject: int | None = None
+    qos_max_wait_seconds: float | None = None
     cost_prompt_tokens: float | None = None
     cost_completion_tokens: float | None = None
     max_context_length: int | None = None
@@ -81,7 +81,7 @@ class Router(Entity):
             user=user,
             type=router["type"],
             aliases=",".join(router["aliases"]) if router["aliases"] else "",
-            qos_retries_before_reject=router["qos_retries_before_reject"],
+            qos_max_wait_seconds=router["qos_max_wait_seconds"],
             cost_prompt_tokens=router["cost_prompt_tokens"],
             cost_completion_tokens=router["cost_completion_tokens"],
             max_context_length=router["max_context_length"],

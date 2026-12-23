@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
+import math
 from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 from api.domain import EntitiesPage, RouterType, UtcDatetime
 from api.domain.model.errors import InconsistentModelMaxContextLengthError, InconsistentModelQosLimitError, InconsistentModelVectorSizeError
@@ -10,6 +11,25 @@ from api.domain.provider.entities import Provider, ProviderCapabilities, Provide
 from api.domain.provider.errors import InvalidProviderTypeError
 
 RouterPage = EntitiesPage["Router"]
+
+
+class QosMaxWait(RootModel[Annotated[float | None, Field(ge=0)]]):
+    model_config = ConfigDict(frozen=True)
+
+    @property
+    def seconds(self) -> float | None:
+        return self.root
+
+    @property
+    def enforces_limits(self) -> bool:
+        return self.root is not None
+
+    def deadline_from(self, now: float) -> float:
+        return now + (self.root or 0)
+
+    @property
+    def shortest_retry_after_seconds(self) -> int:
+        return max(1, math.ceil(self.root or 0))
 
 
 class Router(BaseModel):
@@ -23,7 +43,7 @@ class Router(BaseModel):
     providers: Providers
     created: UtcDatetime
     updated: UtcDatetime
-    qos_retries_before_reject: int | None = None
+    qos_max_wait_seconds: QosMaxWait = QosMaxWait(None)
 
     def with_name(self, name: str) -> "Router":
         return self.model_copy(update={"name": name})
@@ -40,8 +60,8 @@ class Router(BaseModel):
     def with_aliases(self, aliases: list[str]) -> "Router":
         return self.model_copy(update={"aliases": aliases})
 
-    def with_qos_retries_before_reject(self, qos_retries_before_reject: int | None) -> "Router":
-        return self.model_copy(update={"qos_retries_before_reject": qos_retries_before_reject})
+    def with_qos_max_wait_seconds(self, qos_max_wait_seconds: QosMaxWait) -> "Router":
+        return self.model_copy(update={"qos_max_wait_seconds": qos_max_wait_seconds})
 
     def with_provider(self, provider: Provider) -> "Router":
         return self.model_copy(update={"providers": self.providers.with_provider(provider)})
@@ -120,7 +140,7 @@ class Router(BaseModel):
 
     @property
     def enforces_limits(self) -> bool:
-        return self.qos_retries_before_reject is not None
+        return self.qos_max_wait_seconds.enforces_limits
 
     def enforced_qos_limit(self, provider: Provider) -> QosLimit:
         """The limit a reservation on the provider enforces: unlimited when the router does not enforce limits."""

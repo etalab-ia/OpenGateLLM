@@ -19,5 +19,5 @@ class RouterWaitingQueue(ABC):
         """Free the place of the request, even when the request is cancelled. Without effect when it holds none."""
 
     @abstractmethod
-    async def wait_for_capacity(self, seconds: float) -> None:
-        """Pause before the next reservation attempt, for at most `seconds`."""
+    async def wait_before_retrying(self, seconds: float) -> None:
+        """Pause for `seconds` before the next reservation attempt."""

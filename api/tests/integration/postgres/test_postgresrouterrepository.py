@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from api.domain import SortField, SortOrder
 from api.domain.provider.entities import QosLimit
-from api.domain.router.entities import Router, RouterType
+from api.domain.router.entities import QosMaxWait, Router, RouterType
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, RouterNotFoundError
 from api.infrastructure.postgres import PostgresRouterRepository
 from api.infrastructure.postgres.models import Provider as ProviderTable
@@ -21,7 +21,7 @@ def to_router_domain(router_sql, aliases: list[str] | None = None) -> Router:
         user_id=router_sql.user_id,
         type=RouterType(router_sql.type),
         aliases=aliases or [],
-        qos_retries_before_reject=router_sql.qos_retries_before_reject,
+        qos_max_wait_seconds=router_sql.qos_max_wait_seconds,
         cost_prompt_tokens=router_sql.cost_prompt_tokens or 0.0,
         cost_completion_tokens=router_sql.cost_completion_tokens or 0.0,
         providers=[],
@@ -86,7 +86,7 @@ class TestCreateRouter:
         result = await repository.create_router(
             name="test-router",
             router_type=RouterType.TEXT_GENERATION,
-            qos_retries_before_reject=4,
+            qos_max_wait_seconds=QosMaxWait(4),
             cost_prompt_tokens=0.001,
             cost_completion_tokens=0.002,
             user_id=user.id,
@@ -96,7 +96,7 @@ class TestCreateRouter:
         assert isinstance(result, Router)
         assert result.name == "test-router"
         assert result.type == RouterType.TEXT_GENERATION
-        assert result.qos_retries_before_reject == 4
+        assert result.qos_max_wait_seconds == QosMaxWait(4)
         assert result.cost_prompt_tokens == 0.001
         assert result.cost_completion_tokens == 0.002
         assert result.user_id == user.id
@@ -565,14 +565,14 @@ class TestUpdateRouter:
 
         # Act
         result = await repository.update_router(
-            to_router_domain(router).with_cost_prompt_tokens(0.010).with_cost_completion_tokens(0.020).with_qos_retries_before_reject(3)
+            to_router_domain(router).with_cost_prompt_tokens(0.010).with_cost_completion_tokens(0.020).with_qos_max_wait_seconds(QosMaxWait(3))
         )
 
         # Assert
         assert isinstance(result, Router)
         assert result.cost_prompt_tokens == 0.010
         assert result.cost_completion_tokens == 0.020
-        assert result.qos_retries_before_reject == 3
+        assert result.qos_max_wait_seconds == QosMaxWait(3)
 
     async def test_update_router_should_replace_aliases_in_database(self, repository, db_session):
         # Arrange

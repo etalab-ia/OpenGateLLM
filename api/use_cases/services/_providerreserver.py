@@ -1,4 +1,4 @@
-import math
+from collections.abc import Callable
 import random
 from typing import ClassVar
 
@@ -23,16 +23,18 @@ class ProviderReserver:
         router_concurrency_limiter: RouterConcurrencyLimiter,
         router_waiting_queue: RouterWaitingQueue,
         random_generator: random.Random,
+        monotonic_clock: Callable[[], float],
     ) -> None:
         self.router_concurrency_limiter = router_concurrency_limiter
         self.router_waiting_queue = router_waiting_queue
         self.random_generator = random_generator
+        self.monotonic_clock = monotonic_clock
 
     async def reserve(self, router: Router, request_id: str, priority: UserPriority) -> ProviderReservation | NoAvailableProviderError:
         if not router.open_providers:
             return self._build_no_available_provider_error(router=router)
 
-        remaining_retries = router.qos_retries_before_reject or 0
+        deadline = router.qos_max_wait_seconds.deadline_from(now=self.monotonic_clock())
         may_be_queued = False
 
         try:
@@ -43,13 +45,13 @@ class ProviderReserver:
                         return result
                     case ProviderLimitsCannotBeEnforced():
                         return ProviderReservation(provider=self.random_generator.choice(router.open_providers), request_id=request_id)
-                    case ProviderReservationRefused() if remaining_retries == 0:
-                        return self._build_no_available_provider_error(router=router)
                     case ProviderReservationRefused():
-                        remaining_retries -= 1
+                        remaining_seconds = deadline - self.monotonic_clock()
+                        if remaining_seconds <= 0:
+                            return self._build_no_available_provider_error(router=router)
                         may_be_queued = True  # before joining: a request cancelled meanwhile may have its place already
                         await self.router_waiting_queue.join_queue(request_id=request_id, priority=priority, router=router)
-                        await self.router_waiting_queue.wait_for_capacity(seconds=self.RESERVATION_RETRY_DELAY_SECONDS)
+                        await self.router_waiting_queue.wait_before_retrying(seconds=min(self.RESERVATION_RETRY_DELAY_SECONDS, remaining_seconds))
                     case unexpected:
                         # Without this arm the loop would spin forever without ever awaiting.
                         raise TypeError(f"Unexpected provider reservation result: {unexpected!r}")
@@ -59,7 +61,7 @@ class ProviderReserver:
                 await self.router_waiting_queue.leave_queue(request_id=request_id, router=router)
 
     def _build_no_available_provider_error(self, router: Router) -> NoAvailableProviderError:
-        retry_window = max(1, math.ceil((router.qos_retries_before_reject or 0) * self.RESERVATION_RETRY_DELAY_SECONDS))
+        retry_window = router.qos_max_wait_seconds.shortest_retry_after_seconds
         return NoAvailableProviderError(router_id=router.id, retry_after=self.random_generator.randint(retry_window, 2 * retry_window))
 
     async def _reserve_first_available_provider(

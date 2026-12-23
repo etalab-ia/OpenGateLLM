@@ -18,7 +18,7 @@ def _valid_body(**overrides) -> dict:
         "name": "test-router",
         "type": "text-generation",
         "aliases": [],
-        "qos_retries_before_reject": 4,
+        "qos_max_wait_seconds": 4,
         "cost_prompt_tokens": 0.001,
         "cost_completion_tokens": 0.002,
     }
@@ -47,7 +47,7 @@ class TestCreateRouter:
         data = response.json()
         assert isinstance(data.get("id"), int)
         assert data.get("aliases") == ["alias_1", "alias_2"]
-        assert data["qos_retries_before_reject"] == 4
+        assert data["qos_max_wait_seconds"] == 4
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",

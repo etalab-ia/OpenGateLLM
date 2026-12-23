@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 import random
+import time
 from typing import Any
 
 from fastapi import BackgroundTasks, Depends, Request
@@ -192,6 +193,7 @@ def _provider_reserver(redis_client: Redis = Depends(get_redis_client)) -> Provi
         router_concurrency_limiter=_router_concurrency_limiter(redis_client),
         router_waiting_queue=_router_waiting_queue(redis_client),
         random_generator=random.Random(),
+        monotonic_clock=time.monotonic,
     )
 
 

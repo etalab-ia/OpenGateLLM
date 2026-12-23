@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from api.domain import RouterType, SortField, SortOrder
-from api.domain.router.entities import Router, RouterPage
+from api.domain.router.entities import QosMaxWait, Router, RouterPage
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, RouterNotFoundError
 
 
@@ -41,7 +41,7 @@ class RouterRepository(ABC):
         cost_completion_tokens: float,
         user_id: int,
         aliases: list[str] | None = None,
-        qos_retries_before_reject: int | None = None,
+        qos_max_wait_seconds: QosMaxWait = QosMaxWait(None),
     ) -> Router | RouterNameAlreadyExistsError | RouterAliasAlreadyExistsError:
         pass
 

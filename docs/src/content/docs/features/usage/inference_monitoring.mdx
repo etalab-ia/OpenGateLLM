@@ -90,6 +90,6 @@ Health is evaluated **per model** (router). Each provider of the model gets a st
 
 The model status is the **best** status among its providers (`green` > `yellow` > `red`): the gateway keeps sending requests to the providers that can take them, so a model stays available as long as one of them can.
 
-`red` means the load reached the capacity chosen for the provider. Whether the gateway then refuses the request depends on the router's `qos_retries_before_reject`: with `null`, positive limits are not enforced and the request is still forwarded.
+`red` means the load reached the capacity chosen for the provider. Whether the gateway then refuses the request depends on the router's `qos_max_wait_seconds`: with `null`, positive limits are not enforced and the request is still forwarded.
 
 When Redis is unreachable, the load cannot be read and the gateway forwards without limits: the status then only reflects liveness and closed providers.

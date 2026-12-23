@@ -11,7 +11,7 @@ from api.domain.organization.entities import Organization
 from api.domain.plan.entities import PlanPolicy
 from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
 from api.domain.role.entities import PermissionType, Role
-from api.domain.router.entities import Router, RouterType
+from api.domain.router.entities import QosMaxWait, Router, RouterType
 from api.domain.user.entities import User, UserPriority
 from api.domain.user.views import AuthenticatedUserView
 from api.use_cases.models import ProviderToCreate, RouterToCreate
@@ -64,7 +64,7 @@ class RouterFactory(factory.Factory):
     user_id = factory.Faker("random_int", min=1, max=1000)
     type = factory.Faker("random_element", elements=list(RouterType))
     aliases = factory.LazyFunction(list)
-    qos_retries_before_reject = None
+    qos_max_wait_seconds = None
     cost_prompt_tokens = factory.Faker("pyfloat", left_digits=1, right_digits=4, min_value=0, max_value=1)
     cost_completion_tokens = factory.Faker("pyfloat", left_digits=1, right_digits=4, min_value=0, max_value=1)
     providers = factory.LazyFunction(list)
@@ -198,7 +198,7 @@ class RouterToCreateFactory(factory.Factory):
     name = factory.Faker("bothify", text="router_####")
     type = RouterType.TEXT_GENERATION
     aliases = factory.LazyFunction(list)
-    qos_retries_before_reject = None
+    qos_max_wait_seconds = QosMaxWait(None)
     cost_prompt_tokens = 0.0
     cost_completion_tokens = 0.0
     providers = factory.LazyFunction(lambda: [ProviderToCreateFactory()])

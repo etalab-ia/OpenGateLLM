@@ -8,6 +8,7 @@ from api.dependencies import (
     update_router_use_case_factory,
 )
 from api.domain import SortField, SortOrder
+from api.domain.router.entities import QosMaxWait
 from api.domain.router.errors import (
     RouterAliasAlreadyExistsError,
     RouterNameAlreadyExistsError,
@@ -65,7 +66,7 @@ async def create_router(
         name=body.name,
         router_type=body.router_type,
         aliases=body.aliases,
-        qos_retries_before_reject=body.qos_retries_before_reject,
+        qos_max_wait_seconds=QosMaxWait(body.qos_max_wait_seconds),
         cost_prompt_tokens=body.cost_prompt_tokens,
         cost_completion_tokens=body.cost_completion_tokens,
     )
@@ -186,7 +187,7 @@ async def update_router(
         name=body.name,
         router_type=body.router_type,
         aliases=body.aliases,
-        qos_retries_before_reject=body.qos_retries_before_reject,
+        qos_max_wait_seconds=QosMaxWait(body.qos_max_wait_seconds),
         cost_prompt_tokens=body.cost_prompt_tokens,
         cost_completion_tokens=body.cost_completion_tokens,
     )
