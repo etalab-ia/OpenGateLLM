@@ -7,8 +7,9 @@ from api.domain.organization.errors import OrganizationAlreadyExistsError, Organ
 from api.domain.plan import PlanRepository
 from api.domain.plan.entities import Plan
 from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
-from api.domain.project import ProjectAuthorization, ProjectRepository
-from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project, ProjectUser, ProjectUserRole
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
 from api.domain.role import PermissionRepository, RoleRepository
 from api.domain.role.entities import PermissionType, Role
 from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
@@ -54,6 +55,7 @@ class BootstrapAdminUseCase:
         user_repository: UserRepository,
         organization_repository: OrganizationRepository,
         project_repository: ProjectRepository,
+        project_user_repository: ProjectUserRepository,
         plan_repository: PlanRepository,
         user_password_encoder: UserPasswordEncoder,
         bootstrap_authorization: BootstrapAuthorization,
@@ -65,6 +67,7 @@ class BootstrapAdminUseCase:
         self.user_repository = user_repository
         self.organization_repository = organization_repository
         self.project_repository = project_repository
+        self.project_user_repository = project_user_repository
         self.plan_repository = plan_repository
         self.user_password_encoder = user_password_encoder
         self.bootstrap_authorization = bootstrap_authorization
@@ -140,8 +143,19 @@ class BootstrapAdminUseCase:
                 )
                 match result:
                     case User() as user:
-                        await self.organization_authorization.add_organization_user(organization_id=organization.id, user_id=user.id)
+                        pass
                     case UserAlreadyExistsError():
+                        return BootstrapAdminUseCaseSkipped()
+
+                default_project = await self.project_repository.get_default_project(organization_id=organization.id)
+                result = await self.project_user_repository.add_project_user(
+                    project_id=default_project.id, user_id=user.id, role=ProjectUserRole.USER
+                )
+                match result:
+                    case ProjectUser() as project_user:
+                        await self.organization_authorization.add_organization_user(organization_id=organization.id, user_id=user.id)
+                        await self.project_authorization.add_project_user(project_id=project_user.project_id, user_id=user.id)
+                    case ProjectNotFoundError() | UserNotFoundError() | ProjectUserAlreadyExistsError():
                         return BootstrapAdminUseCaseSkipped()
 
         await self.bootstrap_authorization.grant_platform_admin(user_id=user.id)
