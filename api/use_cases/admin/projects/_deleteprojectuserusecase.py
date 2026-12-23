@@ -2,7 +2,12 @@ from dataclasses import dataclass
 
 from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
 from api.domain.project.entities import Project, ProjectUser, ProjectUserRole
-from api.domain.project.errors import ProjectNotFoundError, ProjectUserNotFoundError, UserCannotDeleteProjectUserError
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserNotFoundError,
+    UserCannotDeleteProjectUserError,
+    UserNotRemovableFromDefaultProjectError,
+)
 
 
 @dataclass
@@ -19,7 +24,11 @@ class DeleteProjectUserUseCaseSuccess:
 
 
 type DeleteProjectUserUseCaseResult = (
-    DeleteProjectUserUseCaseSuccess | ProjectNotFoundError | ProjectUserNotFoundError | UserCannotDeleteProjectUserError
+    DeleteProjectUserUseCaseSuccess
+    | ProjectNotFoundError
+    | ProjectUserNotFoundError
+    | UserCannotDeleteProjectUserError
+    | UserNotRemovableFromDefaultProjectError
 )
 
 
@@ -45,6 +54,9 @@ class DeleteProjectUserUseCase:
 
         if project.organization_id != command.organization_id:
             return ProjectNotFoundError(id=command.project_id)
+
+        if project.default:
+            return UserNotRemovableFromDefaultProjectError(user_id=command.user_id, project_id=project.id)
 
         match await self.project_user_repository.delete_project_user(project_id=project.id, user_id=command.user_id):
             case ProjectUser() as deleted_project_user:

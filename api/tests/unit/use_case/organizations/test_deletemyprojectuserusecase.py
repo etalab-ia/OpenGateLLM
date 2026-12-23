@@ -3,14 +3,27 @@ from unittest.mock import create_autospec
 
 import pytest
 
-from api.domain.project import ProjectAuthorization, ProjectUserRepository
-from api.domain.project.entities import ProjectUser, ProjectUserRole
-from api.domain.project.errors import ProjectUserNotFoundError, UserCannotDeleteProjectUserError
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import Project, ProjectUser, ProjectUserRole
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserNotFoundError,
+    UserCannotDeleteProjectUserError,
+    UserNotRemovableFromDefaultProjectError,
+)
 from api.use_cases.organizations import DeleteMyProjectUserCommand, DeleteMyProjectUserUseCase, DeleteMyProjectUserUseCaseSuccess
 
 AUTHENTICATED_USER_ID = 7
 PROJECT_ID = 3
 USER_ID = 11
+PROJECT = Project(
+    id=PROJECT_ID,
+    name="my-project",
+    organization_id=42,
+    default=False,
+    created=datetime(2030, 1, 1, tzinfo=UTC),
+    updated=datetime(2030, 1, 1, tzinfo=UTC),
+)
 
 
 def _command() -> DeleteMyProjectUserCommand:
@@ -19,6 +32,13 @@ def _command() -> DeleteMyProjectUserCommand:
 
 def _project_user(role: ProjectUserRole) -> ProjectUser:
     return ProjectUser(project_id=PROJECT_ID, user_id=USER_ID, role=role, created=datetime(2030, 1, 1, tzinfo=UTC))
+
+
+@pytest.fixture
+def mock_project_repository():
+    repository = create_autospec(ProjectRepository, instance=True, spec_set=True)
+    repository.get_project_by_id.return_value = PROJECT
+    return repository
 
 
 @pytest.fixture
@@ -36,8 +56,12 @@ def mock_project_authorization():
 
 
 @pytest.fixture
-def use_case(mock_project_user_repository, mock_project_authorization):
-    return DeleteMyProjectUserUseCase(project_user_repository=mock_project_user_repository, project_authorization=mock_project_authorization)
+def use_case(mock_project_repository, mock_project_user_repository, mock_project_authorization):
+    return DeleteMyProjectUserUseCase(
+        project_repository=mock_project_repository,
+        project_user_repository=mock_project_user_repository,
+        project_authorization=mock_project_authorization,
+    )
 
 
 class TestDeleteMyProjectUserUseCase:
@@ -87,3 +111,32 @@ class TestDeleteMyProjectUserUseCase:
         assert result == ProjectUserNotFoundError(project_id=PROJECT_ID, user_id=USER_ID)
         mock_project_authorization.remove_project_admin.assert_not_awaited()
         mock_project_authorization.remove_project_user.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_return_an_error_without_removing_when_the_project_is_the_default_one(
+        self, use_case, mock_project_repository, mock_project_user_repository, mock_project_authorization
+    ):
+        # Arrange
+        mock_project_repository.get_project_by_id.return_value = PROJECT.model_copy(update={"default": True})
+
+        # Act
+        result = await use_case.execute(_command())
+
+        # Assert
+        assert result == UserNotRemovableFromDefaultProjectError(user_id=USER_ID, project_id=PROJECT_ID)
+        mock_project_user_repository.delete_project_user.assert_not_awaited()
+        mock_project_authorization.remove_project_user.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_return_project_not_found_without_removing_when_the_project_is_unknown(
+        self, use_case, mock_project_repository, mock_project_user_repository
+    ):
+        # Arrange
+        mock_project_repository.get_project_by_id.return_value = ProjectNotFoundError(id=PROJECT_ID)
+
+        # Act
+        result = await use_case.execute(_command())
+
+        # Assert
+        assert result == ProjectNotFoundError(id=PROJECT_ID)
+        mock_project_user_repository.delete_project_user.assert_not_awaited()

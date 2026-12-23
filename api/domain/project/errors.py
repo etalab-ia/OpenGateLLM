@@ -12,6 +12,12 @@ class ProjectIsDefaultError:
 
 
 @dataclass
+class UserNotRemovableFromDefaultProjectError:
+    user_id: int
+    project_id: int
+
+
+@dataclass
 class UserNotInProjectOrganizationError:
     user_id: int
     project_id: int
