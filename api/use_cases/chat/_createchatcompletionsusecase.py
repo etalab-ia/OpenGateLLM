@@ -11,13 +11,12 @@ from api.domain.router import ProviderReservation
 from api.domain.router.entities import Router, RouterType
 from api.domain.usage import UsageContext
 from api.domain.user.views import AuthenticatedUserView
-from api.use_cases._providerrequestforwardingusecase import ProviderRequestForwardingUseCase
 from api.use_cases.services import (
     AdmittedRequest,
     ForwardedResponse,
     ForwardingCommand,
     ProviderRequestForwarder,
-    ProviderRequestForwardingUseCaseError,
+    ProviderRequestForwardingError,
     ProviderReserver,
     RequestAdmitter,
     UsageBiller,
@@ -43,11 +42,11 @@ class CreateChatCompletionsStreamUseCaseSuccess:
 
 
 type CreateChatCompletionsUseCaseResult = (
-    CreateChatCompletionsUseCaseSuccess | CreateChatCompletionsStreamUseCaseSuccess | ProviderRequestForwardingUseCaseError
+    CreateChatCompletionsUseCaseSuccess | CreateChatCompletionsStreamUseCaseSuccess | ProviderRequestForwardingError
 )
 
 
-class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCompletionsCommand, CreateChatCompletionsUseCaseResult]):
+class CreateChatCompletionsUseCase:
     ROUTER_TYPE = RouterType.TEXT_GENERATION
     ENDPOINT = ProviderEndpoint.CHAT_COMPLETIONS
 
@@ -60,8 +59,8 @@ class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCo
         usage_biller: UsageBiller,
         usage_context: UsageContext,
     ) -> None:
-        super().__init__(provider_request_forwarder=provider_request_forwarder)
         self.provider_client = provider_client
+        self.provider_request_forwarder = provider_request_forwarder
         self.provider_reserver = provider_reserver
         self.request_admitter = request_admitter
         self.usage_biller = usage_biller

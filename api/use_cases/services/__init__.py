@@ -3,9 +3,7 @@ from ._providercapabilitiesprobe import ProviderCapabilitiesProbe
 from ._providerrequestforwarder import (
     ForwardedResponse,
     ProviderRequestForwarder,
-    ProviderRequestForwardingUseCaseError,
-    ProviderRequestForwardingUseCaseResult,
-    ProviderRequestForwardingUseCaseSuccess,
+    ProviderRequestForwardingError,
 )
 from ._providerreserver import ProviderReserver
 from ._requestadmitter import AdmittedRequest, RequestAdmissionError, RequestAdmitter
@@ -17,9 +15,7 @@ __all__ = [
     "ForwardingCommand",
     "ProviderCapabilitiesProbe",
     "ProviderRequestForwarder",
-    "ProviderRequestForwardingUseCaseError",
-    "ProviderRequestForwardingUseCaseResult",
-    "ProviderRequestForwardingUseCaseSuccess",
+    "ProviderRequestForwardingError",
     "ProviderReserver",
     "RequestAdmissionError",
     "RequestAdmitter",
