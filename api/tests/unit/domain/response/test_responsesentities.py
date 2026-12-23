@@ -7,7 +7,8 @@ import pytest
 from api.domain.provider.entities import ProviderResponse
 from api.domain.response.entities import CreateResponsesBody, Response, ResponsesStreamReader
 from api.domain.usage.entities import Usage
-from api.tests.integration.factories.vllm import VllmResponsesResponseFactory, responses_stream_events, responses_stream_lines
+from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
+from api.tests.integration.factories.vllmstreams import responses_stream_events, responses_stream_lines
 
 MODEL_NAME = "responses-router"
 

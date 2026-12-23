@@ -26,7 +26,8 @@ from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_responses_responses, mock_responses_stream
 from api.tests.integration.factories.sql import PlanPolicySQLFactory, RouterSQLFactory, UserSQLFactory
-from api.tests.integration.factories.vllm import VllmResponsesResponseFactory, responses_stream_body
+from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
+from api.tests.integration.factories.vllmstreams import responses_stream_body
 from api.tests.integration.globalcontext import override_global_context
 
 URL = f"/v1{EndpointRoute.RESPONSES}"

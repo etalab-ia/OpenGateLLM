@@ -31,8 +31,8 @@ from api.tests.integration.factories.vllm import (
     VllmAudioTranscriptionsResponseFactory,
     VllmChatCompletionsResponseFactory,
     VllmResponsesResponseFactory,
-    responses_stream_body,
 )
+from api.tests.integration.factories.vllmstreams import responses_stream_body
 from api.tests.integration.globalcontext import override_global_context
 from api.tests.integration.postgresfixtures import TEST_POSTGRES_URL, bind_sql_factories
 
