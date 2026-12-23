@@ -746,6 +746,7 @@ def create_project_user_use_case_factory(
     return CreateProjectUserUseCase(
         project_repository=_project_repository(session=postgres_session),
         project_user_repository=_project_user_repository(session=postgres_session),
+        user_repository=_user_repository(session=postgres_session),
         project_authorization=project_authorization,
     )
 
@@ -755,7 +756,10 @@ def create_my_project_user_use_case_factory(
     project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
 ) -> CreateMyProjectUserUseCase:
     return CreateMyProjectUserUseCase(
-        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        user_repository=_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
     )
 
 

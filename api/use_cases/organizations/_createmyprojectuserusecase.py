@@ -1,8 +1,15 @@
 from dataclasses import dataclass
 
-from api.domain.project import ProjectAuthorization, ProjectUserRepository
-from api.domain.project.entities import ProjectUser, ProjectUserRole
-from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError, UserCannotCreateProjectUserError
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import Project, ProjectUser, ProjectUserRole
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserAlreadyExistsError,
+    UserCannotCreateProjectUserError,
+    UserNotInProjectOrganizationError,
+)
+from api.domain.user import UserRepository
+from api.domain.user.entities import User
 from api.domain.user.errors import UserNotFoundError
 
 
@@ -20,13 +27,26 @@ class CreateMyProjectUserUseCaseSuccess:
 
 
 type CreateMyProjectUserUseCaseResult = (
-    CreateMyProjectUserUseCaseSuccess | ProjectNotFoundError | UserNotFoundError | ProjectUserAlreadyExistsError | UserCannotCreateProjectUserError
+    CreateMyProjectUserUseCaseSuccess
+    | ProjectNotFoundError
+    | UserNotFoundError
+    | UserNotInProjectOrganizationError
+    | ProjectUserAlreadyExistsError
+    | UserCannotCreateProjectUserError
 )
 
 
 class CreateMyProjectUserUseCase:
-    def __init__(self, project_user_repository: ProjectUserRepository, project_authorization: ProjectAuthorization):
+    def __init__(
+        self,
+        project_repository: ProjectRepository,
+        project_user_repository: ProjectUserRepository,
+        user_repository: UserRepository,
+        project_authorization: ProjectAuthorization,
+    ):
+        self.project_repository = project_repository
         self.project_user_repository = project_user_repository
+        self.user_repository = user_repository
         self.project_authorization = project_authorization
 
     async def execute(self, command: CreateMyProjectUserCommand) -> CreateMyProjectUserUseCaseResult:
@@ -37,7 +57,22 @@ class CreateMyProjectUserUseCase:
         if not is_authorized:
             return UserCannotCreateProjectUserError(user_id=command.authenticated_user_id)
 
-        result = await self.project_user_repository.add_project_user(project_id=command.project_id, user_id=command.user_id, role=command.role)
+        match await self.project_repository.get_project_by_id(project_id=command.project_id):
+            case Project() as project:
+                pass
+            case ProjectNotFoundError() as error:
+                return error
+
+        match await self.user_repository.get_user_by_id(user_id=command.user_id):
+            case User() as user:
+                pass
+            case UserNotFoundError() as error:
+                return error
+
+        if user.organization_id != project.organization_id:
+            return UserNotInProjectOrganizationError(user_id=user.id, project_id=project.id)
+
+        result = await self.project_user_repository.add_project_user(project_id=project.id, user_id=command.user_id, role=command.role)
 
         match result:
             case ProjectUser() as project_user:

@@ -20,6 +20,7 @@ from api.domain.project.errors import (
     UserCannotReadProjectsError,
     UserCannotReadProjectUsersError,
     UserCannotUpdateProjectError,
+    UserNotInProjectOrganizationError,
 )
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
@@ -33,6 +34,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     ProjectUserAlreadyExistsHTTPException,
     UnauthorizedActionHTTPException,
     UserNotFoundHTTPException,
+    UserNotInProjectOrganizationHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.fastapi.schemas.projects import (
@@ -237,7 +239,13 @@ async def get_project_users(
     dependencies=[Security(dependency=AccessController())],
     status_code=201,
     responses=get_documentation_responses(
-        [ProjectNotFoundHTTPException, UserNotFoundHTTPException, ProjectUserAlreadyExistsHTTPException, UnauthorizedActionHTTPException]
+        [
+            ProjectNotFoundHTTPException,
+            UserNotFoundHTTPException,
+            UserNotInProjectOrganizationHTTPException,
+            ProjectUserAlreadyExistsHTTPException,
+            UnauthorizedActionHTTPException,
+        ]
     ),
 )
 async def create_project_user(
@@ -263,6 +271,8 @@ async def create_project_user(
             raise ProjectNotFoundHTTPException(not_found_project_id)
         case UserNotFoundError(id=not_found_user_id):
             raise UserNotFoundHTTPException(user_id=not_found_user_id)
+        case UserNotInProjectOrganizationError(user_id=other_organization_user_id, project_id=target_project_id):
+            raise UserNotInProjectOrganizationHTTPException(user_id=other_organization_user_id, project_id=target_project_id)
         case ProjectUserAlreadyExistsError(project_id=existing_project_id, user_id=existing_user_id):
             raise ProjectUserAlreadyExistsHTTPException(project_id=existing_project_id, user_id=existing_user_id)
         case UserCannotCreateProjectUserError(user_id=user_id):
