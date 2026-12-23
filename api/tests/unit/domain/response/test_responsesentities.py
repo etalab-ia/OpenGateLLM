@@ -377,16 +377,34 @@ class TestResponsesStreamReader:
         assert usage["cost"] == 0.5
         assert "impacts" in usage
 
-    def test_should_build_a_valid_terminal_event_when_the_provider_never_sent_one(self):
-        # Arrange: a stream cut before the terminal event
+    def test_should_end_on_an_incomplete_response_when_the_provider_closes_without_a_terminal_event(self):
+        # Arrange: the provider closes after the first text delta
         reader = _stream_reader()
-        _read_all(reader, responses_stream_lines()[:8])
+        relayed = _read_all(reader, responses_stream_lines()[:10])
 
         # Act
-        event, data = _parse_event(reader.build_usage_line(usage=Usage(prompt_tokens=3, completion_tokens=0, total_tokens=3)))
+        event, data = _parse_event(reader.build_usage_line(usage=Usage(prompt_tokens=3, completion_tokens=1, total_tokens=4)))
 
         # Assert
-        assert event == data["type"]
+        assert event == data["type"] == "response.incomplete"
+        assert data["sequence_number"] == _parse_event(relayed[-1])[1]["sequence_number"] + 1
+        assert data["response"]["status"] == "incomplete"
+        assert data["response"]["created_at"] == 1, "the response announced by `response.created` is the one that ends"
+        assert data["response"]["id"] == "req-1"
+        assert data["response"]["model"] == "responses-router"
+        assert data["response"]["usage"]["input_tokens"] == 3
+        assert _is_valid_openai_event(data), data
+
+    def test_should_end_on_a_valid_incomplete_response_when_the_provider_sent_no_event(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        event, data = _parse_event(reader.build_usage_line(usage=Usage(prompt_tokens=3, total_tokens=3)))
+
+        # Assert
+        assert event == data["type"] == "response.incomplete"
+        assert data["sequence_number"] == 0
         assert data["response"]["id"] == "req-1"
         assert data["response"]["usage"]["input_tokens"] == 3
         assert _is_valid_openai_event(data), data

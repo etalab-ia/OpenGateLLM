@@ -79,8 +79,27 @@ class ResponsesChunk:
         return parsed if isinstance(parsed, dict) else None
 
     @staticmethod
-    def build_usage_chunk(last_chunk: dict, request_id: str, model: str, usage: Usage) -> dict:
-        response = last_chunk.get("response") or {}
+    def build_incomplete_chunk(last_chunk: dict, last_response: dict | None) -> dict:
+        """The terminal event of a stream the provider closed without one: the client still needs a valid end."""
+        fallback = {
+            "object": "response",
+            "created_at": int(datetime.now(tz=UTC).timestamp()),
+            "output": [],
+            "parallel_tool_calls": True,
+            "tool_choice": "auto",
+            "tools": [],
+        }
+        sequence_number = last_chunk.get("sequence_number")
+
+        return {
+            "type": "response.incomplete",
+            "sequence_number": sequence_number + 1 if isinstance(sequence_number, int) else 0,
+            "response": {**fallback, **(last_response or {}), "status": "incomplete"},
+        }
+
+    @staticmethod
+    def build_usage_chunk(terminal_chunk: dict, request_id: str, model: str, usage: Usage) -> dict:
+        response = terminal_chunk.get("response") or {}
 
         # same shape as ResponsesUsage: the OpenAI names clients read, next to the gateway's tokens, cost and impacts
         response_usage = {
@@ -92,7 +111,7 @@ class ResponsesChunk:
         }
 
         return {
-            **last_chunk,
+            **terminal_chunk,
             "response": {**response, "id": request_id, "model": model, "usage": response_usage},
         }
 
@@ -102,13 +121,16 @@ class ResponsesStreamReader(BaseModel):
 
     An event is an `event:` line followed by a `data:` line whose `type` repeats the event name, so the `event:` line is
     dropped and rebuilt with the data. The terminal event (`completed`, `incomplete`, `failed`) is held back: it carries the
-    provider's usage, and the use case sends it again with the usage it billed.
+    provider's usage, and the use case sends it again with the usage it billed. A stream closed without one ends on a
+    `response.incomplete` built from the last response the provider described.
     """
 
     model: str
     request_id: str
     delivered_completions: list[str] = []
     last_delivered_chunk: dict | None = None
+    last_response: dict | None = None
+    terminal_chunk: dict | None = None
     provider_usage: Usage | None = None
     first_token_at: UtcDatetime | None = None
     has_reached_stream_end: bool = False
@@ -132,10 +154,12 @@ class ResponsesStreamReader(BaseModel):
         # clients read the id and the model of the response, which the provider names its own way
         if isinstance(chunk.get("response"), dict):
             chunk["response"] = {**chunk["response"], "id": self.request_id, "model": self.model}
+            self.last_response = chunk["response"]
 
         self.last_delivered_chunk = chunk
         if event_type in _TERMINAL_EVENT_TYPES:
             self.has_reached_stream_end = True
+            self.terminal_chunk = chunk
             if usage := chunk["response"].get("usage") if isinstance(chunk.get("response"), dict) else None:
                 self.provider_usage = Usage.model_validate(Response.usage_from_provider(usage))
             return None
@@ -148,7 +172,9 @@ class ResponsesStreamReader(BaseModel):
         return f"event: {event_type}\ndata: {json.dumps(chunk)}"
 
     def build_usage_line(self, usage: Usage) -> str:
-        last_chunk = self.last_delivered_chunk or {}
-        usage_chunk = ResponsesChunk.build_usage_chunk(last_chunk=last_chunk, request_id=self.request_id, model=self.model, usage=usage)
+        terminal_chunk = self.terminal_chunk or ResponsesChunk.build_incomplete_chunk(
+            last_chunk=self.last_delivered_chunk or {}, last_response=self.last_response
+        )
+        usage_chunk = ResponsesChunk.build_usage_chunk(terminal_chunk=terminal_chunk, request_id=self.request_id, model=self.model, usage=usage)
 
-        return f"event: {last_chunk.get('type', 'response.completed')}\ndata: {json.dumps(usage_chunk)}"
+        return f"event: {usage_chunk['type']}\ndata: {json.dumps(usage_chunk)}"
