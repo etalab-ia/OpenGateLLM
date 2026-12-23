@@ -149,6 +149,23 @@ class TestBootstrapAdminUserUseCase:
         bootstrap_authorization.grant_platform_admin.assert_awaited_once_with(user_id=10)
 
     @pytest.mark.asyncio
+    async def test_should_add_the_created_admin_to_its_organization_when_creating_it(
+        self, use_case, user_repository, role_repository, mock_organization_authorization, command
+    ):
+        # Arrange
+        role = RoleFactory(id=5, name=BootstrapAdminUseCase.BOOTSTRAP_ADMIN_ROLE_NAME, permissions=[PermissionType.ADMIN])
+        user_repository.get_first_admin_user.return_value = UserNotFoundError()
+        role_repository.get_role_with_permissions_by_name.return_value = role
+        user_repository.get_user_by_email.return_value = UserNotFoundError(email=command.email)
+        user_repository.create_user.return_value = UserFactory(id=11, email=command.email, role_id=5, organization_id=1)
+
+        # Act
+        await use_case.execute(command)
+
+        # Assert
+        mock_organization_authorization.add_organization_user.assert_awaited_once_with(organization_id=1, user_id=11)
+
+    @pytest.mark.asyncio
     async def test_should_skip_when_admin_user_already_exists(self, use_case, user_repository, role_repository, bootstrap_authorization, command):
         # Arrange
         existing_user = UserFactory(id=7, email="admin@opengatellm.org", role_id=99)
