@@ -367,6 +367,36 @@ class TestResponsesStreamReader:
         # Assert
         assert reader.provider_error == "response.failed"
 
+    def test_should_end_the_stream_on_an_error_event_and_report_its_code(self):
+        # Arrange
+        reader = _stream_reader()
+        lines = responses_stream_lines()[:12]  # the deltas, then the provider gives up
+        error_event = {"type": "error", "sequence_number": 6, "code": "server_error", "message": "boom", "param": None}
+
+        # Act
+        _read_all(reader, lines)
+        relayed = reader.read(f"data: {json.dumps(error_event)}")
+
+        # Assert
+        assert relayed is None
+        assert reader.has_reached_stream_end
+        assert reader.provider_error == "error: server_error"
+        assert reader.provider_usage is None
+
+    def test_should_relay_the_error_event_unchanged_as_the_last_event(self):
+        # Arrange
+        reader = _stream_reader()
+        _read_all(reader, responses_stream_lines()[:12])
+        error_event = {"type": "error", "sequence_number": 6, "code": "server_error", "message": "boom", "param": None}
+        reader.read(f"data: {json.dumps(error_event)}")
+
+        # Act
+        event, data = _parse_event(reader.build_usage_line(usage=Usage(prompt_tokens=40, completion_tokens=1, total_tokens=41)))
+
+        # Assert
+        assert (event, data) == ("error", error_event)
+        assert _is_valid_openai_event(data), data
+
     def test_should_not_capture_a_usage_from_events_that_announce_it_as_null(self):
         # Arrange
         reader = _stream_reader()

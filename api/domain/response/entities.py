@@ -109,12 +109,11 @@ class ResponsesChunk:
         }
 
     @staticmethod
-    def describe_failure(response: dict) -> str:
-        """What the provider said of a failed response, for the trace: the client reads it in the event itself."""
-        error = response.get("error") if isinstance(response.get("error"), dict) else {}
+    def describe_error(event_type: str, error: dict) -> str:
+        """What the provider said of an error, for the trace: the client reads it in the event itself."""
         code = error.get("code")
 
-        return f"response.failed: {code}" if code else "response.failed"
+        return f"{event_type}: {code}" if code else event_type
 
     @staticmethod
     def build_usage_chunk(terminal_chunk: dict, request_id: str, model: str, usage: Usage) -> dict:
@@ -132,8 +131,9 @@ class ResponsesStreamReader(BaseModel):
     An event is an `event:` line followed by a `data:` line whose `type` repeats the event name, so the `event:` line is
     dropped and rebuilt with the data. The terminal event (`completed`, `incomplete`, `failed`) is held back: it carries the
     provider's usage, and the use case sends it again with the usage it billed. A stream closed without one ends on a
-    `response.incomplete` built from the last response the provider described. A `response.failed` reaches the client as
-    is, with the provider's error: the reader only keeps that error for the trace.
+    `response.incomplete` built from the last response the provider described. A `response.failed` or an `error` event
+    reaches the client as is, with the provider's error: the reader only keeps that error for the trace. An `error` event
+    ends the stream too, but it has no response to carry the usage: it is relayed last, unchanged.
     """
 
     model: str
@@ -169,6 +169,12 @@ class ResponsesStreamReader(BaseModel):
             self.last_response = chunk["response"]
 
         self.last_delivered_chunk = chunk
+        if event_type == "error":
+            self.has_reached_stream_end = True
+            self.terminal_chunk = chunk
+            self.provider_error = ResponsesChunk.describe_error(event_type=event_type, error=chunk)
+            return None
+
         if event_type in _TERMINAL_EVENT_TYPES:
             self.has_reached_stream_end = True
             self.terminal_chunk = chunk
@@ -176,7 +182,8 @@ class ResponsesStreamReader(BaseModel):
             if usage := response.get("usage"):
                 self.provider_usage = Usage.model_validate(Response.usage_from_provider(usage))
             if event_type == "response.failed":
-                self.provider_error = ResponsesChunk.describe_failure(response=response)
+                error = response.get("error") if isinstance(response.get("error"), dict) else {}
+                self.provider_error = ResponsesChunk.describe_error(event_type=event_type, error=error)
             return None
 
         if isinstance(delta := chunk.get("delta"), str) and delta:
@@ -187,6 +194,9 @@ class ResponsesStreamReader(BaseModel):
         return f"event: {event_type}\ndata: {json.dumps(chunk)}"
 
     def build_usage_line(self, usage: Usage) -> str:
+        if self.terminal_chunk is not None and self.terminal_chunk["type"] == "error":
+            return f"event: error\ndata: {json.dumps(self.terminal_chunk)}"
+
         terminal_chunk = self.terminal_chunk or ResponsesChunk.build_incomplete_chunk(
             last_chunk=self.last_delivered_chunk or {}, last_response=self.last_response
         )
