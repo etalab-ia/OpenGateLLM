@@ -4,6 +4,7 @@ from ._getmyprojectsusecase import GetMyProjectsCommand, GetMyProjectsUseCase, G
 from ._getmyprojectusecase import GetMyProjectCommand, GetMyProjectUseCase, GetMyProjectUseCaseSuccess
 from ._getmyprojectusersusecase import GetMyProjectUsersCommand, GetMyProjectUsersUseCase, GetMyProjectUsersUseCaseSuccess
 from ._updatemyprojectusecase import UpdateMyProjectCommand, UpdateMyProjectUseCase, UpdateMyProjectUseCaseSuccess
+from ._updatemyprojectuserusecase import UpdateMyProjectUserCommand, UpdateMyProjectUserUseCase, UpdateMyProjectUserUseCaseSuccess
 
 __all__ = [
     "CreateMyProjectUserCommand",
@@ -24,4 +25,7 @@ __all__ = [
     "UpdateMyProjectCommand",
     "UpdateMyProjectUseCase",
     "UpdateMyProjectUseCaseSuccess",
+    "UpdateMyProjectUserCommand",
+    "UpdateMyProjectUserUseCase",
+    "UpdateMyProjectUserUseCaseSuccess",
 ]

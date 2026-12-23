@@ -76,6 +76,7 @@ from api.use_cases.admin.projects import (
     GetProjectsUseCase,
     GetProjectUsersUseCase,
     UpdateProjectUseCase,
+    UpdateProjectUserUseCase,
 )
 from api.use_cases.admin.providers import (
     CreateProviderUseCase,
@@ -104,6 +105,7 @@ from api.use_cases.organizations import (
     GetMyProjectUseCase,
     GetMyProjectUsersUseCase,
     UpdateMyProjectUseCase,
+    UpdateMyProjectUserUseCase,
 )
 from api.use_cases.reranks import CreateRerankUseCase
 from api.use_cases.services import ProviderCapabilitiesProbe, ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
@@ -760,6 +762,26 @@ def create_my_project_user_use_case_factory(
         project_user_repository=_project_user_repository(session=postgres_session),
         user_repository=_user_repository(session=postgres_session),
         project_authorization=project_authorization,
+    )
+
+
+def update_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> UpdateProjectUserUseCase:
+    return UpdateProjectUserUseCase(
+        project_repository=_project_repository(session=postgres_session),
+        project_user_repository=_project_user_repository(session=postgres_session),
+        project_authorization=project_authorization,
+    )
+
+
+def update_my_project_user_use_case_factory(
+    postgres_session: AsyncSession = Depends(get_postgres_session),
+    project_authorization: ProjectAuthorization = Depends(_get_project_authorization),
+) -> UpdateMyProjectUserUseCase:
+    return UpdateMyProjectUserUseCase(
+        project_user_repository=_project_user_repository(session=postgres_session), project_authorization=project_authorization
     )
 
 

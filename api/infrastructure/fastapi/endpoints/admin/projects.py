@@ -7,6 +7,7 @@ from api.dependencies import (
     get_project_users_use_case_factory,
     get_projects_use_case_factory,
     update_project_use_case_factory,
+    update_project_user_use_case_factory,
 )
 from api.domain import SortOrder
 from api.domain.project.entities import ProjectSortField
@@ -14,12 +15,14 @@ from api.domain.project.errors import (
     ProjectIsDefaultError,
     ProjectNotFoundError,
     ProjectUserAlreadyExistsError,
+    ProjectUserNotFoundError,
     UserCannotCreateProjectUserError,
     UserCannotDeleteProjectError,
     UserCannotReadProjectError,
     UserCannotReadProjectsError,
     UserCannotReadProjectUsersError,
     UserCannotUpdateProjectError,
+    UserCannotUpdateProjectUserError,
     UserNotInProjectOrganizationError,
 )
 from api.domain.user.errors import UserNotFoundError
@@ -32,6 +35,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     ProjectIsDefaultHTTPException,
     ProjectNotFoundHTTPException,
     ProjectUserAlreadyExistsHTTPException,
+    ProjectUserNotFoundHTTPException,
     UnauthorizedActionHTTPException,
     UserNotFoundHTTPException,
     UserNotInProjectOrganizationHTTPException,
@@ -44,6 +48,7 @@ from api.infrastructure.fastapi.schemas.projects import (
     ProjectUserResponse,
     ProjectUsersResponse,
     UpdateProjectBody,
+    UpdateProjectUserBody,
 )
 from api.use_cases.admin.projects import (
     CreateProjectUserCommand,
@@ -64,6 +69,9 @@ from api.use_cases.admin.projects import (
     UpdateProjectCommand,
     UpdateProjectUseCase,
     UpdateProjectUseCaseSuccess,
+    UpdateProjectUserCommand,
+    UpdateProjectUserUseCase,
+    UpdateProjectUserUseCaseSuccess,
 )
 
 
@@ -277,3 +285,37 @@ async def create_project_user(
             raise ProjectUserAlreadyExistsHTTPException(project_id=existing_project_id, user_id=existing_user_id)
         case UserCannotCreateProjectUserError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.patch(
+    path=EndpointRoute.ADMIN_PROJECT_USERS + "/{user_id}",
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([ProjectNotFoundHTTPException, ProjectUserNotFoundHTTPException, UnauthorizedActionHTTPException]),
+)
+async def update_project_user(
+    organization_id: int = Path(description="The ID of the organization the project belongs to."),
+    project_id: int = Path(description="The ID of the project."),
+    user_id: int = Path(description="The ID of the user whose role to change."),
+    body: UpdateProjectUserBody = Body(description="The new role of the user."),
+    update_project_user_use_case: UpdateProjectUserUseCase = Depends(update_project_user_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> ProjectUserResponse:
+    """
+    Change the role of a user in a project of any organization.
+    """
+
+    command = UpdateProjectUserCommand(
+        authenticated_user_id=authenticated_user.id, organization_id=organization_id, project_id=project_id, user_id=user_id, role=body.role
+    )
+    result = await update_project_user_use_case.execute(command)
+
+    match result:
+        case UpdateProjectUserUseCaseSuccess(project_user=project_user):
+            return ProjectUserResponse.model_validate(project_user, from_attributes=True)
+        case ProjectNotFoundError(id=not_found_project_id):
+            raise ProjectNotFoundHTTPException(not_found_project_id)
+        case ProjectUserNotFoundError(project_id=user_project_id, user_id=not_found_user_id):
+            raise ProjectUserNotFoundHTTPException(project_id=user_project_id, user_id=not_found_user_id)
+        case UserCannotUpdateProjectUserError(user_id=authenticated_user_id):
+            raise UnauthorizedActionHTTPException(authenticated_user_id)

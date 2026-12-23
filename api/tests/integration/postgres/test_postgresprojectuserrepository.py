@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import select
 
 from api.domain.project.entities import ProjectUser, ProjectUserRole
-from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
+from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError, ProjectUserNotFoundError
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.postgres import PostgresProjectUserRepository
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
@@ -67,6 +67,64 @@ class TestAddProjectUser:
 
         # Assert
         assert result == ProjectUserAlreadyExistsError(project_id=project_user.project_id, user_id=project_user.user_id)
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestGetProjectUser:
+    async def test_should_return_the_project_user_with_its_role(self, repository, db_session):
+        # Arrange
+        project_user = ProjectUserSQLFactory(role=ProjectUserRole.ADMIN)
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_project_user(project_id=project_user.project_id, user_id=project_user.user_id)
+
+        # Assert
+        assert result == ProjectUser(
+            project_id=project_user.project_id, user_id=project_user.user_id, role=ProjectUserRole.ADMIN, created=project_user.created
+        )
+
+    async def test_should_return_project_user_not_found_when_the_user_is_not_in_the_project(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.get_project_user(project_id=project.id, user_id=UNKNOWN_USER_ID)
+
+        # Assert
+        assert result == ProjectUserNotFoundError(project_id=project.id, user_id=UNKNOWN_USER_ID)
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestUpdateProjectUser:
+    async def test_should_persist_and_return_the_new_role(self, repository, db_session):
+        # Arrange
+        project_user = ProjectUserSQLFactory(role=ProjectUserRole.USER)
+        await db_session.flush()
+        loaded = await repository.get_project_user(project_id=project_user.project_id, user_id=project_user.user_id)
+
+        # Act
+        result = await repository.update_project_user(project_user=loaded.with_role(ProjectUserRole.ADMIN))
+
+        # Assert
+        assert result == loaded.with_role(ProjectUserRole.ADMIN)
+        stored = await db_session.scalar(
+            select(ProjectUserTable).where(ProjectUserTable.project_id == project_user.project_id, ProjectUserTable.user_id == project_user.user_id)
+        )
+        assert stored.role == ProjectUserRole.ADMIN
+
+    async def test_should_return_project_user_not_found_when_the_user_is_not_in_the_project(self, repository, db_session):
+        # Arrange
+        project_user = ProjectUserSQLFactory()
+        await db_session.flush()
+        loaded = await repository.get_project_user(project_id=project_user.project_id, user_id=project_user.user_id)
+
+        # Act
+        result = await repository.update_project_user(project_user=loaded.model_copy(update={"user_id": UNKNOWN_USER_ID}))
+
+        # Assert
+        assert result == ProjectUserNotFoundError(project_id=project_user.project_id, user_id=UNKNOWN_USER_ID)
 
 
 @pytest.mark.asyncio(loop_scope="session")
