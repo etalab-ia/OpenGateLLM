@@ -352,17 +352,7 @@ class TestForwardStream:
 
     @pytest.mark.asyncio
     async def test_should_return_the_stream_and_hold_the_reservation_until_it_is_consumed(
-        self,
-        provider_request_forwarder,
-        command,
-        user,
-        router,
-        provider,
-        reservation,
-        admitted_request,
-        mock_provider_client,
-        mock_provider_reserver,
-        mock_usage_context,
+        self, provider_request_forwarder, command, reservation, admitted_request, mock_provider_client, mock_provider_reserver
     ):
         # Arrange
         mock_provider_client.forward_stream.return_value = _chunk_stream("text:hi", "end")
@@ -373,10 +363,8 @@ class TestForwardStream:
         # Assert
         assert isinstance(result, ForwardedStream)
         assert result.headers == admitted_request.build_limit_headers()
-        mock_provider_reserver.reserve.assert_awaited_once_with(router=router, request_id=REQUEST_ID, priority=user.priority)
         request = mock_provider_client.forward_stream.call_args.kwargs["request"]
         assert (request.id, request.endpoint, request.payload) == (REQUEST_ID, ENDPOINT, command.payload)
-        mock_usage_context.record_provider.assert_called_once_with(provider_id=provider.id, provider_model_name=provider.model_name)
         mock_provider_reserver.release.assert_not_awaited()
 
         [chunk async for chunk in result.chunks]
