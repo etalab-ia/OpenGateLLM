@@ -34,6 +34,9 @@ class ProviderJsonResponse(BaseModel):
     def get_completions(self) -> list[str]:
         return []
 
+    def with_usage(self, usage: Usage) -> "ProviderJsonResponse":
+        return self.model_copy(update={"usage": usage})
+
 
 class ProviderModel(BaseModel):
     id: str
@@ -333,4 +336,4 @@ class ProviderResponse(BaseModel):
         if self.data is None:
             return self
 
-        return self.model_copy(update={"data": self.data.model_copy(update={"usage": usage})})
+        return self.model_copy(update={"data": self.data.with_usage(usage)})

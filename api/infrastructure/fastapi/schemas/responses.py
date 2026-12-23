@@ -22,7 +22,7 @@ class CreateResponsesBody(BaseModel):
 
 
 class ResponsesUsage(ResponseUsage):
-    """OpenAI usage (`input_tokens`, `output_tokens`), plus the fields of the other endpoints: `prompt_tokens` and `completion_tokens` (same values), `cost` and `impacts`. `reasoning_tokens` and `cache_write_tokens` are always 0."""
+    """OpenAI usage (`input_tokens`, `output_tokens`, details), plus the fields of the other endpoints: `prompt_tokens` and `completion_tokens`, `cost` and `impacts`. The provider's details (`cache_write_tokens`, `reasoning_tokens`, ...) are forwarded; they are 0 only when the provider reported none."""
 
     prompt_tokens: int = 0
     completion_tokens: int = 0
