@@ -2,6 +2,7 @@ from fastapi import APIRouter, Body, Depends, Path, Query, Security
 
 from api.dependencies import (
     create_my_project_user_use_case_factory,
+    delete_my_project_use_case_factory,
     delete_my_project_user_use_case_factory,
     get_my_project_use_case_factory,
     get_my_project_users_use_case_factory,
@@ -12,10 +13,12 @@ from api.dependencies import (
 from api.domain import SortOrder
 from api.domain.project.entities import ProjectSortField
 from api.domain.project.errors import (
+    ProjectIsDefaultError,
     ProjectNotFoundError,
     ProjectUserAlreadyExistsError,
     ProjectUserNotFoundError,
     UserCannotCreateProjectUserError,
+    UserCannotDeleteProjectError,
     UserCannotDeleteProjectUserError,
     UserCannotReadProjectError,
     UserCannotReadProjectsError,
@@ -31,6 +34,7 @@ from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.dependencies import get_authenticated_user
 from api.infrastructure.fastapi.documentation import get_documentation_responses
 from api.infrastructure.fastapi.endpoints.exceptions import (
+    ProjectIsDefaultHTTPException,
     ProjectNotFoundHTTPException,
     ProjectUserAlreadyExistsHTTPException,
     ProjectUserNotFoundHTTPException,
@@ -53,6 +57,9 @@ from api.use_cases.organizations import (
     CreateMyProjectUserCommand,
     CreateMyProjectUserUseCase,
     CreateMyProjectUserUseCaseSuccess,
+    DeleteMyProjectCommand,
+    DeleteMyProjectUseCase,
+    DeleteMyProjectUseCaseSuccess,
     DeleteMyProjectUserCommand,
     DeleteMyProjectUserUseCase,
     DeleteMyProjectUserUseCaseSuccess,
@@ -168,6 +175,35 @@ async def update_my_project(
         case ProjectNotFoundError(id=not_found_project_id):
             raise ProjectNotFoundHTTPException(not_found_project_id)
         case UserCannotUpdateProjectError(user_id=user_id):
+            raise UnauthorizedActionHTTPException(user_id)
+
+
+@router.delete(
+    path=EndpointRoute.PROJECTS + "/{project_id}",
+    dependencies=[Security(dependency=AccessController())],
+    status_code=200,
+    responses=get_documentation_responses([ProjectNotFoundHTTPException, ProjectIsDefaultHTTPException, UnauthorizedActionHTTPException]),
+)
+async def delete_my_project(
+    project_id: int = Path(description="The ID of the project to delete."),
+    delete_my_project_use_case: DeleteMyProjectUseCase = Depends(delete_my_project_use_case_factory),
+    authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user),
+) -> ProjectResponse:
+    """
+    Delete a project the user is an admin of, directly or as an admin of its organization.
+    """
+
+    command = DeleteMyProjectCommand(authenticated_user_id=authenticated_user.id, project_id=project_id)
+    result = await delete_my_project_use_case.execute(command)
+
+    match result:
+        case DeleteMyProjectUseCaseSuccess(project=project):
+            return ProjectResponse.model_validate(project, from_attributes=True)
+        case ProjectNotFoundError(id=not_found_project_id):
+            raise ProjectNotFoundHTTPException(not_found_project_id)
+        case ProjectIsDefaultError(id=default_project_id):
+            raise ProjectIsDefaultHTTPException(default_project_id)
+        case UserCannotDeleteProjectError(user_id=user_id):
             raise UnauthorizedActionHTTPException(user_id)
 
 

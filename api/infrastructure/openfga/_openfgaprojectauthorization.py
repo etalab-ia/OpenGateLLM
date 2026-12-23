@@ -80,6 +80,12 @@ class OpenFgaProjectAuthorization(ProjectAuthorization):
 
         return await self.openfga_client.check(subject=user_subject, relation=PlatformRelation.CAN_DELETE_PROJECT, object=platform_object)
 
+    async def can_delete_my_project(self, user_id: int, project_id: int) -> bool:
+        user_subject = AuthorizationObject.user(user_id)
+        project_object = AuthorizationObject.project(project_id)
+
+        return await self.openfga_client.check(subject=user_subject, relation=ProjectRelation.CAN_DELETE, object=project_object)
+
     async def register_project(self, project_id: int, organization_id: int) -> None:
         organization_subject = AuthorizationObject.organization(organization_id)
         project_object = AuthorizationObject.project(project_id)

@@ -158,6 +158,38 @@ class TestDeleteProjectUser:
 
 
 @pytest.mark.asyncio(loop_scope="session")
+class TestDeleteProjectUsers:
+    async def test_should_delete_and_return_only_the_users_of_the_project(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory()
+        admin = ProjectUserSQLFactory(project=project, role=ProjectUserRole.ADMIN)
+        user = ProjectUserSQLFactory(project=project, role=ProjectUserRole.USER)
+        other_project_user = ProjectUserSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.delete_project_users(project_id=project.id)
+
+        # Assert
+        assert sorted((project_user.user_id, project_user.role) for project_user in result) == sorted(
+            [(admin.user_id, ProjectUserRole.ADMIN), (user.user_id, ProjectUserRole.USER)]
+        )
+        remaining = await db_session.scalars(select(ProjectUserTable.user_id))
+        assert list(remaining) == [other_project_user.user_id]
+
+    async def test_should_return_an_empty_list_when_the_project_has_no_user(self, repository, db_session):
+        # Arrange
+        project = ProjectSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.delete_project_users(project_id=project.id)
+
+        # Assert
+        assert result == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
 class TestGetProjectUsersPage:
     async def test_should_list_only_the_users_of_the_project_with_their_role(self, repository, db_session):
         # Arrange

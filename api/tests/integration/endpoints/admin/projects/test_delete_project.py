@@ -8,11 +8,13 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from api.dependencies import delete_project_use_case_factory
+from api.domain.project.entities import ProjectUserRole
 from api.domain.project.errors import ProjectIsDefaultError, ProjectNotFoundError, UserCannotDeleteProjectError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import Project as ProjectTable
+from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import ProjectSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
 from api.use_cases.admin.projects import DeleteProjectUseCase
 
 
@@ -44,10 +46,16 @@ class TestDeleteProject:
     ):
         # Arrange
         project = ProjectSQLFactory(name="to-delete")
+        admin = ProjectUserSQLFactory(project=project, role=ProjectUserRole.ADMIN)
+        user = ProjectUserSQLFactory(project=project, role=ProjectUserRole.USER)
         await db_session.flush()
         await grant_platform_admin(admin_user.id)
         await openfga_client.write_tuples(
-            [ClientTuple(user=f"organization:{project.organization_id}", relation="organization", object=f"project:{project.id}")]
+            [
+                ClientTuple(user=f"organization:{project.organization_id}", relation="organization", object=f"project:{project.id}"),
+                ClientTuple(user=f"user:{admin.user_id}", relation="admin", object=f"project:{project.id}"),
+                ClientTuple(user=f"user:{user.user_id}", relation="user", object=f"project:{project.id}"),
+            ]
         )
 
         # Act
@@ -60,6 +68,7 @@ class TestDeleteProject:
         assert data["id"] == project.id
         assert data["name"] == "to-delete"
         assert await db_session.scalar(select(ProjectTable).where(ProjectTable.id == project.id)) is None
+        assert await db_session.scalar(select(ProjectUserTable).where(ProjectUserTable.project_id == project.id)) is None
         stored = await openfga_client.read(ReadRequestTupleKey(object=f"project:{project.id}"))
         assert stored.tuples == []
 
