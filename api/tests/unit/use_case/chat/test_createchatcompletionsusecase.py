@@ -1,570 +1,113 @@
 from collections.abc import AsyncGenerator
-import json
-from unittest.mock import ANY, AsyncMock, create_autospec
+from unittest.mock import create_autospec
 
 import pytest
 
-from api.domain.chat.entities import ChatCompletion, CreateChatCompletionsBody
+from api.domain.chat.entities import ChatCompletion, ChatCompletionStreamReader, CreateChatCompletionsBody
 from api.domain.model.errors import TooBusyModelError
 from api.domain.plan.entities import LimitType
-from api.domain.provider import ProviderClient
-from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderResponse, ProviderType
-from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
-from api.domain.router import ProviderReservation
-from api.domain.router.entities import RouterRateLimitState, RouterType
+from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderResponse
+from api.domain.router.entities import RouterType
 from api.domain.router.errors import RouterRateLimitExceededError
-from api.domain.usage import UsageContext
-from api.domain.usage.entities import EnvironmentalImpacts, PromptTokensDetails, Usage
-from api.domain.user.entities import UserPriority
-from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory, ProviderFactory, RouterFactory
+from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory
 from api.use_cases.chat import (
     CreateChatCompletionsCommand,
     CreateChatCompletionsStreamUseCaseSuccess,
     CreateChatCompletionsUseCase,
     CreateChatCompletionsUseCaseSuccess,
 )
-from api.use_cases.services import AdmittedRequest, ForwardedResponse, ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
+from api.use_cases.services import ForwardedResponse, ForwardedStream, ProviderRequestForwarder, ProviderRequestStreamForwarder
 
 MODEL_NAME = "chat-router"
-REQUEST_ID = "req-123"
-BILLED_USAGE = Usage(prompt_tokens=30, completion_tokens=10, total_tokens=40, impacts=EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0))
+HEADERS = {"x-ratelimit-remaining-requests": "9"}
 
 
 @pytest.fixture
-def mock_usage_context():
-    usage_context = create_autospec(UsageContext, instance=True, spec_set=True)
-    usage_context.get_request_id.return_value = REQUEST_ID
-    return usage_context
-
-
-@pytest.fixture
-def mock_usage_biller():
-    usage_biller = create_autospec(UsageBiller, instance=True, spec_set=True)
-    usage_biller.bill.return_value = BILLED_USAGE
-    return usage_biller
-
-
-@pytest.fixture
-def router(provider):
-    return RouterFactory(id=1, name=MODEL_NAME, type=RouterType.TEXT_GENERATION, providers=[provider])
-
-
-@pytest.fixture
-def provider():
-    return ProviderFactory(id=7, router_id=1, qos_limit=10)
-
-
-@pytest.fixture
-def admin_user():
-    return AuthenticatedUserFactory(id=1, admin=True, priority=UserPriority(2))
-
-
-@pytest.fixture
-def make_command(admin_user):
-    def _make(*, stream: bool = False, tools: list[dict] | None = None, content: str = "hello"):
-        return CreateChatCompletionsCommand(
-            payload=CreateChatCompletionsBody(
-                model=MODEL_NAME,
-                messages=[{"role": "user", "content": content}],
-                stream=stream,
-                tools=tools,
-            ),
-            authenticated_user=admin_user,
-            authenticated_key=KeyFactory(),
-        )
-
-    return _make
-
-
-@pytest.fixture
-def sample_completion():
-    return ChatCompletion(
-        id="chat-1",
-        model=MODEL_NAME,
-        object="chat.completion",
-        created=0,
-        choices=[{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "hi there"}}],
-    )
-
-
-@pytest.fixture
-def use_case(mock_usage_biller, mock_usage_context) -> CreateChatCompletionsUseCase:
+def use_case() -> CreateChatCompletionsUseCase:
     return CreateChatCompletionsUseCase(
-        provider_client=create_autospec(ProviderClient, instance=True, spec_set=True),
         provider_request_forwarder=create_autospec(ProviderRequestForwarder, instance=True, spec_set=True),
-        provider_reserver=create_autospec(ProviderReserver, instance=True, spec_set=True),
-        request_admitter=create_autospec(RequestAdmitter, instance=True, spec_set=True),
-        usage_biller=mock_usage_biller,
-        usage_context=mock_usage_context,
+        provider_request_stream_forwarder=create_autospec(ProviderRequestStreamForwarder, instance=True, spec_set=True),
     )
 
 
-async def _chunk_stream(*contents: str, status_code: int = 200) -> AsyncGenerator[ProviderChunkResponse]:
-    for content in contents:
-        yield ProviderChunkResponse(content=content, status_code=status_code)
-
-
-STREAM_USER = AuthenticatedUserFactory(without_permission=True)
-
-
-async def _open_stream(use_case, router, provider, provider_chunks, estimated_prompt_tokens=1) -> AsyncGenerator[ProviderChunkResponse]:
-    """Open a stream through `execute()` and return the chunks a client would read."""
-    use_case.request_admitter.admit.return_value = AdmittedRequest(
-        router=router, estimated_prompt_tokens=estimated_prompt_tokens, remaining_rate_limits=RouterRateLimitState.unlimited()
-    )
-    use_case.provider_reserver.reserve.return_value = ProviderReservation(provider=provider, request_id=REQUEST_ID)
-    use_case.provider_client.forward_stream.return_value = provider_chunks
-    command = CreateChatCompletionsCommand(
-        payload=CreateChatCompletionsBody(model=MODEL_NAME, messages=[{"role": "user", "content": "hello"}], stream=True),
-        authenticated_user=STREAM_USER,
+def _command(stream: bool) -> CreateChatCompletionsCommand:
+    return CreateChatCompletionsCommand(
+        payload=CreateChatCompletionsBody(model=MODEL_NAME, messages=[{"role": "user", "content": "hello"}], stream=stream),
+        authenticated_user=AuthenticatedUserFactory(id=1, admin=True),
         authenticated_key=KeyFactory(),
     )
 
-    result = await use_case.execute(command=command)
 
-    return result.chunks
+async def _chunk_stream(*contents: str) -> AsyncGenerator[ProviderChunkResponse]:
+    for content in contents:
+        yield ProviderChunkResponse(content=content, status_code=200)
 
 
-class TestCreateChatCompletionsUseCaseExecute:
-    @pytest.fixture
-    def rate_limit_state(self):
-        return RouterRateLimitState.unlimited()
-
-    @pytest.fixture(autouse=True)
-    def configure_collaborators(self, use_case, router, provider, sample_completion, rate_limit_state):
-        use_case.provider_request_forwarder.forward.return_value = ForwardedResponse(
-            response=ProviderResponse(data=sample_completion), headers=rate_limit_state.build_limit_headers(1)
-        )
-        use_case.request_admitter.admit.return_value = AdmittedRequest(
-            router=router, estimated_prompt_tokens=1, remaining_rate_limits=rate_limit_state
-        )
-        use_case.provider_reserver.reserve.return_value = ProviderReservation(provider=provider, request_id=REQUEST_ID)
-        use_case.provider_client.forward_stream = AsyncMock(return_value=_chunk_stream())
-
+class TestCreateChatCompletionsUseCase:
     @pytest.mark.asyncio
-    async def test_should_forward_a_full_response_and_return_its_data_with_the_rate_limit_headers_when_the_request_is_not_streamed(
-        self, use_case, make_command, sample_completion, rate_limit_state
-    ):
+    async def test_should_forward_the_request_to_the_chat_completions_endpoint_when_it_does_not_ask_for_a_stream(self, use_case):
         # Arrange
-        command = make_command()
+        completion = ChatCompletion(
+            id="chat-1",
+            model=MODEL_NAME,
+            object="chat.completion",
+            created=0,
+            choices=[{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "hi there"}}],
+        )
+        use_case.provider_request_forwarder.forward.return_value = ForwardedResponse(response=ProviderResponse(data=completion), headers=HEADERS)
+        command = _command(stream=False)
 
         # Act
         result = await use_case.execute(command=command)
 
         # Assert
-        assert isinstance(result, CreateChatCompletionsUseCaseSuccess)
-        assert result.data is sample_completion
-        assert result.headers == rate_limit_state.build_limit_headers(1)
+        assert result == CreateChatCompletionsUseCaseSuccess(data=completion, headers=HEADERS)
         use_case.provider_request_forwarder.forward.assert_awaited_once_with(
             command=command, router_type=RouterType.TEXT_GENERATION, endpoint=ProviderEndpoint.CHAT_COMPLETIONS
         )
-        use_case.request_admitter.admit.assert_not_awaited()
+        use_case.provider_request_stream_forwarder.forward_stream.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_should_return_the_forwarding_error_when_the_full_response_fails(self, use_case, make_command):
+    async def test_should_return_the_forwarding_error_when_the_full_response_fails(self, use_case):
         # Arrange
         error = TooBusyModelError(status_code=503, detail="provider busy")
         use_case.provider_request_forwarder.forward.return_value = error
 
         # Act
-        result = await use_case.execute(command=make_command())
+        result = await use_case.execute(command=_command(stream=False))
 
         # Assert
         assert result is error
 
     @pytest.mark.asyncio
-    async def test_should_return_stream_success_and_hold_the_reservation_until_the_stream_is_consumed(
-        self, use_case, make_command, provider, admin_user, router, rate_limit_state
-    ):
+    async def test_should_stream_with_the_chat_reader_and_the_done_sentinel_when_the_request_asks_for_a_stream(self, use_case):
         # Arrange
-        command = make_command(stream=True)
+        chunks = _chunk_stream("data: [DONE]")
+        use_case.provider_request_stream_forwarder.forward_stream.return_value = ForwardedStream(chunks=chunks, headers=HEADERS)
+        command = _command(stream=True)
 
         # Act
         result = await use_case.execute(command=command)
 
         # Assert
-        assert isinstance(result, CreateChatCompletionsStreamUseCaseSuccess)
-        assert result.headers == rate_limit_state.build_limit_headers(1)
-        use_case.request_admitter.admit.assert_awaited_once_with(command=command, router_type=RouterType.TEXT_GENERATION)
+        assert result == CreateChatCompletionsStreamUseCaseSuccess(chunks=chunks, headers=HEADERS)
+        use_case.provider_request_stream_forwarder.forward_stream.assert_awaited_once_with(
+            command=command,
+            router_type=RouterType.TEXT_GENERATION,
+            endpoint=ProviderEndpoint.CHAT_COMPLETIONS,
+            stream_reader_type=ChatCompletionStreamReader,
+            stream_sentinel="data: [DONE]",
+        )
         use_case.provider_request_forwarder.forward.assert_not_awaited()
-        forwarded_request = use_case.provider_client.forward_stream.call_args.kwargs["request"]
-        assert forwarded_request.id == REQUEST_ID
-        use_case.provider_reserver.reserve.assert_awaited_once_with(router=router, request_id=REQUEST_ID, priority=admin_user.priority)
-        use_case.usage_context.record_provider.assert_called_once_with(provider_id=provider.id, provider_model_name=provider.model_name)
-        use_case.provider_reserver.release.assert_not_awaited()
-
-        [chunk async for chunk in result.chunks]
-        use_case.provider_reserver.release.assert_awaited_once_with(reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID))
 
     @pytest.mark.asyncio
-    async def test_should_return_the_admission_error_without_reserving_a_provider_when_the_stream_is_not_admitted(self, use_case, make_command):
+    async def test_should_return_the_forwarding_error_when_the_stream_cannot_be_opened(self, use_case):
         # Arrange
         error = RouterRateLimitExceededError(id=1, limit_type=LimitType.RPM, headers={})
-        use_case.request_admitter.admit.return_value = error
+        use_case.provider_request_stream_forwarder.forward_stream.return_value = error
 
         # Act
-        result = await use_case.execute(command=make_command(stream=True))
+        result = await use_case.execute(command=_command(stream=True))
 
         # Assert
         assert result is error
-        use_case.provider_reserver.reserve.assert_not_awaited()
-        use_case.provider_client.forward_stream.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_should_return_no_available_provider_when_no_provider_is_available(self, use_case, make_command, router):
-        # Arrange
-        error = NoAvailableProviderError(router_id=router.id, retry_after=2)
-        use_case.provider_reserver.reserve.return_value = error
-
-        # Act
-        result = await use_case.execute(command=make_command(stream=True))
-
-        # Assert
-        assert result is error
-        use_case.provider_client.forward_stream.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_should_stamp_streamed_chunks_with_the_generated_request_id(self, use_case, make_command):
-        # Arrange: the provider emits its own id; the gateway must replace it
-        use_case.provider_client.forward_stream.return_value = _chunk_stream(
-            'data: {"id": "provider-id", "choices": [{"delta": {"content": "hi"}}]}',
-            "data: [DONE]",
-        )
-
-        # Act
-        result = await use_case.execute(command=make_command(stream=True))
-        chunks = [chunk async for chunk in result.chunks]
-
-        # Assert
-        request_id = use_case.provider_client.forward_stream.call_args.kwargs["request"].id
-        assert request_id == REQUEST_ID
-        relayed = json.loads(chunks[0].content.removeprefix("data: "))
-        usage_chunk = json.loads(chunks[1].content.removeprefix("data: "))
-        assert relayed["id"] == request_id
-        assert usage_chunk["id"] == request_id
-
-    @pytest.mark.asyncio
-    async def test_should_return_the_error_when_the_provider_client_refuses_to_open_the_stream(self, use_case, make_command, provider):
-        # Arrange: forward_stream answers with a typed error instead of a generator
-        error = ProviderAdapterValidationRequestError(provider_type=ProviderType.VLLM, errors=[{"msg": "invalid"}])
-        use_case.provider_client.forward_stream.return_value = error
-
-        # Act
-        result = await use_case.execute(command=make_command(stream=True))
-
-        # Assert
-        assert result is error
-        use_case.provider_reserver.release.assert_awaited_once_with(reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID))
-
-    @pytest.mark.asyncio
-    async def test_should_release_the_reservation_when_opening_the_stream_raises(self, use_case, make_command, provider):
-        # Arrange
-        use_case.provider_client.forward_stream.side_effect = TypeError("adapter blew up while building the request")
-
-        # Act
-        with pytest.raises(TypeError):
-            await use_case.execute(command=make_command(stream=True))
-
-        # Assert
-        use_case.provider_reserver.release.assert_awaited_once_with(reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID))
-
-
-class TestCreateChatCompletionsUseCaseStream:
-    @staticmethod
-    async def _collect(chunks) -> list[ProviderChunkResponse]:
-        return [chunk async for chunk in chunks]
-
-    @pytest.mark.asyncio
-    async def test_should_append_a_usage_chunk_before_the_done_chunk(self, use_case, router, provider):
-        # Arrange
-        chunks = _chunk_stream(
-            'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}',
-            "data: [DONE]",
-        )
-
-        # Act
-        chunks = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
-        )
-
-        # Assert
-        assert len(chunks) == 3
-        relayed = json.loads(chunks[0].content.removeprefix("data: "))
-        assert relayed["id"] == REQUEST_ID
-        usage_chunk = json.loads(chunks[1].content.removeprefix("data: "))
-        assert usage_chunk["id"] == REQUEST_ID
-        assert usage_chunk["choices"] == []
-        assert usage_chunk["usage"]["prompt_tokens"] == BILLED_USAGE.prompt_tokens
-        assert usage_chunk["usage"]["completion_tokens"] == BILLED_USAGE.completion_tokens
-        assert chunks[2].content == "data: [DONE]"
-        use_case.usage_biller.bill.assert_called_once_with(
-            authenticated_user=STREAM_USER,
-            router=router,
-            provider=provider,
-            estimated_prompt_tokens=3,
-            completions=["hi"],
-            provider_usage=None,
-            latency=ANY,
-            ttft=ANY,
-        )
-
-    @pytest.mark.asyncio
-    async def test_should_bill_the_ttft_measured_at_the_first_token_and_the_latency_measured_now(
-        self, use_case, router, provider, mock_usage_context
-    ):
-        # Arrange
-        chunks = _chunk_stream('data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
-        mock_usage_context.elapsed_ms.side_effect = lambda at=None: 900 if at is None else 250
-
-        # Act
-        await self._collect(await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1))
-
-        # Assert
-        billed = use_case.usage_biller.bill.call_args.kwargs
-        assert billed["ttft"] == 250
-        assert billed["latency"] == 900
-
-    @pytest.mark.asyncio
-    async def test_should_append_usage_and_done_when_the_provider_emits_no_chunks(self, use_case, router, provider):
-        # Arrange
-        chunks = _chunk_stream()
-
-        # Act
-        collected = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-        )
-
-        # Assert
-        usage_chunk = json.loads(collected[0].content.removeprefix("data: "))
-        assert usage_chunk["id"] == REQUEST_ID
-        assert collected[-1].content == "data: [DONE]"
-        assert collected[-1].status_code == 200
-
-    @pytest.mark.asyncio
-    async def test_should_append_a_usage_chunk_when_the_provider_closes_without_a_done_chunk(self, use_case, router, provider):
-        # Arrange
-        chunks = _chunk_stream('data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}')
-
-        # Act
-        chunks = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-        )
-
-        # Assert
-        assert len(chunks) == 3
-        assert json.loads(chunks[1].content.removeprefix("data: "))["choices"] == []
-        assert chunks[2].content == "data: [DONE]"
-
-    @pytest.mark.asyncio
-    async def test_should_stop_the_stream_and_forward_the_error_when_the_provider_fails(self, use_case, router, provider):
-        # Arrange
-        chunks = _chunk_stream('{"detail": "Model is too busy"}', status_code=503)
-
-        # Act
-        chunks = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-        )
-
-        # Assert
-        assert len(chunks) == 1
-        assert chunks[0].status_code == 503
-        use_case.usage_context.record_error.assert_called_once_with(error="StatusCodeModelError")
-        use_case.usage_biller.bill.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_should_relay_data_chunks_under_the_router_name(self, use_case, router, provider):
-        # Arrange
-        chunks = _chunk_stream('data: {"id": "chat-1", "model": "provider-internal", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
-
-        # Act
-        collected = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-        )
-
-        # Assert
-        relayed = json.loads(collected[0].content.removeprefix("data: "))
-        assert relayed["id"] == REQUEST_ID
-        assert relayed["model"] == router.name
-        assert relayed["choices"] == [{"delta": {"content": "hi"}}]
-
-    @pytest.mark.asyncio
-    async def test_should_stop_at_the_terminator_and_emit_a_single_usage_chunk(self, use_case, router, provider):
-        # Arrange: a provider that keeps talking after [DONE]
-        chunks = _chunk_stream('data: {"id": "chat-1", "choices": []}', "data: [DONE]", "data: [DONE]")
-
-        # Act
-        collected = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-        )
-
-        # Assert
-        assert [chunk.content for chunk in collected].count("data: [DONE]") == 1
-        use_case.usage_biller.bill.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_should_relay_an_unparseable_line_untouched_and_keep_it_out_of_the_usage(self, use_case, router, provider):
-        # Arrange: an SSE keep-alive comment, which carries no completion to count
-        chunks = _chunk_stream(": keep-alive", 'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
-
-        # Act
-        collected = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-        )
-
-        # Assert
-        assert collected[0].content == ": keep-alive"
-        assert use_case.usage_biller.bill.call_args.kwargs["completions"] == ["hi"]  # the comment never reached the buffer
-
-    @pytest.mark.asyncio
-    async def test_should_use_the_provider_usage_when_the_stream_reports_it(self, use_case, router, provider):
-        # Arrange: the tokenizer would count 3 prompt and 1 completion tokens, vLLM reports 12, 5 and 8 cached
-        chunks = _chunk_stream(
-            'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}',
-            'data: {"id": "chat-1", "choices": [], "usage": {"prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17, "prompt_tokens_details": {"cached_tokens": 8}}}',  # fmt: off
-            "data: [DONE]",
-        )
-
-        # Act
-        collected = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
-        )
-
-        # Assert
-        assert len(collected) == 3  # the content chunk, our usage chunk, [DONE]: the provider's usage chunk is not relayed
-        assert use_case.usage_biller.bill.call_args.kwargs["provider_usage"] == Usage(
-            prompt_tokens=12, completion_tokens=5, total_tokens=17, prompt_tokens_details=PromptTokensDetails(cached_tokens=8)
-        )
-
-    @pytest.mark.asyncio
-    async def test_should_use_the_provider_usage_reported_on_a_content_chunk(self, use_case, router, provider):
-        # Arrange: Mistral reports the usage on its last content chunk instead of a separate `choices: []` chunk
-        chunks = _chunk_stream(
-            'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17}}',  # fmt: off
-            "data: [DONE]",
-        )
-
-        # Act
-        collected = await self._collect(
-            await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
-        )
-
-        # Assert
-        assert len(collected) == 3  # the content chunk, our usage chunk, [DONE]: the content chunk is still relayed
-        assert '"content": "hi"' in collected[0].content
-        assert use_case.usage_biller.bill.call_args.kwargs["provider_usage"] == Usage(prompt_tokens=12, completion_tokens=5, total_tokens=17)
-
-    @pytest.mark.asyncio
-    async def test_should_bill_the_delivered_tokens_when_the_provider_fails_mid_stream(self, use_case, router, provider, mock_usage_context):
-        # Arrange
-        async def failing_stream() -> AsyncGenerator[ProviderChunkResponse]:
-            yield ProviderChunkResponse(content='data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', status_code=200)
-            yield ProviderChunkResponse(content='{"detail": "Model is too busy"}', status_code=503)
-
-        # Act
-        collected = [
-            chunk
-            async for chunk in await _open_stream(
-                use_case, router=router, provider=provider, provider_chunks=failing_stream(), estimated_prompt_tokens=3
-            )
-        ]
-
-        # Assert
-        assert [chunk.status_code for chunk in collected] == [200, 503]
-        assert all("usage" not in chunk.content for chunk in collected), "an error chunk must not be followed by a usage event"
-        mock_usage_context.record_error.assert_called_once_with(error="StatusCodeModelError")
-        use_case.usage_biller.bill.assert_called_once()
-        billed = use_case.usage_biller.bill.call_args.kwargs
-        assert billed["estimated_prompt_tokens"] == 3
-        assert billed["completions"] == ["hi"], "the chunk the client already received must be billed"
-        assert billed["provider_usage"] is None
-
-    @pytest.mark.asyncio
-    async def test_should_close_the_provider_stream_when_the_consumer_abandons_the_stream(self, use_case, router, provider):
-        # Arrange: a provider that never stops, so the connection is still open when the client leaves
-        provider_stream_was_closed = False
-
-        async def provider_stream() -> AsyncGenerator[ProviderChunkResponse]:
-            nonlocal provider_stream_was_closed
-            try:
-                while True:
-                    yield ProviderChunkResponse(content='data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', status_code=200)
-            finally:
-                provider_stream_was_closed = True  # where httpx releases the connection
-
-        chunks = provider_stream()  # the local reference is the point: no garbage collection can do this for us
-        stream = await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-
-        # Act
-        await stream.__anext__()
-        await stream.aclose()
-
-        # Assert
-        assert provider_stream_was_closed, (
-            "abandoning the stream must close the provider connection: without `aclosing` it stays open, and the whole "
-            "generator chain — including the parsed-chunk buffer — stays reachable with it"
-        )
-
-    @pytest.mark.asyncio
-    async def test_should_bill_the_delivered_tokens_when_the_consumer_abandons_the_stream(self, use_case, router, provider, mock_usage_context):
-        # Arrange
-        chunks = _chunk_stream('data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}]}', "data: [DONE]")
-        mock_usage_context.elapsed_ms.side_effect = lambda at=None: 900 if at is None else 250
-        stream = await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
-
-        # Act: read the first data chunk, then drop the generator before it reaches the usage event
-        await stream.__anext__()
-        await stream.aclose()
-
-        # Assert
-        use_case.usage_biller.bill.assert_called_once()
-        billed = use_case.usage_biller.bill.call_args.kwargs
-        assert billed["completions"] == ["hi"], "the chunk the client already received must be billed"
-        assert billed["provider_usage"] is None
-        assert billed["ttft"] == 250
-        assert billed["latency"] == 900
-
-    @pytest.mark.asyncio
-    async def test_should_bill_the_tokenizer_count_when_a_stream_with_running_counts_is_cut(self, use_case, router, provider):
-        # Arrange: vLLM `continuous_usage_stats` puts a running count on every content chunk
-        chunks = _chunk_stream(
-            'data: {"id": "chat-1", "choices": [{"delta": {"content": "hi"}}], "usage": {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19}}',  # fmt: off
-            'data: {"id": "chat-1", "choices": [{"delta": {"content": " there"}}], "usage": {"prompt_tokens": 12, "completion_tokens": 9, "total_tokens": 21}}',  # fmt: off
-            "data: [DONE]",
-        )
-        stream = await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
-
-        # Act: read both content chunks, then drop the generator before it reaches the usage event
-        await stream.__anext__()
-        await stream.__anext__()
-        await stream.aclose()
-
-        # Assert
-        billed = use_case.usage_biller.bill.call_args.kwargs
-        assert billed["completions"] == ["hi", "there"]
-        assert billed["provider_usage"] is None, "a cut stream is billed the same whether or not the client asked for running counts"
-
-    @pytest.mark.asyncio
-    async def test_should_bill_nothing_when_the_consumer_abandons_before_any_chunk(self, use_case, router, provider):
-        # Arrange: an SSE comment is relayed but never enters the buffer, so nothing was delivered
-        chunks = _chunk_stream(": keep-alive", "data: [DONE]")
-        stream = await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=3)
-
-        # Act
-        await stream.__anext__()
-        await stream.aclose()
-
-        # Assert
-        use_case.usage_biller.bill.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_should_release_the_reservation_when_the_consumer_abandons_the_stream(self, use_case, router, provider):
-        # Arrange
-        chunks = _chunk_stream('data: {"id": "chat-1", "choices": []}', "data: [DONE]")
-        stream = await _open_stream(use_case, router=router, provider=provider, provider_chunks=chunks, estimated_prompt_tokens=1)
-
-        # Act: read one chunk, then drop the generator without exhausting it
-        await stream.__anext__()
-        await stream.aclose()
-
-        # Assert
-        use_case.provider_reserver.release.assert_awaited_once_with(reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID))
