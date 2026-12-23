@@ -267,7 +267,6 @@
 | api/infrastructure/tiktoken/\_tiktokenmodeltokenizer.py                                                         |       13 |        0 |        2 |        0 |    100.00% |           |
 | api/lifespan.py                                                                                                 |      180 |       60 |       68 |        8 |     59.68% |69-97, 101-107, 117-\>exit, 122, 126, 163-166, 167-\>exit, 205, 214-215, 249-261, 265-273, 294-295, 308, 312-\>305 |
 | api/main.py                                                                                                     |        2 |        2 |        0 |        0 |      0.00% |       1-3 |
-| api/use\_cases/\_providerrequestforwardingusecase.py                                                            |       20 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/admin/\_bootstrapadminusecase.py                                                                 |      102 |        0 |       42 |       10 |     93.06% |86-\>94, 91-\>94, 97-\>147, 99-\>147, 104-\>121, 109-\>112, 118-\>121, 125-\>133, 130-\>133, 144-\>147 |
 | api/use\_cases/admin/keys/\_createkeyusecase.py                                                                 |       32 |        0 |       10 |        0 |    100.00% |           |
 | api/use\_cases/admin/keys/\_deletekeyusecase.py                                                                 |       20 |        0 |        2 |        0 |    100.00% |           |
@@ -309,11 +308,11 @@
 | api/use\_cases/admin/users/\_getoneuserusecase.py                                                               |       23 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/admin/users/\_getusersusecase.py                                                                 |       27 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/admin/users/\_updateuserusecase.py                                                               |       99 |        3 |       40 |        6 |     93.53% |85-\>88, 102, 103-\>106, 151-\>147, 163, 168 |
-| api/use\_cases/audio/\_createaudiotranscriptionsusecase.py                                                      |       34 |        0 |        4 |        0 |    100.00% |           |
+| api/use\_cases/audio/\_createaudiotranscriptionsusecase.py                                                      |       34 |        0 |        6 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authloginusecase.py                                                                       |       33 |        0 |        6 |        0 |    100.00% |           |
 | api/use\_cases/auth/\_authssologinusecase.py                                                                    |      119 |        2 |       32 |        4 |     96.03% |144-\>177, 149-\>177, 223-\>219, 226-227 |
-| api/use\_cases/chat/\_createchatcompletionsusecase.py                                                           |       98 |        0 |       22 |        1 |     99.17% | 169-\>183 |
-| api/use\_cases/embeddings/\_createembeddingsusecase.py                                                          |       10 |        0 |        2 |        0 |    100.00% |           |
+| api/use\_cases/chat/\_createchatcompletionsusecase.py                                                           |       97 |        0 |       22 |        1 |     99.16% | 168-\>182 |
+| api/use\_cases/embeddings/\_createembeddingsusecase.py                                                          |       19 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/health/\_gethealthmodelsusecase.py                                                               |       36 |        0 |        6 |        1 |     97.62% |   43-\>46 |
 | api/use\_cases/health/\_providerlivenessprobe.py                                                                |       14 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/limits/\_getlimitsusecase.py                                                                     |       32 |        0 |        8 |        0 |    100.00% |           |
@@ -322,20 +321,20 @@
 | api/use\_cases/models/\_bootstrapmodelsusecase.py                                                               |       73 |        0 |       26 |        1 |     98.99% | 167-\>122 |
 | api/use\_cases/models/\_getmodelsusecase.py                                                                     |       15 |        0 |        0 |        0 |    100.00% |           |
 | api/use\_cases/models/\_getonemodelusecase.py                                                                   |       23 |        0 |        6 |        1 |     96.55% |   32-\>35 |
-| api/use\_cases/ocr/\_createocrusecase.py                                                                        |       10 |        0 |        2 |        0 |    100.00% |           |
+| api/use\_cases/ocr/\_createocrusecase.py                                                                        |       19 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/organizations/\_getmyorganizationusecase.py                                                      |       23 |        0 |        6 |        1 |     96.55% | 40-\>exit |
 | api/use\_cases/organizations/\_getmyprojectsusecase.py                                                          |       20 |        0 |        2 |        0 |    100.00% |           |
 | api/use\_cases/organizations/\_getmyprojectusecase.py                                                           |       23 |        0 |        6 |        1 |     96.55% | 38-\>exit |
 | api/use\_cases/organizations/\_getmyprojectusersusecase.py                                                      |       19 |        0 |        2 |        0 |    100.00% |           |
-| api/use\_cases/reranks/\_creatererankusecase.py                                                                 |       10 |        0 |        2 |        0 |    100.00% |           |
+| api/use\_cases/reranks/\_creatererankusecase.py                                                                 |       19 |        0 |        4 |        0 |    100.00% |           |
 | api/use\_cases/services/\_forwardingcommand.py                                                                  |       10 |        0 |        0 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providercapabilitiesprobe.py                                                          |       73 |        6 |       30 |        3 |     91.26% |52-53, 65-66, 114-115 |
-| api/use\_cases/services/\_providerrequestforwarder.py                                                           |       61 |        0 |        8 |        0 |    100.00% |           |
+| api/use\_cases/services/\_providerrequestforwarder.py                                                           |       58 |        0 |        8 |        0 |    100.00% |           |
 | api/use\_cases/services/\_providerreserver.py                                                                   |       70 |        2 |       22 |        1 |     96.74% |     53-55 |
 | api/use\_cases/services/\_requestadmitter.py                                                                    |       61 |        0 |       18 |        0 |    100.00% |           |
 | api/use\_cases/services/\_usagebiller.py                                                                        |       44 |        0 |        8 |        1 |     98.08% | 62-\>exit |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **10434** |  **567** | **1930** |  **227** | **93.00%** |           |
+| **TOTAL**                                                                                                       | **10437** |  **567** | **1934** |  **227** | **93.00%** |           |
 
 
 ## Setup coverage badge
