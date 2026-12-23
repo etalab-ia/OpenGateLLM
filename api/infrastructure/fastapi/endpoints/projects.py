@@ -23,6 +23,7 @@ from api.domain.project.errors import (
     UserCannotUpdateProjectError,
     UserCannotUpdateProjectUserError,
     UserNotInProjectOrganizationError,
+    UserNotRemovableFromDefaultProjectError,
 )
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
@@ -36,6 +37,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     UnauthorizedActionHTTPException,
     UserNotFoundHTTPException,
     UserNotInProjectOrganizationHTTPException,
+    UserNotRemovableFromDefaultProjectHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.projects import (
@@ -276,7 +278,14 @@ async def update_my_project_user(
     path=EndpointRoute.PROJECT_USERS + "/{user_id}",
     dependencies=[Security(dependency=AccessController())],
     status_code=200,
-    responses=get_documentation_responses([ProjectUserNotFoundHTTPException, UnauthorizedActionHTTPException]),
+    responses=get_documentation_responses(
+        [
+            ProjectNotFoundHTTPException,
+            ProjectUserNotFoundHTTPException,
+            UserNotRemovableFromDefaultProjectHTTPException,
+            UnauthorizedActionHTTPException,
+        ]
+    ),
 )
 async def delete_my_project_user(
     project_id: int = Path(description="The ID of the project."),
@@ -294,7 +303,11 @@ async def delete_my_project_user(
     match result:
         case DeleteMyProjectUserUseCaseSuccess(project_user=project_user):
             return ProjectUserResponse.model_validate(project_user, from_attributes=True)
+        case ProjectNotFoundError(id=not_found_project_id):
+            raise ProjectNotFoundHTTPException(not_found_project_id)
         case ProjectUserNotFoundError(project_id=user_project_id, user_id=not_found_user_id):
             raise ProjectUserNotFoundHTTPException(project_id=user_project_id, user_id=not_found_user_id)
+        case UserNotRemovableFromDefaultProjectError(user_id=default_project_user_id, project_id=default_project_id):
+            raise UserNotRemovableFromDefaultProjectHTTPException(user_id=default_project_user_id, project_id=default_project_id)
         case UserCannotDeleteProjectUserError(user_id=authenticated_user_id):
             raise UnauthorizedActionHTTPException(authenticated_user_id)

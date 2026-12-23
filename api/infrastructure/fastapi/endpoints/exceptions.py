@@ -181,6 +181,17 @@ class UserNotInProjectOrganizationHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=f"User {user_id} does not belong to the organization of project {project_id}.")
 
 
+class UserNotRemovableFromDefaultProjectHTTPException(HTTPException):
+    status_code = 409
+    detail = "User {user_id} cannot be removed from project {project_id}, the default project of their organization."
+
+    def __init__(self, user_id: int, project_id: int) -> None:
+        super().__init__(
+            status_code=self.status_code,
+            detail=f"User {user_id} cannot be removed from project {project_id}, the default project of their organization.",
+        )
+
+
 class ProjectIsDefaultHTTPException(HTTPException):
     status_code = 409
     detail = "Project {project_id} is the default project of its organization and cannot be removed."

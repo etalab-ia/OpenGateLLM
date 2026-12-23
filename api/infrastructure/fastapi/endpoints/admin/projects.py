@@ -26,6 +26,7 @@ from api.domain.project.errors import (
     UserCannotUpdateProjectError,
     UserCannotUpdateProjectUserError,
     UserNotInProjectOrganizationError,
+    UserNotRemovableFromDefaultProjectError,
 )
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
@@ -41,6 +42,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     UnauthorizedActionHTTPException,
     UserNotFoundHTTPException,
     UserNotInProjectOrganizationHTTPException,
+    UserNotRemovableFromDefaultProjectHTTPException,
 )
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.fastapi.schemas.projects import (
@@ -330,7 +332,14 @@ async def update_project_user(
     path=EndpointRoute.ADMIN_PROJECT_USERS + "/{user_id}",
     dependencies=[Security(dependency=AccessController())],
     status_code=200,
-    responses=get_documentation_responses([ProjectNotFoundHTTPException, ProjectUserNotFoundHTTPException, UnauthorizedActionHTTPException]),
+    responses=get_documentation_responses(
+        [
+            ProjectNotFoundHTTPException,
+            ProjectUserNotFoundHTTPException,
+            UserNotRemovableFromDefaultProjectHTTPException,
+            UnauthorizedActionHTTPException,
+        ]
+    ),
 )
 async def delete_project_user(
     organization_id: int = Path(description="The ID of the organization the project belongs to."),
@@ -355,5 +364,7 @@ async def delete_project_user(
             raise ProjectNotFoundHTTPException(not_found_project_id)
         case ProjectUserNotFoundError(project_id=user_project_id, user_id=not_found_user_id):
             raise ProjectUserNotFoundHTTPException(project_id=user_project_id, user_id=not_found_user_id)
+        case UserNotRemovableFromDefaultProjectError(user_id=default_project_user_id, project_id=default_project_id):
+            raise UserNotRemovableFromDefaultProjectHTTPException(user_id=default_project_user_id, project_id=default_project_id)
         case UserCannotDeleteProjectUserError(user_id=authenticated_user_id):
             raise UnauthorizedActionHTTPException(authenticated_user_id)

@@ -9,7 +9,12 @@ from sqlalchemy import select
 
 from api.dependencies import delete_my_project_user_use_case_factory
 from api.domain.project.entities import ProjectUserRole
-from api.domain.project.errors import ProjectUserNotFoundError, UserCannotDeleteProjectUserError
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserNotFoundError,
+    UserCannotDeleteProjectUserError,
+    UserNotRemovableFromDefaultProjectError,
+)
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.tests.helpers import INVALID_API_KEY, create_key
@@ -102,6 +107,24 @@ class TestDeleteProjectUser:
         assert response.status_code == 404, response.text
         assert response.json().get("detail") == f"User {outsider.id} is not in project {project.id}."
 
+    async def test_should_return_409_when_the_project_is_the_default_one(self, client: AsyncClient, db_session, openfga_client, member, member_key):
+        # Arrange
+        project = ProjectSQLFactory(default=True)
+        target = UserSQLFactory(role=member.role, organization=project.organization)
+        ProjectUserSQLFactory(project=project, user=target)
+        await db_session.flush()
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{member.id}", relation="admin", object=f"project:{project.id}")])
+
+        # Act
+        response = await client.delete(url=_url(project.id, target.id), headers={"Authorization": f"Bearer {member_key.value}"})
+
+        # Assert
+        assert response.status_code == 409, response.text
+        assert (
+            response.json().get("detail")
+            == f"User {target.id} cannot be removed from project {project.id}, the default project of their organization."
+        )
+
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
         [
@@ -126,6 +149,12 @@ class TestDeleteProjectUserErrorMapping:
         "use_case_result,expected_status,expected_detail",
         [
             (ProjectUserNotFoundError(project_id=999, user_id=11), 404, "User 11 is not in project 999."),
+            (ProjectNotFoundError(id=999), 404, "Project 999 not found."),
+            (
+                UserNotRemovableFromDefaultProjectError(user_id=11, project_id=999),
+                409,
+                "User 11 cannot be removed from project 999, the default project of their organization.",
+            ),
             (UserCannotDeleteProjectUserError(user_id=7), 403, "User 7 is not allowed to perform this action."),
         ],
     )

@@ -1,8 +1,13 @@
 from dataclasses import dataclass
 
-from api.domain.project import ProjectAuthorization, ProjectUserRepository
-from api.domain.project.entities import ProjectUser, ProjectUserRole
-from api.domain.project.errors import ProjectUserNotFoundError, UserCannotDeleteProjectUserError
+from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
+from api.domain.project.entities import Project, ProjectUser, ProjectUserRole
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserNotFoundError,
+    UserCannotDeleteProjectUserError,
+    UserNotRemovableFromDefaultProjectError,
+)
 
 
 @dataclass
@@ -17,11 +22,20 @@ class DeleteMyProjectUserUseCaseSuccess:
     project_user: ProjectUser
 
 
-type DeleteMyProjectUserUseCaseResult = DeleteMyProjectUserUseCaseSuccess | ProjectUserNotFoundError | UserCannotDeleteProjectUserError
+type DeleteMyProjectUserUseCaseResult = (
+    DeleteMyProjectUserUseCaseSuccess
+    | ProjectNotFoundError
+    | ProjectUserNotFoundError
+    | UserCannotDeleteProjectUserError
+    | UserNotRemovableFromDefaultProjectError
+)
 
 
 class DeleteMyProjectUserUseCase:
-    def __init__(self, project_user_repository: ProjectUserRepository, project_authorization: ProjectAuthorization):
+    def __init__(
+        self, project_repository: ProjectRepository, project_user_repository: ProjectUserRepository, project_authorization: ProjectAuthorization
+    ):
+        self.project_repository = project_repository
         self.project_user_repository = project_user_repository
         self.project_authorization = project_authorization
 
@@ -33,7 +47,16 @@ class DeleteMyProjectUserUseCase:
         if not is_authorized:
             return UserCannotDeleteProjectUserError(user_id=command.authenticated_user_id)
 
-        match await self.project_user_repository.delete_project_user(project_id=command.project_id, user_id=command.user_id):
+        match await self.project_repository.get_project_by_id(project_id=command.project_id):
+            case Project() as project:
+                pass
+            case ProjectNotFoundError() as error:
+                return error
+
+        if project.default:
+            return UserNotRemovableFromDefaultProjectError(user_id=command.user_id, project_id=project.id)
+
+        match await self.project_user_repository.delete_project_user(project_id=project.id, user_id=command.user_id):
             case ProjectUser() as deleted_project_user:
                 pass
             case ProjectUserNotFoundError() as error:
@@ -41,8 +64,8 @@ class DeleteMyProjectUserUseCase:
 
         match deleted_project_user.role:
             case ProjectUserRole.ADMIN:
-                await self.project_authorization.remove_project_admin(project_id=command.project_id, user_id=command.user_id)
+                await self.project_authorization.remove_project_admin(project_id=project.id, user_id=command.user_id)
             case ProjectUserRole.USER:
-                await self.project_authorization.remove_project_user(project_id=command.project_id, user_id=command.user_id)
+                await self.project_authorization.remove_project_user(project_id=project.id, user_id=command.user_id)
 
         return DeleteMyProjectUserUseCaseSuccess(project_user=deleted_project_user)

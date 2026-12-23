@@ -9,7 +9,12 @@ from sqlalchemy import select
 
 from api.dependencies import delete_project_user_use_case_factory
 from api.domain.project.entities import ProjectUserRole
-from api.domain.project.errors import ProjectNotFoundError, ProjectUserNotFoundError, UserCannotDeleteProjectUserError
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserNotFoundError,
+    UserCannotDeleteProjectUserError,
+    UserNotRemovableFromDefaultProjectError,
+)
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.tests.helpers import INVALID_API_KEY, create_key
@@ -113,6 +118,11 @@ class TestDeleteProjectUserErrorMapping:
         [
             (ProjectNotFoundError(id=999), 404, "Project 999 not found."),
             (ProjectUserNotFoundError(project_id=999, user_id=11), 404, "User 11 is not in project 999."),
+            (
+                UserNotRemovableFromDefaultProjectError(user_id=11, project_id=999),
+                409,
+                "User 11 cannot be removed from project 999, the default project of their organization.",
+            ),
             (UserCannotDeleteProjectUserError(user_id=7), 403, "User 7 is not allowed to perform this action."),
         ],
     )
