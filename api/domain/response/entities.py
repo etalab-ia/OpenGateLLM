@@ -48,6 +48,17 @@ class Response(Response, ProviderJsonResponse):
             "prompt_tokens_details": value.get("input_tokens_details"),
         }
 
+    @staticmethod
+    def build_openai_usage(usage: Usage) -> dict:
+        """The OpenAI names clients read, next to the gateway's tokens, cost and impacts. Providers do not report cache writes and reasoning to the gateway: they are 0."""
+        return {
+            **usage.model_dump(),
+            "input_tokens": usage.prompt_tokens,
+            "output_tokens": usage.completion_tokens,
+            "input_tokens_details": {"cached_tokens": usage.prompt_tokens_details.cached_tokens, "cache_write_tokens": 0},
+            "output_tokens_details": {"reasoning_tokens": 0},
+        }
+
     def get_completions(self) -> list[str]:
         completions = []
         for item in self.output:
@@ -101,18 +112,9 @@ class ResponsesChunk:
     def build_usage_chunk(terminal_chunk: dict, request_id: str, model: str, usage: Usage) -> dict:
         response = terminal_chunk.get("response") or {}
 
-        # same shape as ResponsesUsage: the OpenAI names clients read, next to the gateway's tokens, cost and impacts
-        response_usage = {
-            **usage.model_dump(),
-            "input_tokens": usage.prompt_tokens,
-            "output_tokens": usage.completion_tokens,
-            "input_tokens_details": {"cached_tokens": usage.prompt_tokens_details.cached_tokens, "cache_write_tokens": 0},
-            "output_tokens_details": {"reasoning_tokens": 0},
-        }
-
         return {
             **terminal_chunk,
-            "response": {**response, "id": request_id, "model": model, "usage": response_usage},
+            "response": {**response, "id": request_id, "model": model, "usage": Response.build_openai_usage(usage)},
         }
 
 

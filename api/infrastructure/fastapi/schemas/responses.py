@@ -4,6 +4,7 @@ from openai.types.responses import Response, ResponseUsage
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from api.domain import BaseModel
+from api.domain.response.entities import Response as DomainResponse
 from api.domain.usage.entities import EnvironmentalImpacts, Usage
 
 
@@ -31,19 +32,12 @@ class ResponsesUsage(ResponseUsage):
     @model_validator(mode="before")
     @classmethod
     def from_usage(cls, data: Any) -> Any:
-        if isinstance(data, Usage):
-            data = data.model_dump()
-        if not isinstance(data, dict) or "prompt_tokens" not in data:
+        if isinstance(data, dict) and "prompt_tokens" in data:
+            data = Usage.model_validate(data)
+        if not isinstance(data, Usage):
             return data
 
-        return {
-            **data,
-            "input_tokens": data["prompt_tokens"],
-            "output_tokens": data["completion_tokens"],
-            # cache_write_tokens and reasoning_tokens are not forwarded by standard Usage
-            "input_tokens_details": {"cached_tokens": data["prompt_tokens_details"]["cached_tokens"], "cache_write_tokens": 0},
-            "output_tokens_details": {"reasoning_tokens": 0},
-        }
+        return DomainResponse.build_openai_usage(data)
 
 
 class ResponsesResponse(Response):
