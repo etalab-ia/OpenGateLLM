@@ -32,6 +32,7 @@ from api.tests.integration.factories.vllm import (
     VllmChatCompletionsResponseFactory,
     VllmResponsesResponseFactory,
 )
+from api.tests.integration.factories.vllmstreams import responses_stream_body
 from api.tests.integration.globalcontext import override_global_context
 from api.tests.integration.postgresfixtures import TEST_POSTGRES_URL, bind_sql_factories
 
@@ -99,6 +100,16 @@ FORWARD_SCENARIOS = [
             json=VllmResponsesResponseFactory(),
         ),
         request_body={"model": ROUTER_NAME, "input": "Hello."},
+        provider_kwargs={"model_hosting_zone": HostingZone.FRA},
+    ),
+    ForwardScenario(
+        name="responses-stream",
+        url=f"/v1{EndpointRoute.RESPONSES}",
+        router_type=RouterType.TEXT_GENERATION,
+        provider_type=ProviderType.VLLM,
+        provider_path="/v1/responses",
+        build_response=lambda: httpx.Response(200, text=responses_stream_body(), headers={"Content-Type": "text/event-stream"}),
+        request_body={"model": ROUTER_NAME, "input": "Hello.", "stream": True},
         provider_kwargs={"model_hosting_zone": HostingZone.FRA},
     ),
     ForwardScenario(

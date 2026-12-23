@@ -7,7 +7,7 @@ from unittest.mock import create_autospec
 from fastapi import FastAPI, Request
 import pytest
 
-from api.domain.chat.entities import CreateChatCompletionsBody
+from api.domain.chat.entities import ChatCompletionStreamReader, CreateChatCompletionsBody
 from api.domain.key.entities import Key
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelTokenizer
 from api.domain.provider import ProviderClient
@@ -22,7 +22,7 @@ from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.fastapi import RequestContext, RequestLogMiddleware, RequestTracer, StreamingResponseWithStatusCode, UsageRecorder
 from api.infrastructure.fastapi.decorators import CLIENT_CLOSED_REQUEST, cancel_on_disconnect
 from api.infrastructure.fastapi.dependencies import request_context
-from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
+from api.infrastructure.fastapi.endpoints.streamutils import as_stream_chunks
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.chat import CreateChatCompletionsCommand, CreateChatCompletionsUseCase
 from api.use_cases.services import ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
@@ -114,7 +114,6 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
     )
 
     return CreateChatCompletionsUseCase(
-        provider_client=provider_client,
         provider_request_forwarder=ProviderRequestForwarder(
             provider_client=provider_client,
             provider_reserver=provider_reserver,
@@ -122,10 +121,6 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
             usage_biller=usage_biller,
             usage_context=usage_recorder,
         ),
-        provider_reserver=provider_reserver,
-        request_admitter=request_admitter,
-        usage_biller=usage_biller,
-        usage_context=usage_recorder,
     )
 
 
@@ -158,14 +153,15 @@ def _provider_stream() -> AsyncGenerator[ProviderChunkResponse]:
 def _streaming_app(use_case, router, provider):
     async def app(scope, receive, send) -> None:
         response = StreamingResponseWithStatusCode(
-            content=_as_stream_chunks(
-                use_case._forward_stream_to_client(
+            content=as_stream_chunks(
+                use_case.provider_request_forwarder._forward_stream_to_client(
                     authenticated_user=_authenticated_user(),
                     router=router,
                     reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID),
                     provider_chunks=_provider_stream(),
                     estimated_prompt_tokens=1,
-                    request_id=REQUEST_ID,
+                    stream_reader=ChatCompletionStreamReader(model=router.name, request_id=REQUEST_ID),
+                    stream_sentinel="data: [DONE]",
                 )
             ),
             media_type="text/event-stream",
@@ -220,7 +216,7 @@ class TestClientDisconnectDuringModelForward:
         self, use_case, usage_recorder, mock_usage_repository, mock_tracer, router, provider
     ):
         # Arrange: on a disconnect, the cancellation lands on the release too
-        use_case.provider_reserver.router_concurrency_limiter.release.side_effect = asyncio.CancelledError()
+        use_case.provider_request_forwarder.provider_reserver.router_concurrency_limiter.release.side_effect = asyncio.CancelledError()
         app_with_request_log_middleware = RequestLogMiddleware(_streaming_app(use_case, router, provider))
 
         # Act
@@ -256,7 +252,7 @@ class TestClientDisconnectDuringModelForward:
         await app(scope, receive, slow_send)
 
         # Assert
-        use_case.provider_reserver.router_concurrency_limiter.release.assert_awaited_once_with(
+        use_case.provider_request_forwarder.provider_reserver.router_concurrency_limiter.release.assert_awaited_once_with(
             reservation=ProviderReservation(provider=provider, request_id=REQUEST_ID)
         )
 
@@ -266,15 +262,15 @@ class TestClientDisconnectDuringModelForward:
     ):
         # Arrange: the provider never answers, the client leaves while waiting for it
         reservation = ProviderReservation(provider=provider, request_id=REQUEST_ID)
-        use_case.request_admitter.router_repository.get_router_by_name_or_alias.return_value = router
-        use_case.provider_reserver.router_concurrency_limiter.reserve.return_value = reservation
+        use_case.provider_request_forwarder.request_admitter.router_repository.get_router_by_name_or_alias.return_value = router
+        use_case.provider_request_forwarder.provider_reserver.router_concurrency_limiter.reserve.return_value = reservation
         provider_called = asyncio.Event()
 
         async def provider_never_answering(provider, request):
             provider_called.set()
             await asyncio.Event().wait()
 
-        use_case.provider_client.forward.side_effect = provider_never_answering
+        use_case.provider_request_forwarder.provider_client.forward.side_effect = provider_never_answering
         middleware = RequestLogMiddleware(_non_streaming_app(use_case, router))
 
         async def client_leaving_once_the_provider_is_called() -> dict:
@@ -290,6 +286,6 @@ class TestClientDisconnectDuringModelForward:
 
         # Assert
         mock_usage_repository.save_record.assert_not_called()
-        use_case.provider_reserver.router_concurrency_limiter.release.assert_awaited_once_with(reservation=reservation)
+        use_case.provider_request_forwarder.provider_reserver.router_concurrency_limiter.release.assert_awaited_once_with(reservation=reservation)
         mock_tracer.end.assert_called_once_with(usage_recorder.record)
         assert usage_recorder.record.status == CLIENT_CLOSED_REQUEST, "the trace must end with the status the client was answered"
