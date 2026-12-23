@@ -20,6 +20,9 @@ class Project(BaseModel):
     created: UtcDatetime
     updated: UtcDatetime
 
+    def with_name(self, name: str) -> "Project":
+        return self.model_copy(update={"name": name})
+
 
 ProjectPage = EntitiesPage["Project"]
 

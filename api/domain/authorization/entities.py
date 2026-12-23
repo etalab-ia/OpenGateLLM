@@ -21,6 +21,7 @@ class PlatformRelation(StrEnum):
     CAN_READ_ORGANIZATION = "can_read_organization"
 
     CAN_READ_PROJECT = "can_read_project"
+    CAN_UPDATE_PROJECT = "can_update_project"
     CAN_DELETE_PROJECT = "can_delete_project"
 
     CAN_CREATE_USER = "can_create_user"
@@ -58,6 +59,7 @@ class ProjectRelation(StrEnum):
     ADMIN = "admin"
     USER = "user"
     CAN_READ = "can_read"
+    CAN_UPDATE = "can_update"
 
 
 type AuthorizationRelation = PlatformRelation | OrganizationRelation | ProjectRelation

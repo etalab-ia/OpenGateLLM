@@ -22,6 +22,11 @@ class UserCannotReadProjectsError:
 
 
 @dataclass
+class UserCannotUpdateProjectError:
+    user_id: int
+
+
+@dataclass
 class UserCannotDeleteProjectError:
     user_id: int
 
