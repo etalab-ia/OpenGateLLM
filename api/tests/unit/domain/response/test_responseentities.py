@@ -6,7 +6,7 @@ import pytest
 
 from api.domain.provider.entities import ProviderResponse
 from api.domain.response.entities import CreateResponsesBody, Response, ResponsesStreamReader
-from api.domain.usage.entities import Usage
+from api.domain.usage.entities import PromptTokensDetails, Usage
 from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
 from api.tests.integration.factories.vllmstreams import responses_stream_events, responses_stream_lines
 
@@ -141,6 +141,76 @@ class TestResponseUsage:
 
         # Assert
         assert usage is None
+
+    def test_should_replace_the_billed_usage_without_losing_the_provider_usage(self):
+        # Arrange
+        provider_usage = {
+            "input_tokens": 12,
+            "input_tokens_details": {"cached_tokens": 2, "cache_write_tokens": 2},
+            "output_tokens": 4,
+            "output_tokens_details": {"reasoning_tokens": 1},
+            "total_tokens": 16,
+        }
+        response = _response([_message()], usage=provider_usage)
+        billed = Usage(prompt_tokens=40, completion_tokens=7, total_tokens=47, cost=0.5)
+
+        # Act
+        merged = response.with_usage(billed).usage
+
+        # Assert: the gateway fields are billed, the provider details are kept next to them
+        assert (merged.prompt_tokens, merged.completion_tokens, merged.total_tokens, merged.cost) == (40, 7, 47, 0.5)
+        assert merged.model_extra == {
+            "input_tokens": 12,
+            "output_tokens": 4,
+            "input_tokens_details": {"cached_tokens": 2, "cache_write_tokens": 2},
+            "output_tokens_details": {"reasoning_tokens": 1},
+        }
+
+    def test_should_keep_the_billed_usage_when_the_provider_reported_no_usage(self):
+        # Arrange: a provider without usage: the gateway bills on its own estimate
+        data = VllmResponsesResponseFactory()
+        del data["usage"]
+        response = Response(**data)
+        billed = Usage(prompt_tokens=3, completion_tokens=2, total_tokens=5)
+
+        # Act
+        merged = response.with_usage(billed).usage
+
+        # Assert
+        assert (merged.prompt_tokens, merged.completion_tokens, merged.total_tokens) == (3, 2, 5)
+        assert merged.model_extra == {}
+
+    def test_should_build_the_openai_usage_with_the_provider_details_when_it_reported_them(self):
+        # Arrange
+        usage = Usage(
+            prompt_tokens=40,
+            completion_tokens=7,
+            total_tokens=47,
+            cost=0.5,
+            prompt_tokens_details=PromptTokensDetails(cached_tokens=16),
+            input_tokens=32,
+            output_tokens=12,
+            input_tokens_details={"cached_tokens": 16, "cache_write_tokens": 16},
+            output_tokens_details={"reasoning_tokens": 3},
+        )
+
+        # Act
+        as_dict = Response.build_openai_usage(usage)
+
+        # Assert
+        assert (as_dict["input_tokens"], as_dict["output_tokens"]) == (32, 12)
+        assert as_dict["input_tokens_details"] == {"cached_tokens": 16, "cache_write_tokens": 16}
+        assert as_dict["output_tokens_details"] == {"reasoning_tokens": 3}
+        assert (as_dict["prompt_tokens"], as_dict["completion_tokens"], as_dict["total_tokens"], as_dict["cost"]) == (40, 7, 47, 0.5)
+
+    def test_should_build_the_openai_usage_with_the_defaults_when_the_provider_reported_no_usage(self):
+        # Act
+        as_dict = Response.build_openai_usage(Usage(prompt_tokens=3, completion_tokens=2, total_tokens=5))
+
+        # Assert
+        assert (as_dict["input_tokens"], as_dict["output_tokens"], as_dict["total_tokens"]) == (3, 2, 5)
+        assert as_dict["input_tokens_details"] == {"cached_tokens": 0, "cache_write_tokens": 0}
+        assert as_dict["output_tokens_details"] == {"reasoning_tokens": 0}
 
 
 class TestResponseCompletions:

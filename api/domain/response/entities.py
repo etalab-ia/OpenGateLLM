@@ -37,26 +37,33 @@ class Response(Response, ProviderJsonResponse):
     @field_validator("usage", mode="before")
     @classmethod
     def usage_from_provider(cls, value: Any) -> Any:
-        """The providers answer with the OpenAI Responses usage; the gateway handles tokens the way the other capabilities do."""
+        """The providers answer with the OpenAI Responses usage; the gateway keeps every provider detail next to the token names it computes."""
         if not isinstance(value, dict) or "input_tokens" not in value:
             return value
 
         return {
+            **value,
             "prompt_tokens": value["input_tokens"],
             "completion_tokens": value["output_tokens"],
             "total_tokens": value.get("total_tokens", value["input_tokens"] + value["output_tokens"]),
             "prompt_tokens_details": value.get("input_tokens_details"),
         }
 
+    def with_usage(self, usage: Usage) -> "Response":
+        """The billed gateway usage, keeping every usage detail the provider reported."""
+        return self.model_copy(update={"usage": usage.model_copy(update=self.usage.model_extra)})
+
     @staticmethod
     def build_openai_usage(usage: Usage) -> dict:
-        """The OpenAI names clients read, next to the gateway's tokens, cost and impacts. Providers do not report cache writes and reasoning to the gateway: they are 0."""
+        """The OpenAI names clients read, next to the gateway's tokens, cost and impacts. The provider's detail (cache write, reasoning) is forwarded; a provider that reported none gets the neutral defaults."""
+        extras = usage.model_extra
         return {
             **usage.model_dump(),
-            "input_tokens": usage.prompt_tokens,
-            "output_tokens": usage.completion_tokens,
-            "input_tokens_details": {"cached_tokens": usage.prompt_tokens_details.cached_tokens, "cache_write_tokens": 0},
-            "output_tokens_details": {"reasoning_tokens": 0},
+            "input_tokens": extras.get("input_tokens", usage.prompt_tokens),
+            "output_tokens": extras.get("output_tokens", usage.completion_tokens),
+            "input_tokens_details": extras.get("input_tokens_details")
+            or {"cached_tokens": usage.prompt_tokens_details.cached_tokens, "cache_write_tokens": 0},
+            "output_tokens_details": extras.get("output_tokens_details") or {"reasoning_tokens": 0},
         }
 
     def get_completions(self) -> list[str]:
@@ -200,6 +207,8 @@ class ResponsesStreamReader(BaseModel):
         terminal_chunk = self.terminal_chunk or ResponsesChunk.build_incomplete_chunk(
             last_chunk=self.last_delivered_chunk or {}, last_response=self.last_response
         )
+        if self.provider_usage is not None:
+            usage = usage.model_copy(update=self.provider_usage.model_extra)
         usage_chunk = ResponsesChunk.build_usage_chunk(terminal_chunk=terminal_chunk, request_id=self.request_id, model=self.model, usage=usage)
 
         return f"event: {usage_chunk['type']}\ndata: {json.dumps(usage_chunk)}"
