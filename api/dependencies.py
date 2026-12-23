@@ -92,8 +92,8 @@ from api.use_cases.models import GetModelsUseCase, GetOneModelUseCase
 from api.use_cases.ocr import CreateOCRUseCase
 from api.use_cases.organizations import GetMyOrganizationUseCase, GetMyProjectsUseCase, GetMyProjectUseCase, GetMyProjectUsersUseCase
 from api.use_cases.reranks import CreateRerankUseCase
+from api.use_cases.responses import CreateResponsesUseCase
 from api.use_cases.services import ProviderCapabilitiesProbe, ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
-from api.use_cases.responses._createresponsesusecase import CreateResponsesUseCase
 from api.use_cases.usage import GetUsagesUseCase
 
 
@@ -1040,13 +1040,25 @@ def create_responses_use_case_factory(
     usage_context: UsageContext = Depends(_usage_recorder),
     usage_repository: UsageRepository = Depends(_usage_repository),
 ) -> CreateResponsesUseCase:
-    return CreateResponsesUseCase(
+    usage_biller = _usage_biller(
         model_environmental_impacts_computer=model_environmental_impacts_computer,
         model_tokenizer=model_tokenizer,
-        provider_client=provider_client,
-        provider_reserver=_provider_reserver(redis_client),
         router_rate_limiter=router_rate_limiter,
-        router_repository=_router_repository(postgres_session),
         usage_context=usage_context,
         usage_repository=usage_repository,
     )
+    request_admitter = _request_admitter(
+        model_tokenizer=model_tokenizer,
+        router_rate_limiter=router_rate_limiter,
+        router_repository=_router_repository(postgres_session),
+        usage_context=usage_context,
+    )
+    provider_reserver = _provider_reserver(redis_client)
+    provider_request_forwarder = _provider_request_forwarder(
+        provider_client=provider_client,
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
+        usage_context=usage_context,
+    )
+    return CreateResponsesUseCase(provider_request_forwarder=provider_request_forwarder)
