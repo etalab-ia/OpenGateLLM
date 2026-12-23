@@ -109,6 +109,14 @@ class ResponsesChunk:
         }
 
     @staticmethod
+    def describe_failure(response: dict) -> str:
+        """What the provider said of a failed response, for the trace: the client reads it in the event itself."""
+        error = response.get("error") if isinstance(response.get("error"), dict) else {}
+        code = error.get("code")
+
+        return f"response.failed: {code}" if code else "response.failed"
+
+    @staticmethod
     def build_usage_chunk(terminal_chunk: dict, request_id: str, model: str, usage: Usage) -> dict:
         response = terminal_chunk.get("response") or {}
 
@@ -124,7 +132,8 @@ class ResponsesStreamReader(BaseModel):
     An event is an `event:` line followed by a `data:` line whose `type` repeats the event name, so the `event:` line is
     dropped and rebuilt with the data. The terminal event (`completed`, `incomplete`, `failed`) is held back: it carries the
     provider's usage, and the use case sends it again with the usage it billed. A stream closed without one ends on a
-    `response.incomplete` built from the last response the provider described.
+    `response.incomplete` built from the last response the provider described. A `response.failed` reaches the client as
+    is, with the provider's error: the reader only keeps that error for the trace.
     """
 
     model: str
@@ -134,6 +143,7 @@ class ResponsesStreamReader(BaseModel):
     last_response: dict | None = None
     terminal_chunk: dict | None = None
     provider_usage: Usage | None = None
+    provider_error: str | None = None
     first_token_at: UtcDatetime | None = None
     has_reached_stream_end: bool = False
 
@@ -162,8 +172,11 @@ class ResponsesStreamReader(BaseModel):
         if event_type in _TERMINAL_EVENT_TYPES:
             self.has_reached_stream_end = True
             self.terminal_chunk = chunk
-            if usage := chunk["response"].get("usage") if isinstance(chunk.get("response"), dict) else None:
+            response = chunk.get("response") if isinstance(chunk.get("response"), dict) else {}
+            if usage := response.get("usage"):
                 self.provider_usage = Usage.model_validate(Response.usage_from_provider(usage))
+            if event_type == "response.failed":
+                self.provider_error = ResponsesChunk.describe_failure(response=response)
             return None
 
         if isinstance(delta := chunk.get("delta"), str) and delta:

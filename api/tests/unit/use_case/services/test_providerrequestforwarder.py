@@ -59,8 +59,9 @@ class ForwardingTestCommand(ForwardingCommand[ForwardingTestPayload]): ...
 class StreamTestReader:
     """A wire format reduced to what the forwarder reads from a reader, so that each line says what it stands for.
 
-    `text:<t>` is a delivered completion, `usage:<prompt>,<completion>` the provider's usage, `end` the end of the
-    stream; anything else is relayed untouched and delivers nothing.
+    `text:<t>` is a delivered completion, `usage:<prompt>,<completion>` the provider's usage, `failed:<e>` an error the
+    provider reports before ending the stream, `end` the end of the stream; anything else is relayed untouched and
+    delivers nothing.
     """
 
     def __init__(self, model: str, request_id: str) -> None:
@@ -68,6 +69,7 @@ class StreamTestReader:
         self.request_id = request_id
         self.delivered_completions: list[str] = []
         self.provider_usage: Usage | None = None
+        self.provider_error: str | None = None
         self.first_token_at: datetime | None = None
         self.has_reached_stream_end = False
 
@@ -77,6 +79,10 @@ class StreamTestReader:
 
     def read(self, line: str) -> str | None:
         if line == "end":
+            self.has_reached_stream_end = True
+            return None
+        if line.startswith("failed:"):
+            self.provider_error = line.removeprefix("failed:")
             self.has_reached_stream_end = True
             return None
         if line.startswith("usage:"):
@@ -428,6 +434,26 @@ class TestForwardStreamToClient:
             ttft=TTFT_MS,
         )
         mock_usage_context.elapsed_ms.assert_any_call(at=FIRST_TOKEN_AT)
+
+    @pytest.mark.asyncio
+    async def test_should_record_no_error_when_the_stream_ends_normally(self, provider_request_forwarder, command, mock_usage_context):
+        # Act
+        await _stream(provider_request_forwarder, command, "text:hi", "end")
+
+        # Assert
+        mock_usage_context.record_error.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_should_record_the_provider_error_and_still_bill_and_end_the_stream_when_the_provider_reports_a_failure(
+        self, provider_request_forwarder, command, mock_usage_biller, mock_usage_context
+    ):
+        # Act
+        lines = await _stream(provider_request_forwarder, command, "text:hi", "failed:server_error")
+
+        # Assert
+        assert lines == [f"{REQUEST_ID}/{ROUTER_NAME}/text:hi", "billed:30,10", SENTINEL]
+        mock_usage_context.record_error.assert_called_once_with(error="server_error")
+        mock_usage_biller.bill.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_should_bill_no_ttft_when_no_completion_was_delivered(self, provider_request_forwarder, command, mock_usage_biller):

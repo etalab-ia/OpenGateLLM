@@ -335,6 +335,38 @@ class TestResponsesStreamReader:
         assert reader.provider_usage.completion_tokens == 12
         assert all(_parse_event(chunk)[0] != terminal for chunk in relayed)
 
+    @pytest.mark.parametrize("terminal", ["response.completed", "response.incomplete"])
+    def test_should_report_no_provider_error_when_the_response_did_not_fail(self, terminal):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        _read_all(reader, responses_stream_lines(terminal=terminal))
+
+        # Assert
+        assert reader.provider_error is None
+
+    def test_should_report_the_provider_error_code_when_the_response_failed(self):
+        # Arrange
+        reader = _stream_reader()
+
+        # Act
+        _read_all(reader, responses_stream_lines(terminal="response.failed"))
+
+        # Assert
+        assert reader.provider_error == "response.failed: server_error"
+
+    def test_should_report_the_failure_without_a_code_when_the_provider_gives_none(self):
+        # Arrange
+        reader = _stream_reader()
+        event = {"type": "response.failed", "sequence_number": 0, "response": {"status": "failed", "error": None}}
+
+        # Act
+        reader.read(f"data: {json.dumps(event)}")
+
+        # Assert
+        assert reader.provider_error == "response.failed"
+
     def test_should_not_capture_a_usage_from_events_that_announce_it_as_null(self):
         # Arrange
         reader = _stream_reader()
