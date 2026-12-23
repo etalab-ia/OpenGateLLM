@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock, MagicMock, create_autospec
+from unittest.mock import create_autospec
 
 import pytest
 
@@ -10,42 +10,17 @@ from api.domain.audio.entities import (
 )
 from api.domain.audio.errors import AudioFileSizeLimitExceededError
 from api.domain.provider.entities import ProviderEndpoint, ProviderResponse
-from api.domain.router.entities import RouterRateLimitState, RouterType
-from api.domain.usage import UsageContext
-from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory, ProviderFactory, RouterFactory
+from api.domain.router.entities import RouterType
+from api.tests.unit.use_case.factories import AuthenticatedUserFactory, KeyFactory
 from api.use_cases.audio import (
     CreateAudioTranscriptionsCommand,
     CreateAudioTranscriptionsJsonUseCaseSuccess,
     CreateAudioTranscriptionsTextUseCaseSuccess,
     CreateAudioTranscriptionsUseCase,
 )
-from api.use_cases.services import UsageBiller
+from api.use_cases.services import ForwardedResponse, ProviderRequestForwarder
 
-REQUEST_ID = "a" * 32
-
-
-@pytest.fixture
-def model_tokenizer():
-    tokenizer = MagicMock()
-    tokenizer.compute_tokens.side_effect = lambda texts: len(texts)
-    return tokenizer
-
-
-@pytest.fixture
-def mock_usage_context():
-    usage_context = create_autospec(UsageContext, instance=True, spec_set=True)
-    usage_context.get_request_id.return_value = REQUEST_ID
-    return usage_context
-
-
-@pytest.fixture
-def router():
-    return RouterFactory(
-        id=1,
-        name="audio-router",
-        type=RouterType.AUTOMATIC_SPEECH_RECOGNITION,
-        providers=[ProviderFactory()],
-    )
+HEADERS = {"x-ratelimit-remaining-requests": "99"}
 
 
 @pytest.fixture
@@ -88,17 +63,15 @@ def make_command():
 
 
 @pytest.fixture
-def use_case(model_tokenizer, mock_usage_context) -> CreateAudioTranscriptionsUseCase:
-    return CreateAudioTranscriptionsUseCase(
-        model_tokenizer=model_tokenizer,
-        provider_client=AsyncMock(),
-        provider_reserver=AsyncMock(),
-        router_rate_limiter=AsyncMock(),
-        router_repository=AsyncMock(),
-        usage_biller=create_autospec(UsageBiller, instance=True, spec_set=True),
-        usage_context=mock_usage_context,
-        audio_file_size_limit=None,
-    )
+def mock_provider_request_forwarder(sample_transcriptions):
+    provider_request_forwarder = create_autospec(ProviderRequestForwarder, instance=True, spec_set=True)
+    provider_request_forwarder.forward.return_value = ForwardedResponse(response=ProviderResponse(data=sample_transcriptions), headers=HEADERS)
+    return provider_request_forwarder
+
+
+@pytest.fixture
+def use_case(mock_provider_request_forwarder) -> CreateAudioTranscriptionsUseCase:
+    return CreateAudioTranscriptionsUseCase(provider_request_forwarder=mock_provider_request_forwarder, audio_file_size_limit=None)
 
 
 class TestCreateAudioTranscriptionsUseCase:
@@ -110,15 +83,10 @@ class TestCreateAudioTranscriptionsUseCase:
 
 
 class TestCreateAudioTranscriptionsUseCaseExecute:
-    @pytest.fixture(autouse=True)
-    def mock_collaborator_methods(self, use_case, router, sample_transcriptions):
-        formatted_response = ProviderResponse(data=sample_transcriptions)
-        use_case._get_usable_router = AsyncMock(return_value=router)
-        use_case._get_remaining_rate_limits = AsyncMock(return_value=RouterRateLimitState.unlimited())
-        use_case._forward_request_to_provider = AsyncMock(return_value=formatted_response)
-
     @pytest.mark.asyncio
-    async def test_should_return_file_size_limit_exceeded_error_when_file_is_too_large(self, use_case, make_command, admin_user):
+    async def test_should_return_file_size_limit_exceeded_error_without_forwarding_when_the_file_is_too_large(
+        self, use_case, make_command, admin_user, mock_provider_request_forwarder
+    ):
         # Arrange
         use_case.audio_file_size_limit = 5
         command = make_command(admin_user, size=10)
@@ -128,42 +96,34 @@ class TestCreateAudioTranscriptionsUseCaseExecute:
 
         # Assert
         assert result == AudioFileSizeLimitExceededError(size=10, expected_size=5)
-        use_case._get_usable_router.assert_not_awaited()
-        use_case.model_tokenizer.compute_tokens.assert_not_called()
-        use_case._get_remaining_rate_limits.assert_not_awaited()
-        use_case._forward_request_to_provider.assert_not_awaited()
+        mock_provider_request_forwarder.forward.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_should_call_parent_methods_and_return_json_success_when_formatted_response_has_data(
-        self, use_case, make_command, admin_user, router, sample_transcriptions
+    async def test_should_return_json_success_when_the_response_has_data(
+        self, use_case, make_command, admin_user, sample_transcriptions, mock_provider_request_forwarder
     ):
         # Arrange
         command = make_command(admin_user)
-        rate_limit_state = RouterRateLimitState.unlimited()
-        use_case._get_remaining_rate_limits.return_value = rate_limit_state
 
         # Act
         result = await use_case.execute(command=command)
 
         # Assert
-        use_case._get_usable_router.assert_awaited_once_with(authenticated_user=admin_user, model_name_or_alias="audio-router")
-        use_case.model_tokenizer.compute_tokens.assert_called_once_with(texts=["transcribe this"])
-        use_case._get_remaining_rate_limits.assert_awaited_once_with(authenticated_user=admin_user, router=router, estimated_prompt_tokens=1)
-        use_case._forward_request_to_provider.assert_awaited_once_with(
-            authenticated_user=admin_user, router=router, estimated_prompt_tokens=1, payload=command.payload, request_id=REQUEST_ID
+        mock_provider_request_forwarder.forward.assert_awaited_once_with(
+            command=command, router_type=RouterType.AUTOMATIC_SPEECH_RECOGNITION, endpoint=ProviderEndpoint.AUDIO_TRANSCRIPTIONS
         )
         assert isinstance(result, CreateAudioTranscriptionsJsonUseCaseSuccess)
         assert result.data is sample_transcriptions
-        assert result.headers == rate_limit_state.build_limit_headers(1)
+        assert result.headers == HEADERS
         assert result.media_type == "application/json"
 
     @pytest.mark.asyncio
-    async def test_should_return_text_success_when_formatted_response_has_no_data(self, use_case, make_command, admin_user):
+    async def test_should_return_text_success_when_the_response_has_no_data(
+        self, use_case, make_command, admin_user, mock_provider_request_forwarder
+    ):
         # Arrange
         command = make_command(admin_user, response_format=AudioTranscriptionsResponseFormat.TEXT)
-        rate_limit_state = RouterRateLimitState.unlimited()
-        use_case._get_remaining_rate_limits.return_value = rate_limit_state
-        use_case._forward_request_to_provider.return_value = ProviderResponse(text="hello world")
+        mock_provider_request_forwarder.forward.return_value = ForwardedResponse(response=ProviderResponse(text="hello world"), headers=HEADERS)
 
         # Act
         result = await use_case.execute(command=command)
@@ -171,5 +131,5 @@ class TestCreateAudioTranscriptionsUseCaseExecute:
         # Assert
         assert isinstance(result, CreateAudioTranscriptionsTextUseCaseSuccess)
         assert result.text == "hello world"
-        assert result.headers == rate_limit_state.build_limit_headers(1)
+        assert result.headers == HEADERS
         assert result.media_type == "text/plain"

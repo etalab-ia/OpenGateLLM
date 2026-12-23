@@ -5,11 +5,23 @@ from datetime import datetime
 
 from api.domain.chat.entities import ChatCompletion, ChatCompletionStreamReader, CreateChatCompletionsBody
 from api.domain.model.errors import StatusCodeModelError
-from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderRequest, ProviderResponse
+from api.domain.provider import ProviderClient
+from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderRequest
 from api.domain.router import ProviderReservation
-from api.domain.router.entities import Router, RouterRateLimitState, RouterType
+from api.domain.router.entities import Router, RouterType
+from api.domain.usage import UsageContext
 from api.domain.user.views import AuthenticatedUserView
-from api.use_cases._providerrequestforwardingusecase import ForwardingCommand, ProviderRequestForwardingUseCase, ProviderRequestForwardingUseCaseError
+from api.use_cases._providerrequestforwardingusecase import ProviderRequestForwardingUseCase
+from api.use_cases.services import (
+    AdmittedRequest,
+    ForwardedResponse,
+    ForwardingCommand,
+    ProviderRequestForwarder,
+    ProviderRequestForwardingUseCaseError,
+    ProviderReserver,
+    RequestAdmitter,
+    UsageBiller,
+)
 
 
 class CreateChatCompletionsCommand(ForwardingCommand[CreateChatCompletionsBody]):
@@ -39,86 +51,75 @@ class CreateChatCompletionsUseCase(ProviderRequestForwardingUseCase[CreateChatCo
     ROUTER_TYPE = RouterType.TEXT_GENERATION
     ENDPOINT = ProviderEndpoint.CHAT_COMPLETIONS
 
+    def __init__(
+        self,
+        provider_client: ProviderClient,
+        provider_request_forwarder: ProviderRequestForwarder,
+        provider_reserver: ProviderReserver,
+        request_admitter: RequestAdmitter,
+        usage_biller: UsageBiller,
+        usage_context: UsageContext,
+    ) -> None:
+        super().__init__(provider_request_forwarder=provider_request_forwarder)
+        self.provider_client = provider_client
+        self.provider_reserver = provider_reserver
+        self.request_admitter = request_admitter
+        self.usage_biller = usage_biller
+        self.usage_context = usage_context
+
     async def execute(self, command: CreateChatCompletionsCommand) -> CreateChatCompletionsUseCaseResult:
+        if not command.stream:
+            result = await self.provider_request_forwarder.forward(command=command, router_type=self.ROUTER_TYPE, endpoint=self.ENDPOINT)
+            match result:
+                case ForwardedResponse() as forwarded_response:
+                    return CreateChatCompletionsUseCaseSuccess(data=forwarded_response.response.data, headers=forwarded_response.headers)
+                case error:
+                    return error
+
+        result = await self.request_admitter.admit(command=command, router_type=self.ROUTER_TYPE)
+        match result:
+            case AdmittedRequest() as admitted_request:
+                pass
+            case error:
+                return error
+
         authenticated_user = command.authenticated_user
-
-        result = await self._get_usable_router(authenticated_user=authenticated_user, model_name_or_alias=command.model)
-        match result:
-            case Router() as router:
-                pass
-            case error:
-                return error
-
-        result = self.model_tokenizer.compute_tokens(texts=command.get_prompts())
-        match result:
-            case int() as estimated_prompt_tokens:
-                pass
-            case error:
-                return error
-
-        result = await self._get_remaining_rate_limits(
-            authenticated_user=authenticated_user, router=router, estimated_prompt_tokens=estimated_prompt_tokens
-        )
-        match result:
-            case RouterRateLimitState() as remaining_rate_limits:
-                pass
-            case error:
-                return error
-
+        router = admitted_request.router
         request_id = self.usage_context.get_request_id()
+        request = ProviderRequest(id=request_id, endpoint=self.ENDPOINT, payload=command.payload)
 
-        if command.stream:
-            request = ProviderRequest(id=request_id, endpoint=self.ENDPOINT, payload=command.payload)
-
-            result = await self.provider_reserver.reserve(router=router, request_id=request_id, priority=authenticated_user.priority)
-            match result:
-                case ProviderReservation() as reservation:
-                    provider = reservation.provider
-                case error:
-                    return error
-
-            self.usage_context.record_provider(provider_id=provider.id, provider_model_name=provider.model_name)
-            try:
-                result = await self.provider_client.forward_stream(provider=provider, request=request)
-            except BaseException:
-                await self.provider_reserver.release(reservation=reservation)
-                raise
-
-            match result:
-                case AsyncGenerator() as provider_chunks:
-                    pass
-                case error:
-                    await self.provider_reserver.release(reservation=reservation)
-                    return error
-
-            # from here on the stream owns the reservation and releases it once consumed or closed
-            return CreateChatCompletionsStreamUseCaseSuccess(
-                chunks=self._forward_stream_to_client(
-                    authenticated_user=authenticated_user,
-                    router=router,
-                    reservation=reservation,
-                    provider_chunks=provider_chunks,
-                    estimated_prompt_tokens=estimated_prompt_tokens,
-                    request_id=request_id,
-                ),
-                headers=remaining_rate_limits.build_limit_headers(estimated_prompt_tokens),
-            )
-
-        result = await self._forward_request_to_provider(
-            authenticated_user=authenticated_user,
-            router=router,
-            estimated_prompt_tokens=estimated_prompt_tokens,
-            payload=command.payload,
-            request_id=request_id,
-        )
+        result = await self.provider_reserver.reserve(router=router, request_id=request_id, priority=authenticated_user.priority)
         match result:
-            case ProviderResponse() as provider_response:
-                pass
+            case ProviderReservation() as reservation:
+                provider = reservation.provider
             case error:
                 return error
 
-        return CreateChatCompletionsUseCaseSuccess(
-            data=provider_response.data, headers=remaining_rate_limits.build_limit_headers(estimated_prompt_tokens)
+        self.usage_context.record_provider(provider_id=provider.id, provider_model_name=provider.model_name)
+        try:
+            result = await self.provider_client.forward_stream(provider=provider, request=request)
+        except BaseException:
+            await self.provider_reserver.release(reservation=reservation)
+            raise
+
+        match result:
+            case AsyncGenerator() as provider_chunks:
+                pass
+            case error:
+                await self.provider_reserver.release(reservation=reservation)
+                return error
+
+        # from here on the stream owns the reservation and releases it once consumed or closed
+        return CreateChatCompletionsStreamUseCaseSuccess(
+            chunks=self._forward_stream_to_client(
+                authenticated_user=authenticated_user,
+                router=router,
+                reservation=reservation,
+                provider_chunks=provider_chunks,
+                estimated_prompt_tokens=admitted_request.estimated_prompt_tokens,
+                request_id=request_id,
+            ),
+            headers=admitted_request.build_limit_headers(),
         )
 
     async def _forward_stream_to_client(

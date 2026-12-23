@@ -25,7 +25,7 @@ from api.infrastructure.fastapi.dependencies import request_context
 from api.infrastructure.fastapi.endpoints.chat import _as_stream_chunks
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 from api.use_cases.chat import CreateChatCompletionsCommand, CreateChatCompletionsUseCase
-from api.use_cases.services import ProviderReserver, UsageBiller
+from api.use_cases.services import ProviderRequestForwarder, ProviderReserver, RequestAdmitter, UsageBiller
 
 DATA_LINE = 'data: {"id": "chat-1", "object": "chat.completion.chunk", "created": 1, "model": "provider-internal", "choices": [{"index": 0, "delta": {"content": "Hello"}}]}'  # noqa: E501
 REQUEST_ID = "req-123"
@@ -93,23 +93,38 @@ def use_case(usage_recorder, mock_usage_repository) -> CreateChatCompletionsUseC
     impacts.compute.return_value = EnvironmentalImpacts(kWh=1.0, kgCO2eq=2.0)
     router_rate_limiter = create_autospec(RouterRateLimiter, instance=True, spec_set=True)
 
-    return CreateChatCompletionsUseCase(
+    provider_client = create_autospec(ProviderClient, instance=True, spec_set=True)
+    provider_reserver = ProviderReserver(
+        router_concurrency_limiter=create_autospec(RouterConcurrencyLimiter, instance=True, spec_set=True),
+        router_waiting_queue=create_autospec(RouterWaitingQueue, instance=True, spec_set=True),
+        random_generator=random.Random(),
+    )
+    request_admitter = RequestAdmitter(
         model_tokenizer=tokenizer,
-        provider_client=create_autospec(ProviderClient, instance=True, spec_set=True),
-        provider_reserver=ProviderReserver(
-            router_concurrency_limiter=create_autospec(RouterConcurrencyLimiter, instance=True, spec_set=True),
-            router_waiting_queue=create_autospec(RouterWaitingQueue, instance=True, spec_set=True),
-            random_generator=random.Random(),
-        ),
         router_rate_limiter=router_rate_limiter,
         router_repository=create_autospec(RouterRepository, instance=True, spec_set=True),
-        usage_biller=UsageBiller(
-            model_environmental_impacts_computer=impacts,
-            model_tokenizer=tokenizer,
-            router_rate_limiter=router_rate_limiter,
+        usage_context=usage_recorder,
+    )
+    usage_biller = UsageBiller(
+        model_environmental_impacts_computer=impacts,
+        model_tokenizer=tokenizer,
+        router_rate_limiter=router_rate_limiter,
+        usage_context=usage_recorder,
+        usage_repository=mock_usage_repository,
+    )
+
+    return CreateChatCompletionsUseCase(
+        provider_client=provider_client,
+        provider_request_forwarder=ProviderRequestForwarder(
+            provider_client=provider_client,
+            provider_reserver=provider_reserver,
+            request_admitter=request_admitter,
+            usage_biller=usage_biller,
             usage_context=usage_recorder,
-            usage_repository=mock_usage_repository,
         ),
+        provider_reserver=provider_reserver,
+        request_admitter=request_admitter,
+        usage_biller=usage_biller,
         usage_context=usage_recorder,
     )
 
@@ -251,7 +266,7 @@ class TestClientDisconnectDuringModelForward:
     ):
         # Arrange: the provider never answers, the client leaves while waiting for it
         reservation = ProviderReservation(provider=provider, request_id=REQUEST_ID)
-        use_case.router_repository.get_router_by_name_or_alias.return_value = router
+        use_case.request_admitter.router_repository.get_router_by_name_or_alias.return_value = router
         use_case.provider_reserver.router_concurrency_limiter.reserve.return_value = reservation
         provider_called = asyncio.Event()
 
