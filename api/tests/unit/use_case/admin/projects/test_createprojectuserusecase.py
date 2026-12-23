@@ -5,7 +5,15 @@ import pytest
 
 from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
 from api.domain.project.entities import Project, ProjectUser, ProjectUserRole
-from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError, UserCannotCreateProjectUserError
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserAlreadyExistsError,
+    UserCannotCreateProjectUserError,
+    UserNotInProjectOrganizationError,
+)
+from api.domain.user import UserRepository
+from api.domain.user.errors import UserNotFoundError
+from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.projects import CreateProjectUserCommand, CreateProjectUserUseCase, CreateProjectUserUseCaseSuccess
 
 AUTHENTICATED_USER_ID = 7
@@ -47,6 +55,13 @@ def mock_project_user_repository():
 
 
 @pytest.fixture
+def mock_user_repository():
+    repository = create_autospec(UserRepository, instance=True, spec_set=True)
+    repository.get_user_by_id.return_value = UserFactory(id=USER_ID, organization_id=ORGANIZATION_ID)
+    return repository
+
+
+@pytest.fixture
 def mock_project_authorization():
     authorization = create_autospec(ProjectAuthorization, instance=True, spec_set=True)
     authorization.can_create_project_user.return_value = True
@@ -54,10 +69,11 @@ def mock_project_authorization():
 
 
 @pytest.fixture
-def use_case(mock_project_repository, mock_project_user_repository, mock_project_authorization):
+def use_case(mock_project_repository, mock_project_user_repository, mock_user_repository, mock_project_authorization):
     return CreateProjectUserUseCase(
         project_repository=mock_project_repository,
         project_user_repository=mock_project_user_repository,
+        user_repository=mock_user_repository,
         project_authorization=mock_project_authorization,
     )
 
@@ -149,3 +165,32 @@ class TestCreateProjectUserUseCase:
         assert result == ProjectUserAlreadyExistsError(project_id=PROJECT_ID, user_id=USER_ID)
         mock_project_authorization.add_project_user.assert_not_awaited()
         mock_project_authorization.add_project_admin.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_return_user_not_found_without_adding_when_the_user_is_unknown(
+        self, use_case, mock_user_repository, mock_project_user_repository
+    ):
+        # Arrange
+        mock_user_repository.get_user_by_id.return_value = UserNotFoundError(id=USER_ID)
+
+        # Act
+        result = await use_case.execute(_command())
+
+        # Assert
+        assert result == UserNotFoundError(id=USER_ID)
+        mock_project_user_repository.add_project_user.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_should_return_an_error_without_adding_when_the_user_belongs_to_another_organization(
+        self, use_case, mock_user_repository, mock_project_user_repository, mock_project_authorization
+    ):
+        # Arrange
+        mock_user_repository.get_user_by_id.return_value = UserFactory(id=USER_ID, organization_id=ORGANIZATION_ID + 1)
+
+        # Act
+        result = await use_case.execute(_command())
+
+        # Assert
+        assert result == UserNotInProjectOrganizationError(user_id=USER_ID, project_id=PROJECT_ID)
+        mock_project_user_repository.add_project_user.assert_not_awaited()
+        mock_project_authorization.add_project_user.assert_not_awaited()

@@ -8,7 +8,12 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from api.dependencies import create_my_project_user_use_case_factory
-from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError, UserCannotCreateProjectUserError
+from api.domain.project.errors import (
+    ProjectNotFoundError,
+    ProjectUserAlreadyExistsError,
+    UserCannotCreateProjectUserError,
+    UserNotInProjectOrganizationError,
+)
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
@@ -46,7 +51,7 @@ class TestCreateProjectUser:
     ):
         # Arrange
         project = ProjectSQLFactory()
-        new_user = UserSQLFactory(role=member.role)
+        new_user = UserSQLFactory(role=member.role, organization=project.organization)
         await db_session.flush()
         admin_tuples = {
             "project": [ClientTuple(user=f"user:{member.id}", relation="admin", object=f"project:{project.id}")],
@@ -78,7 +83,7 @@ class TestCreateProjectUser:
     ):
         # Arrange
         project = ProjectSQLFactory()
-        new_user = UserSQLFactory(role=member.role)
+        new_user = UserSQLFactory(role=member.role, organization=project.organization)
         await db_session.flush()
         await openfga_client.write_tuples([ClientTuple(user=f"user:{member.id}", relation="user", object=f"project:{project.id}")])
 
@@ -116,6 +121,7 @@ class TestCreateProjectUserErrorMapping:
         [
             (ProjectNotFoundError(id=999), 404, "Project 999 not found."),
             (UserNotFoundError(id=11), 404, "User 11 not found."),
+            (UserNotInProjectOrganizationError(user_id=11, project_id=999), 409, "User 11 does not belong to the organization of project 999."),
             (ProjectUserAlreadyExistsError(project_id=999, user_id=11), 409, "User 11 is already in project 999."),
             (UserCannotCreateProjectUserError(user_id=7), 403, "User 7 is not allowed to perform this action."),
         ],
