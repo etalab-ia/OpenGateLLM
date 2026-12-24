@@ -39,17 +39,19 @@ Choose it by load-testing the deployed model: raise concurrency until the engine
 
 ### Waiting for capacity
 
-Configure what a saturated request does with `qos_retries_before_reject` on the router:
+Configure what a saturated request does with `qos_max_wait_seconds` on the router:
 
 - `null` (default): do not enforce positive caps. Load is still recorded, so provider selection and health can use it. A closed provider (`qos_limit = 0`) stays ineligible.
 - `0`: return 503 as soon as no provider has capacity.
-- Positive integer `n`: retry admission `n` times, every 0.5 seconds, then return 503. The request waits in the gateway. It is sent on only when a provider is under its limit.
+- Positive number of seconds (decimals allowed): wait at most this long for a provider under its limit, then return 503. The wait starts with the first attempt to reserve a provider: it does not include the authentication, the rate limits nor the token counting before it, nor the response time of the provider after it. The request waits in the gateway and retries every 0.5 seconds, with a last attempt at the deadline. The `Retry-After` header of the 503 is derived from this value.
 
-When every provider of the router is closed, the request gets a 503 at once, without waiting for retries: no provider could ever accept it.
+A client timeout must cover `qos_max_wait_seconds` plus the response time of the provider.
+
+When every provider of the router is closed, the request gets a 503 at once, without waiting: no provider could ever accept it.
 
 The requests waiting for a router are served by priority, then in order of arrival, across every API instance. The priority is the one of the user who sends the request, from `1` (the highest) to `10` (the lowest), `5` by default: when a slot frees up, the request with the highest priority takes it, and between equal priorities, the one that has waited the longest. A new request goes ahead of the waiting requests of a lower priority only: it is served at once when the free slots outnumber the waiting requests of the same or a higher priority, and joins the queue behind them otherwise. A change of priority applies to the next requests of the user, not to those already waiting.
 
-While a router stays saturated, the requests of a low priority may never be served: they use all their retries, then get a 503.
+While a router stays saturated, the requests of a low priority may never be served: they wait until their deadline, then get a 503.
 
 A request leaves the queue when it is forwarded, when it gets its 503, or when its client disconnects. The place of a request lost by a stopped instance expires after 5 seconds.
 

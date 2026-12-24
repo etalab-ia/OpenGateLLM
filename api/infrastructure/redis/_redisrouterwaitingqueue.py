@@ -70,7 +70,7 @@ class RedisRouterWaitingQueue(RouterWaitingQueue):
         pipeline = self.redis_client.pipeline(transaction=False)
         await pipeline.zrem(self.queue_key(queue_id), request_id).zrem(self.expiry_key(queue_id), request_id).execute()
 
-    async def wait_for_capacity(self, seconds: float) -> None:
+    async def wait_before_retrying(self, seconds: float) -> None:
         await asyncio.sleep(seconds)
 
     @classmethod

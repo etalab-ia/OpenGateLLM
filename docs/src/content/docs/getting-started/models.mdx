@@ -108,7 +108,7 @@ For example, Mistral's audio models are served by the `/v1/chat/completions` end
         <ul>
           <li><code>name</code>: model name shown to users.</li>
           <li><code>type</code>: model type (for example <code>text-generation</code>).</li>
-          <li><code>qos_retries_before_reject</code> (optional): <code>null</code>, <code>0</code>, or a positive retry count.</li>
+          <li><code>qos_max_wait_seconds</code> (optional): <code>null</code>, <code>0</code>, or a positive number of seconds.</li>
           <li><code>aliases</code> (optional): additional names for the same router.</li>
         </ul>
       </li>
@@ -127,7 +127,7 @@ For example, Mistral's audio models are served by the `/v1/chat/completions` end
     </ol>
   </Steps>
 
-  For more information about `qos_retries_before_reject` and `qos_limit`, see [Load support](/features/usage/load/).
+  For more information about `qos_max_wait_seconds` and `qos_limit`, see [Load support](/features/usage/load/).
   </TabItem>
 
   <TabItem label="API" icon="lucide:code">

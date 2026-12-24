@@ -54,7 +54,7 @@ class Model(HiddenInputSchema):
     aliases: Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]], Field(default_factory=list, description="Aliases of the model. It will be used to identify the model by users.", examples=[["model-alias", "model-alias-2"]], json_schema_extra={"default": []})]  # fmt: off
     cost_prompt_tokens: Annotated[float, Field(default=0.0, ge=0.0, description="Model costs prompt tokens for usage tracking. The cost is by 1M tokens.", examples=[0.1])]  # fmt: off
     cost_completion_tokens: Annotated[float, Field(default=0.0, ge=0.0, description="Model costs completion tokens for usage tracking. The cost is by 1M tokens. Set to `0.0` to disable cost computation for this model.", examples=[0.1])]  # fmt: off
-    qos_retries_before_reject: Annotated[int | None, Field(default=None, ge=0, description="Number of admission retries before rejecting a saturated request. If omitted, admission is unlimited.")]  # fmt: off
+    qos_max_wait_seconds: Annotated[float | None, Field(default=None, ge=0, description="Maximum number of seconds a saturated request waits for a provider before it is rejected. If omitted, the provider limits are not enforced.")]  # fmt: off
     providers: Annotated[list[ModelProvider], Field(description="API providers of the model. If there are multiple providers, the model will be load balanced between them according to the routing strategy. The different models have to the same type.")]  # fmt: off
 
     @model_validator(mode="after")

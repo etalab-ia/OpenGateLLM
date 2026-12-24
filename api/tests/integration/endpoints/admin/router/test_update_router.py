@@ -19,7 +19,7 @@ def _valid_body(**overrides) -> dict:
         "name": "updated-name",
         "type": RouterType.TEXT_GENERATION,
         "aliases": [],
-        "qos_retries_before_reject": 2,
+        "qos_max_wait_seconds": 2,
         "cost_prompt_tokens": 0.0,
         "cost_completion_tokens": 0.0,
     }
@@ -58,7 +58,7 @@ class TestUpdateRouter:
         assert data["name"] == "updated-name"
         assert data["aliases"] == ["alias-1"]
         assert data["type"] == RouterType.TEXT_GENERATION
-        assert data["qos_retries_before_reject"] == 2
+        assert data["qos_max_wait_seconds"] == 2
         assert data["cost_prompt_tokens"] == 0.5
         assert data["cost_completion_tokens"] == 1.5
         assert data["object"] == "router"

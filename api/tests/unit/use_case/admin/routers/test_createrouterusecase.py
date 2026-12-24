@@ -3,7 +3,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.router import RouterAuthorization, RouterRepository
-from api.domain.router.entities import RouterType
+from api.domain.router.entities import QosMaxWait, RouterType
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, UserCannotCreateRouterError
 from api.tests.unit.use_case.factories import RouterFactory
 from api.use_cases.admin.routers import CreateRouterCommand, CreateRouterUseCase, CreateRouterUseCaseSuccess
@@ -34,7 +34,7 @@ def sample_router_with_aliases():
         type=RouterType.TEXT_GENERATION,
         aliases=["alias1", "alias2"],
         user_id=1,
-        qos_retries_before_reject=3,
+        qos_max_wait_seconds=QosMaxWait(3),
         cost_prompt_tokens=0.01,
         cost_completion_tokens=0.02,
         providers=[],
@@ -58,7 +58,7 @@ class TestCreateRouterUseCase:
                 aliases=["alias1", "alias2"],
                 cost_prompt_tokens=0.01,
                 cost_completion_tokens=0.02,
-                qos_retries_before_reject=3,
+                qos_max_wait_seconds=QosMaxWait(3),
             )
         )
 
@@ -70,7 +70,7 @@ class TestCreateRouterUseCase:
         mock_router_repository.create_router.assert_awaited_once_with(
             name="test-model",
             router_type=RouterType.TEXT_GENERATION,
-            qos_retries_before_reject=3,
+            qos_max_wait_seconds=QosMaxWait(3),
             cost_prompt_tokens=0.01,
             cost_completion_tokens=0.02,
             user_id=1,
@@ -110,7 +110,7 @@ class TestCreateRouterUseCase:
         mock_router_repository.create_router.assert_awaited_once_with(
             name="model-no-alias",
             router_type=RouterType.TEXT_GENERATION,
-            qos_retries_before_reject=None,
+            qos_max_wait_seconds=QosMaxWait(None),
             cost_prompt_tokens=0.0,
             cost_completion_tokens=0.0,
             user_id=1,
@@ -163,7 +163,7 @@ class TestCreateRouterUseCase:
             aliases=["alias1", "alias2"],
             cost_completion_tokens=0.0,
             cost_prompt_tokens=0.0,
-            qos_retries_before_reject=None,
+            qos_max_wait_seconds=QosMaxWait(None),
             name="test-model",
             router_type=RouterType.TEXT_GENERATION,
             user_id=1,
@@ -192,7 +192,7 @@ class TestCreateRouterUseCase:
             user_id=1,
             name="test-model",
             router_type=RouterType.TEXT_GENERATION,
-            qos_retries_before_reject=None,
+            qos_max_wait_seconds=QosMaxWait(None),
             cost_prompt_tokens=0.0,
             cost_completion_tokens=0.0,
             aliases=["alias1", "alias2"],

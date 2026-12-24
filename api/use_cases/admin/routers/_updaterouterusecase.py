@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from api.domain.router import RouterAuthorization, RouterRepository
-from api.domain.router.entities import Router, RouterType
+from api.domain.router.entities import QosMaxWait, Router, RouterType
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, RouterNotFoundError, UserCannotUpdateRouterError
 
 
@@ -14,7 +14,7 @@ class UpdateRouterCommand:
     aliases: list[str]
     cost_prompt_tokens: float
     cost_completion_tokens: float
-    qos_retries_before_reject: int | None
+    qos_max_wait_seconds: QosMaxWait
 
 
 @dataclass
@@ -53,7 +53,7 @@ class UpdateRouterUseCase:
             .with_type(command.router_type)
             .with_cost_prompt_tokens(command.cost_prompt_tokens)
             .with_cost_completion_tokens(command.cost_completion_tokens)
-            .with_qos_retries_before_reject(command.qos_retries_before_reject)
+            .with_qos_max_wait_seconds(command.qos_max_wait_seconds)
             .with_aliases(command.aliases)
         )
 

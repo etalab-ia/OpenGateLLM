@@ -8,7 +8,7 @@ from api.domain.model.errors import InconsistentModelMaxContextLengthError, Inco
 from api.domain.plan.entities import LimitType
 from api.domain.provider.entities import ProviderCapabilities, ProviderType, QosLimit
 from api.domain.provider.errors import InvalidProviderTypeError
-from api.domain.router.entities import RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
+from api.domain.router.entities import QosMaxWait, RouterRateLimitState, RpdRateLimitState, RpmRateLimitState, TpdRateLimitState, TpmRateLimitState
 from api.tests.unit.use_case.factories import ProviderFactory, RouterFactory
 
 
@@ -202,20 +202,34 @@ class TestRouterWithUpdatedProviders:
 
 
 class TestRouterEnforcesLimits:
-    @pytest.mark.parametrize(("qos_retries_before_reject", "expected"), [(None, False), (0, True), (3, True)])
-    def test_should_be_true_only_when_a_number_of_retries_is_set(self, qos_retries_before_reject, expected):
+    @pytest.mark.parametrize(("qos_max_wait_seconds", "expected"), [(None, False), (0, True), (2.5, True)])
+    def test_should_be_true_only_when_a_max_wait_is_set(self, qos_max_wait_seconds, expected):
         # Arrange
-        router = RouterFactory(qos_retries_before_reject=qos_retries_before_reject)
+        router = RouterFactory(qos_max_wait_seconds=qos_max_wait_seconds)
 
         # Act & Assert
         assert router.enforces_limits is expected
+
+
+class TestQosMaxWaitDeadlineFrom:
+    @pytest.mark.parametrize(("seconds", "expected_deadline"), [(None, 10), (0, 10), (2.5, 12.5)])
+    def test_should_add_the_wait_to_now_when_the_deadline_is_set(self, seconds, expected_deadline):
+        # Act & Assert
+        assert QosMaxWait(seconds).deadline_from(now=10) == expected_deadline
+
+
+class TestQosMaxWaitShortestRetryAfterSeconds:
+    @pytest.mark.parametrize(("seconds", "expected_retry_after"), [(None, 1), (0, 1), (0.4, 1), (2.5, 3)])
+    def test_should_round_the_wait_up_to_at_least_one_second_when_suggesting_a_retry(self, seconds, expected_retry_after):
+        # Act & Assert
+        assert QosMaxWait(seconds).shortest_retry_after_seconds == expected_retry_after
 
 
 class TestRouterEnforcedQosLimit:
     def test_should_return_the_limit_of_the_provider_when_the_router_enforces_limits(self):
         # Arrange
         provider = ProviderFactory(qos_limit=10)
-        router = RouterFactory(providers=[provider], qos_retries_before_reject=0)
+        router = RouterFactory(providers=[provider], qos_max_wait_seconds=0)
 
         # Act & Assert
         assert router.enforced_qos_limit(provider) == QosLimit(10)
@@ -223,7 +237,7 @@ class TestRouterEnforcedQosLimit:
     def test_should_return_an_unlimited_limit_when_the_router_does_not_enforce_limits(self):
         # Arrange
         provider = ProviderFactory(qos_limit=10)
-        router = RouterFactory(providers=[provider], qos_retries_before_reject=None)
+        router = RouterFactory(providers=[provider], qos_max_wait_seconds=None)
 
         # Act & Assert
         assert router.enforced_qos_limit(provider).is_unlimited

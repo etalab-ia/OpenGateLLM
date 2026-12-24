@@ -3,7 +3,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.router import RouterAuthorization, RouterRepository
-from api.domain.router.entities import RouterType
+from api.domain.router.entities import QosMaxWait, RouterType
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, RouterNotFoundError, UserCannotUpdateRouterError
 from api.tests.unit.use_case.factories import RouterFactory
 from api.use_cases.admin.routers import UpdateRouterCommand, UpdateRouterUseCase, UpdateRouterUseCaseSuccess
@@ -41,7 +41,7 @@ def full_command(router, **overrides) -> UpdateRouterCommand:
         aliases=router.aliases,
         cost_prompt_tokens=router.cost_prompt_tokens,
         cost_completion_tokens=router.cost_completion_tokens,
-        qos_retries_before_reject=router.qos_retries_before_reject,
+        qos_max_wait_seconds=router.qos_max_wait_seconds,
     )
     for field, value in overrides.items():
         setattr(command, field, value)
@@ -59,7 +59,7 @@ class TestUpdateRouterUseCase:
             .with_type(RouterType.TEXT_EMBEDDINGS_INFERENCE)
             .with_cost_prompt_tokens(0.005)
             .with_cost_completion_tokens(0.010)
-            .with_qos_retries_before_reject(2)
+            .with_qos_max_wait_seconds(QosMaxWait(2))
             .with_aliases(["alias-a", "alias-b"])
         )
 
@@ -75,7 +75,7 @@ class TestUpdateRouterUseCase:
                 router_type=RouterType.TEXT_EMBEDDINGS_INFERENCE,
                 cost_prompt_tokens=0.005,
                 cost_completion_tokens=0.010,
-                qos_retries_before_reject=2,
+                qos_max_wait_seconds=QosMaxWait(2),
                 aliases=["alias-a", "alias-b"],
             )
         )

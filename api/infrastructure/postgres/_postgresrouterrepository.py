@@ -8,7 +8,7 @@ from sqlalchemy.orm import defer, joinedload
 from api.domain import SortField, SortOrder
 from api.domain.provider.entities import Providers
 from api.domain.router import RouterRepository
-from api.domain.router.entities import Router, RouterPage, RouterType
+from api.domain.router.entities import QosMaxWait, Router, RouterPage, RouterType
 from api.domain.router.errors import RouterAliasAlreadyExistsError, RouterNameAlreadyExistsError, RouterNotFoundError
 from api.infrastructure.postgres._providermapping import row_to_provider
 from api.infrastructure.postgres.decorators import with_lock
@@ -23,7 +23,7 @@ class PostgresRouterRepository(RouterRepository):
         RouterTable.name,
         RouterTable.user_id,
         RouterTable.type,
-        RouterTable.qos_retries_before_reject,
+        RouterTable.qos_max_wait_seconds,
         RouterTable.cost_prompt_tokens,
         RouterTable.cost_completion_tokens,
         RouterTable.created,
@@ -63,7 +63,7 @@ class PostgresRouterRepository(RouterRepository):
             user_id=row.user_id,
             type=RouterType(row.type),
             aliases=aliases,
-            qos_retries_before_reject=row.qos_retries_before_reject,
+            qos_max_wait_seconds=row.qos_max_wait_seconds,
             cost_prompt_tokens=row.cost_prompt_tokens or 0.0,
             cost_completion_tokens=row.cost_completion_tokens or 0.0,
             providers=providers,
@@ -135,7 +135,7 @@ class PostgresRouterRepository(RouterRepository):
         cost_completion_tokens: float,
         user_id: int,
         aliases: list[str] | None = None,
-        qos_retries_before_reject: int | None = None,
+        qos_max_wait_seconds: QosMaxWait = QosMaxWait(None),
     ) -> Router | RouterNameAlreadyExistsError | RouterAliasAlreadyExistsError:
         aliases = aliases or []
 
@@ -146,7 +146,7 @@ class PostgresRouterRepository(RouterRepository):
                     user_id=user_id,
                     name=name,
                     type=router_type.value,
-                    qos_retries_before_reject=qos_retries_before_reject,
+                    qos_max_wait_seconds=qos_max_wait_seconds.seconds,
                     cost_prompt_tokens=cost_prompt_tokens,
                     cost_completion_tokens=cost_completion_tokens,
                 )
@@ -207,7 +207,7 @@ class PostgresRouterRepository(RouterRepository):
                     user_id=router.user_id,
                     name=router.name,
                     type=router.type.value,
-                    qos_retries_before_reject=router.qos_retries_before_reject,
+                    qos_max_wait_seconds=router.qos_max_wait_seconds.seconds,
                     cost_prompt_tokens=router.cost_prompt_tokens,
                     cost_completion_tokens=router.cost_completion_tokens,
                 )

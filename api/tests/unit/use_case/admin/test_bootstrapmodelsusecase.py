@@ -12,7 +12,7 @@ from api.domain.provider import ProviderRepository
 from api.domain.provider.entities import ProviderCapabilities, QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderInvalidResponseError, ProviderNotReachableError
 from api.domain.router import RouterRepository
-from api.domain.router.entities import RouterType
+from api.domain.router.entities import QosMaxWait, RouterType
 from api.domain.router.errors import RouterNameAlreadyExistsError
 from api.tests.unit.use_case.factories import ProviderFactory, ProviderToCreateFactory, RouterFactory, RouterToCreateFactory
 from api.use_cases.models import BootstrapModelsCommand, BootstrapModelsUseCase, BootstrapModelsUseCaseSkipped, BootstrapModelsUseCaseSuccess
@@ -69,7 +69,7 @@ class TestBootstrapModelsUseCase:
     ):
         # Arrange
         provider_to_create = ProviderToCreateFactory(qos_limit=QosLimit(8))
-        router_to_create = RouterToCreateFactory(providers=[provider_to_create], qos_retries_before_reject=3)
+        router_to_create = RouterToCreateFactory(providers=[provider_to_create], qos_max_wait_seconds=QosMaxWait(3))
         router = RouterFactory(id=10, name=router_to_create.name, type=RouterType.TEXT_GENERATION, max_context_length=4096, vector_size=None)
         provider = ProviderFactory(id=100, router_id=10, user_id=BOOTSTRAP_ADMIN_USER_ID)
 
@@ -87,7 +87,7 @@ class TestBootstrapModelsUseCase:
         router_repository.create_router.assert_awaited_once_with(
             name=router_to_create.name,
             router_type=router_to_create.type,
-            qos_retries_before_reject=router_to_create.qos_retries_before_reject,
+            qos_max_wait_seconds=router_to_create.qos_max_wait_seconds,
             cost_prompt_tokens=router_to_create.cost_prompt_tokens,
             cost_completion_tokens=router_to_create.cost_completion_tokens,
             user_id=BOOTSTRAP_ADMIN_USER_ID,

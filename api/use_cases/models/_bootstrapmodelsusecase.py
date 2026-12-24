@@ -12,7 +12,7 @@ from api.domain.provider import ProviderRepository
 from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
 from api.domain.provider.errors import ProviderAlreadyExistsError, ProviderInvalidResponseError, ProviderNotReachableError
 from api.domain.router import RouterRepository
-from api.domain.router.entities import RouterType
+from api.domain.router.entities import QosMaxWait, RouterType
 from api.domain.router.errors import RouterNameAlreadyExistsError
 from api.use_cases.services import ProviderCapabilitiesProbe
 
@@ -37,7 +37,7 @@ class RouterToCreate:
     name: str
     type: RouterType
     aliases: list[str]
-    qos_retries_before_reject: int | None
+    qos_max_wait_seconds: QosMaxWait
     cost_prompt_tokens: float
     cost_completion_tokens: float
     providers: list[ProviderToCreate]
@@ -112,7 +112,7 @@ class BootstrapModelsUseCase:
             router = await self.router_repository.create_router(
                 name=router_to_create.name,
                 router_type=router_to_create.type,
-                qos_retries_before_reject=router_to_create.qos_retries_before_reject,
+                qos_max_wait_seconds=router_to_create.qos_max_wait_seconds,
                 cost_prompt_tokens=router_to_create.cost_prompt_tokens,
                 cost_completion_tokens=router_to_create.cost_completion_tokens,
                 user_id=command.bootstrap_admin_user_id,

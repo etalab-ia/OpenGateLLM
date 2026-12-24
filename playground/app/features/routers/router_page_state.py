@@ -79,7 +79,7 @@ class RouterPageState(AuthState):
             "name": self.page_router.name,
             "type": self.page_router.type,
             "aliases": [alias.strip() for alias in self.page_router.aliases.split(",") if alias.strip()],
-            "qos_retries_before_reject": self.page_router.qos_retries_before_reject if self.page_router.qos_retries_before_reject != "" else None,
+            "qos_max_wait_seconds": self.page_router.qos_max_wait_seconds if self.page_router.qos_max_wait_seconds != "" else None,
             "cost_prompt_tokens": self.page_router.cost_prompt_tokens,
             "cost_completion_tokens": self.page_router.cost_completion_tokens,
         }
