@@ -17,7 +17,6 @@ from api.infrastructure.postgres._pagination import fetch_page_with_total
 from api.infrastructure.postgres.decorators import with_lock
 from api.infrastructure.postgres.models import Organization as OrganizationTable
 from api.infrastructure.postgres.models import Permission as PermissionTable
-from api.infrastructure.postgres.models import Role as RoleTable
 from api.infrastructure.postgres.models import User as UserTable
 
 _USER_COLUMNS = (
@@ -72,9 +71,9 @@ class PostgresUserRepository(UserRepository):
     async def create_user(
         self,
         email: str,
-        role_id: int,
         plan_id: int,
         organization_id: int,
+        role_id: int | None = None,
         password: str | None = None,
         name: str | None = None,
         sub: str | None = None,
@@ -144,11 +143,9 @@ class PostgresUserRepository(UserRepository):
 
     async def get_users(
         self,
-        role_id: int | None = None,
         plan_id: int | None = None,
         organization_id: int | None = None,
         email: str | None = None,
-        role_name: str | None = None,
         organization_name: str | None = None,
         offset: int = 0,
         limit: int = 10,
@@ -169,16 +166,12 @@ class PostgresUserRepository(UserRepository):
 
         statement = select(*_USER_COLUMNS, func.count().over().label("total")).offset(offset=offset).limit(limit=limit).order_by(order_clause)
         conditions = []
-        if role_id is not None:
-            conditions.append(UserTable.role_id == role_id)
         if plan_id is not None:
             conditions.append(UserTable.plan_id == plan_id)
         if organization_id is not None:
             conditions.append(UserTable.organization_id == organization_id)
         if email is not None:
             conditions.append(UserTable.email.like(f"%{email.lower()}%"))
-        if role_name is not None:
-            conditions.append(UserTable.role_id.in_(select(RoleTable.id).where(RoleTable.name.icontains(role_name, autoescape=True))))
         if organization_name is not None:
             conditions.append(
                 UserTable.organization_id.in_(

@@ -71,7 +71,6 @@ def admin_user():
 def user_with_router_access():
     return AuthenticatedUserFactory(
         id=1,
-        without_permission=True,
         policies=[PlanPolicy(router_id=1, rpm=100), PlanPolicy(router_id=999, tpm=50)],
     )
 
@@ -164,7 +163,7 @@ class TestAdmitRouter:
         self, request_admitter, router, mock_router_repository
     ):
         # Arrange
-        user = AuthenticatedUserFactory(id=1, without_permission=True, policies=[])
+        user = AuthenticatedUserFactory(id=1, policies=[])
         mock_router_repository.get_router_by_name_or_alias.return_value = router
 
         # Act

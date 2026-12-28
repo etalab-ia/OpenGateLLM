@@ -62,7 +62,7 @@ def router(provider):
 
 @pytest.fixture
 def user():
-    return AuthenticatedUserFactory(id=1, priority=UserPriority(2), without_permission=True, policies=[PlanPolicy(router_id=1, rpm=100)])
+    return AuthenticatedUserFactory(id=1, priority=UserPriority(2), policies=[PlanPolicy(router_id=1, rpm=100)])
 
 
 @pytest.fixture

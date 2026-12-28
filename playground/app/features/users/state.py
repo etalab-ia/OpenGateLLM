@@ -13,10 +13,6 @@ class UsersState(EntityState):
     """Users management state."""
 
     @rx.var
-    def roles_name_list(self) -> list[str]:
-        return sorted([role["name"] for role in self.roles_list])
-
-    @rx.var
     def organizations_name_list(self) -> list[str]:
         return sorted([organization["name"] for organization in self.organizations_list])
 
@@ -30,7 +26,8 @@ class UsersState(EntityState):
             id=user["id"],
             email=user["email"],
             name=user["name"],
-            role_id=user["role_id"],
+            is_admin=user["is_admin"],
+            permissions=user["permissions"],
             plan_id=user["plan_id"],
             organization_id=user["organization_id"],
             priority=user["priority"],
@@ -43,8 +40,6 @@ class UsersState(EntityState):
     # Load entities
     ############################################################
     entities: list[User] = []
-    roles_list: list[dict[str, str | int]] = []
-    roles_dict: dict[str, int] = {}
     organizations_list: list[dict[str, str | int]] = []
     organizations_dict: dict[str, int] = {}
     plans_list: list[dict[str, str | int]] = []
@@ -76,9 +71,6 @@ class UsersState(EntityState):
         search_email = self.search_email_value.strip()
         if search_email:
             params["email"] = search_email
-        search_role = self.search_role_value.strip()
-        if search_role:
-            params["role_name"] = search_role
         search_organization = self.search_organization_value.strip()
         if search_organization:
             params["organization_name"] = search_organization
@@ -108,7 +100,7 @@ class UsersState(EntityState):
             yield
 
     ############################################################
-    # Form options (roles and organizations)
+    # Form options (organizations and plans)
     ############################################################
     async def _fetch_all_names(self, client: httpx.AsyncClient, path: str) -> list[dict[str, str | int]]:
         """Fetch every {id, name} of a paginated admin resource."""
@@ -129,12 +121,10 @@ class UsersState(EntityState):
                 return items
 
     async def _load_form_options(self):
-        """Load the roles, organizations and plans the create and edit forms select from."""
+        """Load the organizations and plans the create and edit forms select from."""
         async with httpx.AsyncClient() as client:
-            self.roles_list = await self._fetch_all_names(client, "/v1/admin/roles")
             self.organizations_list = await self._fetch_all_names(client, "/v1/admin/organizations")
             self.plans_list = await self._fetch_all_names(client, "/v1/admin/plans")
-        self.roles_dict = {role["name"]: role["id"] for role in self.roles_list}
         self.organizations_dict = {organization["name"]: organization["id"] for organization in self.organizations_list}
         self.plans_dict = {plan["name"]: plan["id"] for plan in self.plans_list}
 
@@ -211,6 +201,16 @@ class UsersState(EntityState):
             setattr(self.entity_to_create, attribute, value)
 
     @rx.event
+    def set_new_entity_permission(self, permission: str, granted: bool):
+        """Grant or remove a permission of the new entity."""
+        self.entity_to_create.permissions = self._with_permission(self.entity_to_create.permissions, permission, granted)
+
+    @staticmethod
+    def _with_permission(permissions: list[str], permission: str, granted: bool) -> list[str]:
+        others = [other for other in permissions if other != permission]
+        return [*others, permission] if granted else others
+
+    @rx.event
     async def create_entity(self):
         """Create a user."""
         if not self.entity_to_create.email:
@@ -221,24 +221,12 @@ class UsersState(EntityState):
             yield rx.toast.warning("User password is required", position="bottom-right")
             return
 
-        if not self.entity_to_create.role:
-            yield rx.toast.warning("Role is required", position="bottom-right")
-            return
-
         if not self.entity_to_create.organization:
             yield rx.toast.warning("Organization is required", position="bottom-right")
             return
 
         if not self.entity_to_create.plan:
             yield rx.toast.warning("Plan is required", position="bottom-right")
-            return
-
-        for role in self.roles_list:
-            if role["name"] == self.entity_to_create.role:
-                role_id = role["id"]
-                break
-        else:
-            yield rx.toast.warning("Role not found", position="bottom-right")
             return
 
         for organization in self.organizations_list:
@@ -261,7 +249,8 @@ class UsersState(EntityState):
         payload = {
             "email": self.entity_to_create.email,
             "password": self.entity_to_create.password,
-            "role_id": role_id,
+            "is_admin": self.entity_to_create.is_admin,
+            "permissions": self.entity_to_create.permissions,
             "plan_id": plan_id,
             "organization_id": organization_id,
             "priority": self.entity_to_create.priority,
@@ -298,7 +287,7 @@ class UsersState(EntityState):
 
     @rx.event
     async def set_entity_settings(self, entity: User):
-        """Open the settings dialog, resolving the role and organization names it displays."""
+        """Open the settings dialog, resolving the organization and plan names it displays."""
         try:
             await self._load_form_options()
         except httpx.HTTPStatusError as e:
@@ -309,9 +298,7 @@ class UsersState(EntityState):
             return
 
         self.entity = entity
-        role_names = {role_id: name for name, role_id in self.roles_dict.items()}
         organization_names = {organization_id: name for name, organization_id in self.organizations_dict.items()}
-        self.entity.role = role_names.get(self.entity.role_id)
         self.entity.organization = organization_names.get(self.entity.organization_id)
         plan_names = {plan_id: name for name, plan_id in self.plans_dict.items()}
         self.entity.plan = plan_names.get(self.entity.plan_id)
@@ -323,6 +310,11 @@ class UsersState(EntityState):
             setattr(self.entity, attribute, value.strip())
         else:
             setattr(self.entity, attribute, value)
+
+    @rx.event
+    def set_edit_entity_permission(self, permission: str, granted: bool):
+        """Grant or remove a permission of the edited entity."""
+        self.entity.permissions = self._with_permission(self.entity.permissions, permission, granted)
 
     @rx.var
     def is_settings_entity_dialog_open(self) -> bool:
@@ -348,7 +340,8 @@ class UsersState(EntityState):
         payload = {
             "email": self.entity.email,
             "name": self.entity.name or None,
-            "role_id": self.roles_dict[self.entity.role],
+            "is_admin": self.entity.is_admin,
+            "permissions": self.entity.permissions,
             "plan_id": self.plans_dict[self.entity.plan],
             "organization_id": self.organizations_dict[self.entity.organization],
             "expires": date_to_timestamp(self.entity.expires) if self.entity.expires else None,
@@ -399,7 +392,7 @@ class UsersState(EntityState):
 
     @rx.var
     def has_active_filters(self) -> bool:
-        return any(value.strip() for value in (self.search_email_value, self.search_role_value, self.search_organization_value))
+        return any(value.strip() for value in (self.search_email_value, self.search_organization_value))
 
     @rx.event
     async def set_search_email(self, value: str):
@@ -443,16 +436,7 @@ class UsersState(EntityState):
             async for event in self.load_entities():
                 yield event
 
-    search_role_value: str = ""
     search_organization_value: str = ""
-
-    @rx.event
-    async def set_search_role(self, value: str):
-        self.search_role_value = value
-        self.page = 1
-        yield
-        async for event in self.load_entities():
-            yield event
 
     @rx.event
     async def set_search_organization(self, value: str):

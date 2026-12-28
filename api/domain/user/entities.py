@@ -81,7 +81,7 @@ class User(BaseModel):
     sub: str | None
     iss: str | None
     claims: dict[str, Any] | None
-    role_id: int
+    role_id: int | None
     plan_id: int
     organization_id: int
     expires: UtcDatetime | None

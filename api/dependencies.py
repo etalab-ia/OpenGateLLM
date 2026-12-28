@@ -576,8 +576,8 @@ def update_key_use_case_factory(key_repository: KeyRepository = Depends(_key_rep
 
 
 # me use cases
-def get_me_use_case_factory() -> GetMeUseCase:
-    return GetMeUseCase()
+def get_me_use_case_factory(user_authorization: UserAuthorization = Depends(_get_user_authorization)) -> GetMeUseCase:
+    return GetMeUseCase(user_authorization=user_authorization)
 
 
 def update_me_info_use_case_factory(postgres_session: AsyncSession = Depends(get_postgres_session)) -> UpdateMeUseCase:
@@ -863,7 +863,6 @@ def create_user_use_case_factory(
 ) -> CreateUserUseCase:
     return CreateUserUseCase(
         user_repository=_user_repository(postgres_session),
-        role_repository=_role_repository(postgres_session),
         user_password_encoder=_user_password_encoder(),
         user_authorization=user_authorization,
         organization_authorization=organization_authorization,
@@ -907,7 +906,6 @@ def update_user_use_case_factory(
 ) -> UpdateUserUseCase:
     return UpdateUserUseCase(
         user_repository=_user_repository(postgres_session),
-        role_repository=_role_repository(postgres_session),
         user_password_encoder=_user_password_encoder(),
         user_authorization=user_authorization,
         organization_authorization=organization_authorization,

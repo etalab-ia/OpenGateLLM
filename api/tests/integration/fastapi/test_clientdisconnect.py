@@ -135,7 +135,6 @@ def _authenticated_user() -> AuthenticatedUserView:
         email="alice@example.com",
         name="Alice",
         organization_id=1,
-        permissions=[],
         is_admin=True,
         policies=[],
         expires=None,

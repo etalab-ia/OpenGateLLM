@@ -1,10 +1,11 @@
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
 import pytest
 import pytest_asyncio
 
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
 
@@ -17,11 +18,10 @@ class TestGetUsers:
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
         await grant_platform_admin(self.admin_user.id)
 
-    async def test_happy_path(self, client: AsyncClient, db_session):
-        role = RoleSQLFactory(name="my-role")
-        UserSQLFactory(role=role)
-        UserSQLFactory(role=role)
+    async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
+        reader, user = UserSQLFactory(), UserSQLFactory()
         await db_session.flush()
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{reader.id}", relation="can_read_user", object="platform:api")])
 
         response = await client.get(
             url=URL,
@@ -35,52 +35,17 @@ class TestGetUsers:
         assert isinstance(data["offset"], int)
         assert isinstance(data["limit"], int)
         assert isinstance(data["data"], list)
-        assert len(data["data"]) >= 2
-
-    async def test_filters_by_role_id(self, client: AsyncClient, db_session):
-        role = RoleSQLFactory()
-        user_1 = UserSQLFactory(role=role)
-        user_2 = UserSQLFactory(role=role)
-        UserSQLFactory()
-        await db_session.flush()
-
-        response = await client.get(
-            url=URL,
-            params={"role_id": role.id},
-            headers={"Authorization": f"Bearer {self.key.value}"},
-        )
-
-        assert response.status_code == 200, response.text
-        data = response.json()
-        assert data["total"] == 2
-        result_ids = {u["id"] for u in data["data"]}
-        assert result_ids == {user_1.id, user_2.id}
+        rights = {item["id"]: (item["is_admin"], item["permissions"]) for item in data["data"]}
+        assert rights == {self.admin_user.id: (True, []), reader.id: (False, ["can_read_user"]), user.id: (False, [])}
 
     async def test_filters_by_email_partial_match(self, client: AsyncClient, db_session):
-        role = RoleSQLFactory()
-        user = UserSQLFactory(role=role, email="target@test.com")
-        UserSQLFactory(role=role, email="other@test.com")
+        user = UserSQLFactory(email="target@test.com")
+        UserSQLFactory(email="other@test.com")
         await db_session.flush()
 
         response = await client.get(
             url=URL,
             params={"email": "target"},
-            headers={"Authorization": f"Bearer {self.key.value}"},
-        )
-
-        assert response.status_code == 200, response.text
-        data = response.json()
-        assert data["total"] == 1
-        assert [u["id"] for u in data["data"]] == [user.id]
-
-    async def test_should_filter_by_role_name_when_the_search_matches_part_of_it(self, client: AsyncClient, db_session):
-        user = UserSQLFactory(role=RoleSQLFactory(name="Data-Scientist"))
-        UserSQLFactory(role=RoleSQLFactory(name="Developer"))
-        await db_session.flush()
-
-        response = await client.get(
-            url=URL,
-            params={"role_name": "scien"},
             headers={"Authorization": f"Bearer {self.key.value}"},
         )
 

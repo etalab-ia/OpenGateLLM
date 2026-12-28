@@ -33,7 +33,6 @@ def default_command():
         authenticated_user=AuthenticatedUserFactory(
             id=1,
             policies=[PlanPolicy(router_id=1, rpm=100), PlanPolicy(router_id=2, rpm=None)],
-            permissions=[],
         )
     )
 
@@ -70,7 +69,7 @@ class TestGetModelsUseCase:
         self, mock_model_query, sample_models, use_case, default_command
     ):
         # Arrange
-        default_command.authenticated_user = AuthenticatedUserFactory(id=1, policies=[], permissions=[])
+        default_command.authenticated_user = AuthenticatedUserFactory(id=1, policies=[])
         mock_model_query.get_models.return_value = sample_models
 
         # Act
@@ -86,7 +85,6 @@ class TestGetModelsUseCase:
         default_command.authenticated_user = AuthenticatedUserFactory(
             id=1,
             policies=[PlanPolicy(router_id=1, rpm=0), PlanPolicy(router_id=2, rpm=10)],
-            permissions=[],
         )
         mock_model_query.get_models.return_value = sample_models
 

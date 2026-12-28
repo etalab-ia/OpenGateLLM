@@ -173,6 +173,73 @@ def entity_form_checkbox_field(
     )
 
 
+def _field_label(label: str, tooltip: str | None) -> rx.Component:
+    text = rx.text(label, size=TEXT_SIZE_LABEL, weight="bold")
+    if tooltip is None:
+        return text
+    return rx.hstack(
+        text,
+        rx.tooltip(rx.icon("info", size=ICON_SIZE_TINY, color=rx.color("mauve", 10)), content=tooltip),
+        spacing=SPACING_TINY,
+        align="center",
+    )
+
+
+def entity_form_switch_field(
+    label: str,
+    value: Any,
+    on_change: Callable | None = None,
+    tooltip: str | None = None,
+    **kwargs: Any,
+) -> rx.Component:
+    return rx.vstack(
+        _field_label(label, tooltip),
+        rx.switch(checked=value, on_change=on_change, **kwargs),
+        spacing=SPACING_TINY,
+        width="100%",
+    )
+
+
+def entity_form_multi_select_field(
+    label: str,
+    items: list[str],
+    values: Any,
+    on_item_change: Callable,
+    tooltip: str | None = None,
+    disabled: Any = False,
+) -> rx.Component:
+    """Select several items: `on_item_change` receives the item and whether it is now selected."""
+    return rx.vstack(
+        _field_label(label, tooltip),
+        rx.popover.root(
+            rx.popover.trigger(
+                rx.button(
+                    values.length().to(str) + " selected",
+                    rx.spacer(),
+                    rx.icon("chevron-down", size=ICON_SIZE_TINY),
+                    variant="surface",
+                    color_scheme="gray",
+                    disabled=disabled,
+                    width="100%",
+                ),
+            ),
+            rx.popover.content(
+                rx.vstack(
+                    *[
+                        rx.checkbox(item, checked=values.contains(item), on_change=lambda checked, item=item: on_item_change(item, checked))
+                        for item in items
+                    ],
+                    spacing=SPACING_TINY,
+                ),
+                max_height="20rem",
+                overflow_y="auto",
+            ),
+        ),
+        spacing=SPACING_TINY,
+        width="100%",
+    )
+
+
 def entity_settings_form(state: rx.State, title: str, fields: rx.grid) -> rx.Component:
     """Form to display information about an entity and edit it."""
     return rx.card(

@@ -104,7 +104,7 @@ async def _chunk_stream(*contents: str, status_code: int = 200) -> AsyncGenerato
         yield ProviderChunkResponse(content=content, status_code=status_code)
 
 
-STREAM_USER = AuthenticatedUserFactory(without_permission=True)
+STREAM_USER = AuthenticatedUserFactory()
 
 
 async def _open_stream(use_case, router, provider, provider_chunks, estimated_prompt_tokens=1) -> AsyncGenerator[ProviderChunkResponse]:

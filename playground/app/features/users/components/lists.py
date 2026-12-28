@@ -24,6 +24,18 @@ def user_row_content(user: User) -> rx.Component:
                 ),
                 content="ID",
             ),
+            rx.cond(user.is_admin, rx.badge("Admin", variant="soft", color_scheme="red")),
+            rx.cond(
+                user.permissions.length() > 0,
+                rx.tooltip(
+                    rx.badge(
+                        user.permissions.length().to(str) + " permission" + rx.cond(user.permissions.length() != 1, "s", ""),
+                        variant="soft",
+                        color_scheme="green",
+                    ),
+                    content=user.permissions.join(", "),
+                ),
+            ),
             spacing=SPACING_SMALL,
         ),
         spacing=SPACING_SMALL,
@@ -82,13 +94,6 @@ def user_filters() -> rx.Component:
             on_change=UsersState.set_search_email,
             placeholder="Enter email",
             width=SELECT_LARGE_WIDTH,
-        ),
-        rx.input(
-            type="text",
-            value=UsersState.search_role_value,
-            on_change=UsersState.set_search_role,
-            placeholder="Enter role",
-            width=SELECT_MEDIUM_WIDTH,
         ),
         rx.input(
             type="text",

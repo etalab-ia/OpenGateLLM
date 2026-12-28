@@ -8,16 +8,17 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
-from api.dependencies import update_user_use_case_factory
+from api.dependencies import _get_user_authorization, update_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project.entities import ProjectUserRole
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
-from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
+from api.infrastructure.postgres.models import User as UserTable
 from api.tests.helpers import INVALID_API_KEY, create_key
+from api.tests.integration.endpoints.admin.users.utils import override_with_failing_platform_access_change, read_platform_relations
 from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
@@ -27,7 +28,8 @@ def _valid_body(**overrides) -> dict:
     body = {
         "email": "updated@example.com",
         "name": "Updated Name",
-        "role_id": 1,
+        "is_admin": False,
+        "permissions": [],
         "plan_id": 1,
         "organization_id": 1,
         "expires": None,
@@ -65,7 +67,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=organization.id, priority=2),
+            json=_valid_body(plan_id=user.plan_id, organization_id=organization.id, priority=2),
         )
 
         assert response.status_code == 200, response.text
@@ -74,7 +76,9 @@ class TestUpdateUser:
         assert data["email"] == "updated@example.com"
         assert data["name"] == "Updated Name"
         assert data["priority"] == 2
-        assert data["role_id"] == user.role_id
+        assert data["is_admin"] is False
+        assert data["permissions"] == []
+        assert "role_id" not in data
         assert data["organization_id"] == organization.id
         memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="organization:"))
         assert [membership.key.object for membership in memberships.tuples] == [f"organization:{organization.id}"]
@@ -87,6 +91,55 @@ class TestUpdateUser:
         project_administrations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="admin", object="project:"))
         assert project_administrations.tuples == []
 
+    @pytest.mark.parametrize(
+        "held_relations,rights,expected_relations",
+        [
+            pytest.param(["can_read_user"], {"permissions": ["can_read_plan"]}, {"can_read_plan"}, id="other-permissions"),
+            pytest.param(["admin"], {"permissions": ["can_read_user"]}, {"can_read_user"}, id="admin-to-permissions"),
+            pytest.param(["can_read_user"], {"is_admin": True, "permissions": ["can_read_user"]}, {"admin"}, id="permissions-to-admin"),
+            pytest.param(["admin"], {}, set(), id="nothing-left"),
+        ],
+    )
+    async def test_should_replace_the_platform_relations_of_the_user(
+        self, client: AsyncClient, db_session, openfga_client, held_relations, rights, expected_relations
+    ):
+        # Arrange
+        user = UserSQLFactory()
+        await db_session.flush()
+        await openfga_client.write_tuples(
+            [ClientTuple(user=f"user:{user.id}", relation=relation, object="platform:api") for relation in held_relations]
+        )
+
+        # Act
+        response = await client.patch(
+            url=f"{URL}/{user.id}",
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(plan_id=user.plan_id, organization_id=user.organization_id, **rights),
+        )
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert response.json()["is_admin"] is ("admin" in expected_relations)
+        assert response.json()["permissions"] == sorted(expected_relations - {"admin"})
+        assert await read_platform_relations(openfga_client, user_id=user.id) == expected_relations
+
+    async def test_should_not_update_the_user_when_openfga_fails(self, client: AsyncClient, app, db_session):
+        # Arrange
+        user = UserSQLFactory()
+        await db_session.flush()
+        app.dependency_overrides[_get_user_authorization] = override_with_failing_platform_access_change(app)
+
+        # Act
+        response = await client.patch(
+            url=f"{URL}/{user.id}",
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(plan_id=user.plan_id, organization_id=user.organization_id),
+        )
+
+        # Assert
+        assert response.status_code == 500, response.text
+        assert (await db_session.execute(select(UserTable.id).where(UserTable.email == "updated@example.com"))).scalar_one_or_none() is None
+
     async def test_clears_nullable_fields_sent_as_null(self, client: AsyncClient, db_session):
         user = UserSQLFactory(expires=dt.datetime.now() + dt.timedelta(days=30))
         await db_session.flush()
@@ -94,7 +147,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, name=None, expires=None),
+            json=_valid_body(plan_id=user.plan_id, organization_id=user.organization_id, name=None, expires=None),
         )
 
         assert response.status_code == 200, response.text
@@ -112,7 +165,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id, expires=expires),
+            json=_valid_body(plan_id=user.plan_id, organization_id=user.organization_id, expires=expires),
         )
 
         assert response.status_code == 200, response.text
@@ -139,7 +192,7 @@ class TestUpdateUser:
         response = await client.patch(
             url=f"{URL}/{user.id}",
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=user.role_id, plan_id=user.plan_id, organization_id=user.organization_id),
+            json=_valid_body(plan_id=user.plan_id, organization_id=user.organization_id),
         )
 
         assert response.status_code == 200, response.text
@@ -152,7 +205,6 @@ class TestUpdateUser:
         await db_session.flush()
         password_of_72_characters_and_73_bytes = "a" * 71 + "é"
         body = _valid_body(
-            role_id=user.role_id,
             organization_id=user.organization_id,
             current_password="current-password",
             password=password_of_72_characters_and_73_bytes,
@@ -174,7 +226,6 @@ class TestUpdateUser:
         await db_session.flush()
         password_of_72_characters_and_73_bytes = "a" * 71 + "é"
         body = _valid_body(
-            role_id=user.role_id,
             organization_id=user.organization_id,
             current_password=password_of_72_characters_and_73_bytes,
             password="new-password",
@@ -197,6 +248,9 @@ class TestUpdateUser:
             pytest.param(_valid_body(email=None), id="null-on-non-nullable-field"),
             pytest.param({key: value for key, value in _valid_body().items() if key != "organization_id"}, id="missing-organization"),
             pytest.param(_valid_body(organization_id=None), id="null-organization"),
+            pytest.param({key: value for key, value in _valid_body().items() if key != "is_admin"}, id="missing-is-admin"),
+            pytest.param({key: value for key, value in _valid_body().items() if key != "permissions"}, id="missing-permissions"),
+            pytest.param(_valid_body(permissions=["can_create_role"]), id="unknown-permission"),
         ],
     )
     async def test_rejects_incomplete_body(self, client: AsyncClient, db_session, body):
@@ -223,11 +277,6 @@ class TestUpdateUser:
                 UserAlreadyExistsError(email="taken@example.com"),
                 409,
                 "User taken@example.com already exists.",
-            ),
-            (
-                RoleNotFoundError(id=99),
-                404,
-                "Role 99 not found.",
             ),
             (
                 PlanNotFoundError(id=99),

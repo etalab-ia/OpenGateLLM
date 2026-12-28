@@ -15,9 +15,9 @@ class UserRepository(ABC):
     async def create_user(
         self,
         email: str,
-        role_id: int,
         plan_id: int,
         organization_id: int,
+        role_id: int | None = None,
         password: str | None = None,
         name: str | None = None,
         sub: str | None = None,
@@ -43,11 +43,9 @@ class UserRepository(ABC):
     @abstractmethod
     async def get_users(
         self,
-        role_id: int | None = None,
         plan_id: int | None = None,
         organization_id: int | None = None,
         email: str | None = None,
-        role_name: str | None = None,
         organization_name: str | None = None,
         offset: int = 0,
         limit: int = 10,

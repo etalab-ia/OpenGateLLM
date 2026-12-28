@@ -3,7 +3,7 @@ import pytest
 from api.domain import EntitiesPage, SortOrder
 from api.domain.user.entities import User, UserSortField
 from api.infrastructure.postgres import PostgresUserRepository
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
 
 
 @pytest.fixture
@@ -29,9 +29,9 @@ class TestGetUsers:
 
     async def test_returns_users_when_no_filter_given(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        user_1 = UserSQLFactory(role=role)
-        user_2 = UserSQLFactory(role=role)
+        organization = OrganizationSQLFactory()
+        user_1 = UserSQLFactory(organization=organization)
+        user_2 = UserSQLFactory(organization=organization)
         await db_session.flush()
 
         # Act
@@ -40,21 +40,6 @@ class TestGetUsers:
         # Assert
         result_ids = {u.id for u in result.data}
         assert {user_1.id, user_2.id}.issubset(result_ids)
-
-    async def test_filters_by_role_id(self, repository, db_session):
-        # Arrange
-        role = RoleSQLFactory()
-        user_1 = UserSQLFactory(role=role)
-        user_2 = UserSQLFactory(role=role)
-        UserSQLFactory()
-        await db_session.flush()
-
-        # Act
-        result = await repository.get_users(role_id=role.id)
-
-        # Assert
-        result_ids = {u.id for u in result.data}
-        assert result_ids == {user_1.id, user_2.id}
 
     async def test_filters_by_organization_id(self, repository, db_session):
         # Arrange
@@ -73,9 +58,9 @@ class TestGetUsers:
 
     async def test_filters_by_email_partial_match(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        user = UserSQLFactory(role=role, email="target@test.com")
-        UserSQLFactory(role=role, email="other@test.com")
+        organization = OrganizationSQLFactory()
+        user = UserSQLFactory(organization=organization, email="target@test.com")
+        UserSQLFactory(organization=organization, email="other@test.com")
         await db_session.flush()
 
         # Act
@@ -87,10 +72,10 @@ class TestGetUsers:
 
     async def test_filters_by_email_matches_shared_substring(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        user_1 = UserSQLFactory(role=role, email="alice@company.com")
-        user_2 = UserSQLFactory(role=role, email="bob@company.com")
-        UserSQLFactory(role=role, email="other@test.com")
+        organization = OrganizationSQLFactory()
+        user_1 = UserSQLFactory(organization=organization, email="alice@company.com")
+        user_2 = UserSQLFactory(organization=organization, email="bob@company.com")
+        UserSQLFactory(organization=organization, email="other@test.com")
         await db_session.flush()
 
         # Act
@@ -100,19 +85,6 @@ class TestGetUsers:
         assert result.total == 2
         result_ids = {u.id for u in result.data}
         assert result_ids == {user_1.id, user_2.id}
-
-    async def test_should_filter_by_role_name_when_the_search_matches_part_of_it_case_insensitively(self, repository, db_session):
-        # Arrange
-        user = UserSQLFactory(role=RoleSQLFactory(name="Data-Scientist"))
-        UserSQLFactory(role=RoleSQLFactory(name="Developer"))
-        await db_session.flush()
-
-        # Act
-        result = await repository.get_users(role_name="scien")
-
-        # Assert
-        assert result.total == 1
-        assert [u.id for u in result.data] == [user.id]
 
     async def test_should_filter_by_organization_name_when_the_search_matches_part_of_it_case_insensitively(self, repository, db_session):
         # Arrange
@@ -127,32 +99,17 @@ class TestGetUsers:
         assert result.total == 1
         assert [u.id for u in result.data] == [user.id]
 
-    async def test_should_treat_wildcards_literally_when_filtering_by_role_name(self, repository, db_session):
+    async def test_should_treat_wildcards_literally_when_filtering_by_organization_name(self, repository, db_session):
         # Arrange
-        user = UserSQLFactory(role=RoleSQLFactory(name="team_a"))
-        UserSQLFactory(role=RoleSQLFactory(name="teamxa"))
+        user = UserSQLFactory(organization=OrganizationSQLFactory(name="team_a"))
+        UserSQLFactory(organization=OrganizationSQLFactory(name="teamxa"))
         await db_session.flush()
 
         # Act
-        result = await repository.get_users(role_name="m_a")
+        result = await repository.get_users(organization_name="m_a")
 
         # Assert
         assert [u.id for u in result.data] == [user.id]
-
-    async def test_total_reflects_role_filter(self, repository, db_session):
-        # Arrange
-        role = RoleSQLFactory()
-        UserSQLFactory(role=role)
-        UserSQLFactory(role=role)
-        UserSQLFactory()
-        await db_session.flush()
-
-        # Act
-        result = await repository.get_users(role_id=role.id)
-
-        # Assert
-        assert result.total == 2
-        assert len(result.data) == 2
 
     async def test_total_reflects_organization_filter(self, repository, db_session):
         # Arrange
@@ -169,11 +126,11 @@ class TestGetUsers:
 
     async def test_returns_empty_page_when_no_users_match(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
+        organization = OrganizationSQLFactory()
         await db_session.flush()
 
         # Act
-        result = await repository.get_users(role_id=role.id)
+        result = await repository.get_users(organization_id=organization.id)
 
         # Assert
         assert result.total == 0
@@ -181,14 +138,14 @@ class TestGetUsers:
 
     async def test_limit_restricts_number_of_results(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        UserSQLFactory(role=role)
-        UserSQLFactory(role=role)
-        UserSQLFactory(role=role)
+        organization = OrganizationSQLFactory()
+        UserSQLFactory(organization=organization)
+        UserSQLFactory(organization=organization)
+        UserSQLFactory(organization=organization)
         await db_session.flush()
 
         # Act
-        result = await repository.get_users(role_id=role.id, limit=2)
+        result = await repository.get_users(organization_id=organization.id, limit=2)
 
         # Assert
         assert len(result.data) == 2
@@ -196,15 +153,19 @@ class TestGetUsers:
 
     async def test_offset_skips_results(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        user_1 = UserSQLFactory(role=role)
-        user_2 = UserSQLFactory(role=role)
-        user_3 = UserSQLFactory(role=role)
+        organization = OrganizationSQLFactory()
+        user_1 = UserSQLFactory(organization=organization)
+        user_2 = UserSQLFactory(organization=organization)
+        user_3 = UserSQLFactory(organization=organization)
         await db_session.flush()
 
         # Act
-        first_page = await repository.get_users(role_id=role.id, limit=10, offset=0, sort_by=UserSortField.ID, sort_order=SortOrder.ASC)
-        second_page = await repository.get_users(role_id=role.id, limit=10, offset=1, sort_by=UserSortField.ID, sort_order=SortOrder.ASC)
+        first_page = await repository.get_users(
+            organization_id=organization.id, limit=10, offset=0, sort_by=UserSortField.ID, sort_order=SortOrder.ASC
+        )
+        second_page = await repository.get_users(
+            organization_id=organization.id, limit=10, offset=1, sort_by=UserSortField.ID, sort_order=SortOrder.ASC
+        )
 
         # Assert
         assert first_page.data[0].id == user_1.id
@@ -212,12 +173,12 @@ class TestGetUsers:
 
     async def test_returns_empty_page_when_offset_exceeds_total(self, repository, db_session):
         # Arrange: the windowed count rides on the rows, an empty page must still report the real total
-        role = RoleSQLFactory()
-        UserSQLFactory(role=role)
+        organization = OrganizationSQLFactory()
+        UserSQLFactory(organization=organization)
         await db_session.flush()
 
         # Act
-        result = await repository.get_users(role_id=role.id, limit=10, offset=100)
+        result = await repository.get_users(organization_id=organization.id, limit=10, offset=100)
 
         # Assert
         assert result.data == []
@@ -225,28 +186,28 @@ class TestGetUsers:
 
     async def test_sorts_by_email_asc(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        UserSQLFactory(role=role, email="c@test.com")
-        UserSQLFactory(role=role, email="a@test.com")
-        UserSQLFactory(role=role, email="b@test.com")
+        organization = OrganizationSQLFactory()
+        UserSQLFactory(organization=organization, email="c@test.com")
+        UserSQLFactory(organization=organization, email="a@test.com")
+        UserSQLFactory(organization=organization, email="b@test.com")
         await db_session.flush()
 
         # Act
-        result = await repository.get_users(role_id=role.id, sort_by=UserSortField.EMAIL, sort_order=SortOrder.ASC)
+        result = await repository.get_users(organization_id=organization.id, sort_by=UserSortField.EMAIL, sort_order=SortOrder.ASC)
 
         # Assert
         assert [u.email for u in result.data] == ["a@test.com", "b@test.com", "c@test.com"]
 
     async def test_sorts_by_email_desc(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        UserSQLFactory(role=role, email="c@test.com")
-        UserSQLFactory(role=role, email="a@test.com")
-        UserSQLFactory(role=role, email="b@test.com")
+        organization = OrganizationSQLFactory()
+        UserSQLFactory(organization=organization, email="c@test.com")
+        UserSQLFactory(organization=organization, email="a@test.com")
+        UserSQLFactory(organization=organization, email="b@test.com")
         await db_session.flush()
 
         # Act
-        result = await repository.get_users(role_id=role.id, sort_by=UserSortField.EMAIL, sort_order=SortOrder.DESC)
+        result = await repository.get_users(organization_id=organization.id, sort_by=UserSortField.EMAIL, sort_order=SortOrder.DESC)
 
         # Assert
         assert [u.email for u in result.data] == ["c@test.com", "b@test.com", "a@test.com"]

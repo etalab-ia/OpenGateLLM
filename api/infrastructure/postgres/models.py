@@ -134,7 +134,7 @@ class User(Base):
     sub: Mapped[str | None]
     iss: Mapped[str | None]
     claims: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=True)
-    role_id: Mapped[int] = mapped_column(ForeignKey(column="role.id", ondelete="RESTRICT"))
+    role_id: Mapped[int | None] = mapped_column(ForeignKey(column="role.id", ondelete="RESTRICT"))
     plan_id: Mapped[int] = mapped_column(ForeignKey(column="plan.id", ondelete="RESTRICT"))
     organization_id: Mapped[int] = mapped_column(ForeignKey(column="organization.id", ondelete="RESTRICT"))
     expires: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
@@ -144,7 +144,7 @@ class User(Base):
 
     usage: Mapped[list["Usage"]] = relationship(back_populates="user", passive_deletes=True)
     key: Mapped[list["Key"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
-    role: Mapped["Role"] = relationship(back_populates="user", passive_deletes=True)
+    role: Mapped["Role | None"] = relationship(back_populates="user", passive_deletes=True)
     plan: Mapped["Plan"] = relationship(back_populates="user", passive_deletes=True)
     organization: Mapped["Organization"] = relationship(back_populates="user", passive_deletes=True)
     router: Mapped[list["Router"]] = relationship(back_populates="user", passive_deletes=True)

@@ -3,8 +3,67 @@ title: Users
 sidebar:
   label: "[lucide:users] Users"
 ---
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, LinkButton, Tabs, TabItem } from '@astrojs/starlight/components';
+
+A user belongs to one [organization](/features/users_management/organizations/) and has one [plan](/features/users_management/plans/), which sets their rate limits. Their administration rights are set directly on the user, with two fields:
+
+| Field | Meaning |
+|-------|---------|
+| `is_admin` | The user holds every platform permission, and is never rate limited. |
+| `permissions` | The platform permissions granted to the user one by one. |
+
+When `is_admin` is `true`, `permissions` is ignored: the user holds only the admin right, and the API returns an empty list.
+
+These rights are stored in OpenFGA and apply from the user's next request.
+
+## Platform permissions
+
+| Resource | Permissions |
+|----------|-------------|
+| Organizations | `can_create_organization`, `can_read_organization`, `can_update_organization`, `can_delete_organization` |
+| Projects | `can_read_project`, `can_delete_project` |
+| Users | `can_create_user`, `can_read_user`, `can_update_user`, `can_delete_user` |
+| Routers and providers | `can_create_router`, `can_read_router`, `can_update_router`, `can_delete_router` |
+| Plans | `can_create_plan`, `can_read_plan`, `can_update_plan`, `can_delete_plan` |
+| Metrics | `can_read_metrics` |
+
+An unknown permission is rejected with a `422`. The `/v1/admin/keys` and `/v1/admin/roles` endpoints have no permission of their own: only an admin can use them.
+
+<Aside type="danger" title="Managing users is equivalent to being admin">
+A user holding `can_create_user` or `can_update_user` can set `is_admin` to `true` on any user, themselves included. Grant these two permissions only to people you would make admin.
+</Aside>
+
+## Manage users
+
+<Tabs>
+  <TabItem value="playground" label="Playground UI" icon="lucide:laptop">
+
+  Go to the *Users* page to create, update and delete users. Turn on the *Admin* switch, or pick the permissions one by one: the permissions are disabled while *Admin* is on. The page itself is only shown to admins.
+  </TabItem>
+
+  <TabItem value="api" label="API" icon="lucide:code">
+
+  Create a user with `POST /v1/admin/users`. `is_admin` defaults to `false` and `permissions` to an empty list.
+
+  ```json
+  {
+    "email": "alice@example.com",
+    "password": "a-strong-password",
+    "organization_id": 1,
+    "plan_id": 1,
+    "is_admin": false,
+    "permissions": ["can_read_user", "can_create_router"]
+  }
+  ```
+
+  `PATCH /v1/admin/users/{user_id}` replaces the whole user: `is_admin` and `permissions` are **required**, and the user holds exactly what you send. Send `false` and an empty list to remove every right.
+
+  <LinkButton href="/reference/" icon="external">API Reference</LinkButton>
+  </TabItem>
+</Tabs>
+
+A user reads their own `is_admin` and `permissions` with `GET /v1/me`.
 
 <Aside type="caution">
-🚧 This page is under construction. 🚧
+`role_id` was removed from the request bodies and the responses of `/v1/admin/users`, and the `role_id` and `role_name` filters from `GET /v1/admin/users`. Send `is_admin` and `permissions` instead.
 </Aside>

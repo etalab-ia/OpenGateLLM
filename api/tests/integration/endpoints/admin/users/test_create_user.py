@@ -7,26 +7,25 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
-from api.dependencies import create_user_use_case_factory
+from api.dependencies import _get_user_authorization, create_user_use_case_factory
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
-from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.infrastructure.postgres.models import User as UserTable
 from api.tests.helpers import create_key
-from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, ProjectSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.endpoints.admin.users.utils import override_with_failing_platform_access_change, read_platform_relations
+from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, ProjectSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
 
 
-def _valid_body(role_id: int, plan_id: int = 1, organization_id: int = 1, **overrides) -> dict:
+def _valid_body(plan_id: int = 1, organization_id: int = 1, **overrides) -> dict:
     body = {
         "email": "newuser@test.com",
         "password": "s3cr3tpw",
-        "role_id": role_id,
         "plan_id": plan_id,
         "organization_id": organization_id,
     }
@@ -43,7 +42,6 @@ class TestCreateUser:
         await grant_platform_admin(self.admin_user.id)
 
     async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
-        role = RoleSQLFactory()
         plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         default_project = ProjectSQLFactory(organization=organization, default=True)
@@ -52,14 +50,16 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id),
+            json=_valid_body(plan_id=plan.id, organization_id=organization.id),
         )
 
         assert response.status_code == 201, response.text
         data = response.json()
         assert data["email"] == "newuser@test.com"
         assert isinstance(data["id"], int)
-        assert data["role_id"] == role.id
+        assert data["is_admin"] is False
+        assert data["permissions"] == []
+        assert "role_id" not in data
         assert data["plan_id"] == plan.id
         assert data["organization_id"] == organization.id
         assert data["expires"] is None
@@ -75,10 +75,8 @@ class TestCreateUser:
         project_memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{data['id']}", relation="user", object="project:"))
         assert [membership.key.object for membership in project_memberships.tuples] == [f"project:{default_project.id}"]
 
-    @pytest.mark.parametrize("priority", [1, 10])
-    async def test_should_save_the_priority_when_it_is_the_highest_or_the_lowest(self, client: AsyncClient, db_session, priority):
+    async def test_should_only_store_the_admin_relation_when_the_user_is_admin(self, client: AsyncClient, db_session, openfga_client):
         # Arrange
-        role = RoleSQLFactory()
         plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         ProjectSQLFactory(organization=organization, default=True)
@@ -88,7 +86,83 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id, priority=priority),
+            json=_valid_body(plan_id=plan.id, organization_id=organization.id, is_admin=True, permissions=["can_read_user"]),
+        )
+
+        # Assert
+        assert response.status_code == 201, response.text
+        assert response.json()["is_admin"] is True
+        assert response.json()["permissions"] == []
+        assert await read_platform_relations(openfga_client, user_id=response.json()["id"]) == {"admin"}
+
+    async def test_should_only_allow_the_granted_permissions_when_the_user_is_not_admin(self, client: AsyncClient, db_session, openfga_client):
+        # Arrange
+        plan = PlanSQLFactory()
+        organization = OrganizationSQLFactory()
+        ProjectSQLFactory(organization=organization, default=True)
+        await db_session.flush()
+
+        # Act
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(plan_id=plan.id, organization_id=organization.id, permissions=["can_read_user", "can_create_router", "can_read_user"]),
+        )
+
+        # Assert
+        assert response.status_code == 201, response.text
+        assert response.json()["is_admin"] is False
+        assert response.json()["permissions"] == ["can_create_router", "can_read_user"]
+        user_id = response.json()["id"]
+        assert await read_platform_relations(openfga_client, user_id=user_id) == {"can_read_user", "can_create_router"}
+
+        user = await db_session.get(UserTable, user_id)
+        key = await create_key(db_session, name="created_user_key", user=user, never_expires=True)
+        headers = {"Authorization": f"Bearer {key.value}"}
+        assert (await client.get(url=URL, headers=headers)).status_code == 200
+        assert (await client.delete(url=f"{URL}/{user_id}", headers=headers)).status_code == 403
+
+    async def test_should_not_create_the_user_when_openfga_fails(self, client: AsyncClient, app, db_session):
+        # Arrange
+        plan = PlanSQLFactory()
+        organization = OrganizationSQLFactory()
+        ProjectSQLFactory(organization=organization, default=True)
+        await db_session.flush()
+        app.dependency_overrides[_get_user_authorization] = override_with_failing_platform_access_change(app)
+
+        # Act
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(plan_id=plan.id, organization_id=organization.id),
+        )
+
+        # Assert
+        assert response.status_code == 500, response.text
+        assert (await db_session.execute(select(UserTable.id).where(UserTable.email == "newuser@test.com"))).scalar_one_or_none() is None
+
+    @pytest.mark.parametrize("permission", ["admin", "read_metric", "can_create_role"])
+    async def test_should_reject_an_unknown_permission(self, client: AsyncClient, permission):
+        # Act
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(permissions=[permission]))
+
+        # Assert
+        assert response.status_code == 422, response.text
+        assert [error["loc"] for error in response.json()["detail"]] == [["body", "permissions", 0]]
+
+    @pytest.mark.parametrize("priority", [1, 10])
+    async def test_should_save_the_priority_when_it_is_the_highest_or_the_lowest(self, client: AsyncClient, db_session, priority):
+        # Arrange
+        plan = PlanSQLFactory()
+        organization = OrganizationSQLFactory()
+        ProjectSQLFactory(organization=organization, default=True)
+        await db_session.flush()
+
+        # Act
+        response = await client.post(
+            url=URL,
+            headers={"Authorization": f"Bearer {self.key.value}"},
+            json=_valid_body(plan_id=plan.id, organization_id=organization.id, priority=priority),
         )
 
         # Assert
@@ -101,7 +175,7 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=1, priority=priority),
+            json=_valid_body(priority=priority),
         )
 
         # Assert
@@ -116,7 +190,6 @@ class TestCreateUser:
         ],
     )
     async def test_round_trips_expires_as_unix_timestamp(self, client: AsyncClient, db_session, expires_delta):
-        role = RoleSQLFactory()
         plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         ProjectSQLFactory(organization=organization, default=True)
@@ -126,7 +199,7 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id, expires=expires),
+            json=_valid_body(plan_id=plan.id, organization_id=organization.id, expires=expires),
         )
 
         assert response.status_code == 201, response.text
@@ -137,8 +210,8 @@ class TestCreateUser:
     @pytest.mark.parametrize(
         "body,expected_msg",
         [
-            ({"email": "newuser@test.com", "role_id": 1}, "Field required"),
-            ({"email": "newuser@test.com", "role_id": 1, "password": None}, "Input should be a valid string"),
+            ({"email": "newuser@test.com"}, "Field required"),
+            ({"email": "newuser@test.com", "password": None}, "Input should be a valid string"),
         ],
         ids=["missing_password", "null_password"],
     )
@@ -162,7 +235,7 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=1, password=password_of_72_characters_and_73_bytes),
+            json=_valid_body(password=password_of_72_characters_and_73_bytes),
         )
 
         # Assert
@@ -174,7 +247,6 @@ class TestCreateUser:
 
     async def test_accepts_password_at_72_bytes(self, client: AsyncClient, db_session):
         # Arrange
-        role = RoleSQLFactory()
         plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         ProjectSQLFactory(organization=organization, default=True)
@@ -185,14 +257,14 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=role.id, plan_id=plan.id, organization_id=organization.id, password=password_of_72_bytes),
+            json=_valid_body(plan_id=plan.id, organization_id=organization.id, password=password_of_72_bytes),
         )
 
         # Assert
         assert response.status_code == 201, response.text
 
     async def test_rejects_missing_plan(self, client: AsyncClient):
-        body = _valid_body(role_id=1)
+        body = _valid_body()
         del body["plan_id"]
 
         response = await client.post(
@@ -205,7 +277,7 @@ class TestCreateUser:
         assert [error for error in response.json()["detail"] if error["loc"][-1] == "plan_id"]
 
     async def test_rejects_missing_organization(self, client: AsyncClient):
-        body = _valid_body(role_id=1)
+        body = _valid_body()
         del body["organization_id"]
 
         response = await client.post(
@@ -224,11 +296,6 @@ class TestCreateUser:
                 UserAlreadyExistsError(email="existing@test.com"),
                 409,
                 "User existing@test.com already exists.",
-            ),
-            (
-                RoleNotFoundError(id=99),
-                404,
-                "Role 99 not found.",
             ),
             (
                 PlanNotFoundError(id=99),
@@ -265,7 +332,7 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {self.key.value}"},
-            json=_valid_body(role_id=1),
+            json=_valid_body(),
         )
 
         assert response.status_code == expected_status
@@ -278,7 +345,7 @@ class TestCreateUser:
         response = await client.post(
             url=URL,
             headers={"Authorization": f"Bearer {key.value}"},
-            json=_valid_body(role_id=1),
+            json=_valid_body(),
         )
 
         assert response.status_code == 403, response.text
@@ -292,7 +359,7 @@ class TestCreateUser:
         ],
     )
     async def test_auth(self, client: AsyncClient, headers, expected_status, expected_detail):
-        response = await client.post(url=URL, headers=headers, json=_valid_body(role_id=1))
+        response = await client.post(url=URL, headers=headers, json=_valid_body())
 
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail

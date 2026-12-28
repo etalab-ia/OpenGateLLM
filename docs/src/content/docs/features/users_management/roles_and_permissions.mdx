@@ -5,22 +5,15 @@ sidebar:
 ---
 import { Aside, LinkButton } from '@astrojs/starlight/components';
 
-A role holds **permissions only**. It says what a user may do on the platform, not how much they may consume. Rate limits belong to [plans](/features/users_management/plans/): a plan sets, for each model router, the limits `tpm`, `tpd`, `rpm` and `rpd` of its users.
+<Aside type="caution">
+Roles are being removed. The rights of a user are now set on the user, with `is_admin` and `permissions`: see [Users](/features/users_management/users/). The users API no longer assigns a role.
+</Aside>
 
-Every user has one role and one plan:
-
-| | Carries | Set with |
-|---|---------|----------|
-| Role | Permissions | `role_id` of the user |
-| Plan | Limits per router (`tpm`, `tpd`, `rpm`, `rpd`) | `plan_id` of the user |
+Rate limits belong to [plans](/features/users_management/plans/): a plan sets, for each model router, the limits `tpm`, `tpd`, `rpm` and `rpd` of its users.
 
 ## Permissions
 
-| Permission | Allows |
-|------------|--------|
-| `admin` | Using the admin API. Users with it are never rate limited. |
-| `read_metric` | Reading the metrics. |
-| `provide_models` | Providing models. |
+A role holds a list of permissions among `admin`, `read_metric` and `provide_models`.
 
 ## Manage roles
 

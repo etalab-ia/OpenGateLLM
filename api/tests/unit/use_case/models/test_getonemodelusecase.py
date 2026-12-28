@@ -28,7 +28,7 @@ def model():
 @pytest.fixture
 def default_command():
     return GetOneModelCommand(
-        authenticated_user=AuthenticatedUserFactory(id=1, policies=[PlanPolicy(router_id=1, rpm=100)], permissions=[]),
+        authenticated_user=AuthenticatedUserFactory(id=1, policies=[PlanPolicy(router_id=1, rpm=100)]),
         name="gpt-4",
     )
 
@@ -64,7 +64,7 @@ class TestGetOneModelUseCase:
         self, mock_model_query, model, use_case, default_command
     ):
         # Arrange
-        default_command.authenticated_user = AuthenticatedUserFactory(id=2, policies=[], permissions=[])
+        default_command.authenticated_user = AuthenticatedUserFactory(id=2, policies=[])
         mock_model_query.get_model_by_name_or_alias.return_value = model
 
         # Act

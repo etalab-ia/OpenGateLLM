@@ -2,10 +2,11 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from api.domain import UtcDatetime
+from api.domain import EntitiesPage, UtcDatetime
 from api.domain.plan.entities import LimitType, PlanPolicy
-from api.domain.role.entities import PermissionType
-from api.domain.user.entities import UserPriority
+from api.domain.user.entities import PlatformAccess, PlatformPermission, User, UserPriority
+
+UserViewPage = EntitiesPage["UserView"]
 
 
 class AuthenticatedUserView(BaseModel):
@@ -15,7 +16,6 @@ class AuthenticatedUserView(BaseModel):
     email: str
     name: str | None
     organization_id: int
-    permissions: list[PermissionType]
     is_admin: bool = False
     policies: list[PlanPolicy]
     expires: UtcDatetime | None
@@ -37,3 +37,26 @@ class AuthenticatedUserView(BaseModel):
             return False
 
         return all(getattr(policy, limit_type.value) != 0 for limit_type in LimitType)
+
+
+class MeView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    email: str
+    name: str | None
+    organization_id: int
+    is_admin: bool
+    permissions: frozenset[PlatformPermission]
+    expires: UtcDatetime | None
+
+
+class UserView(User):
+    model_config = ConfigDict(frozen=True)
+
+    is_admin: bool
+    permissions: frozenset[PlatformPermission]
+
+    @classmethod
+    def build(cls, user: User, access: PlatformAccess) -> "UserView":
+        return cls(**dict(user), is_admin=access.is_admin, permissions=access.permissions)

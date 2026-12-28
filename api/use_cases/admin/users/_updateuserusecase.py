@@ -9,12 +9,10 @@ from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
 from api.domain.project.entities import ProjectUser, ProjectUserRole
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
-from api.domain.role import RoleRepository
-from api.domain.role.entities import PermissionType
-from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserAuthorization, UserPasswordEncoder, UserRepository
-from api.domain.user.entities import User, UserPriority
+from api.domain.user.entities import PlatformAccess, User, UserPriority
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserCannotUpdateUserError, UserNotFoundError
+from api.domain.user.views import UserView
 
 
 @dataclass
@@ -23,25 +21,24 @@ class UpdateUserCommand:
     user_id: int
     email: str
     name: str | None
-    role_id: int
     plan_id: int
     organization_id: int
     expires: UtcDatetime | None
     priority: UserPriority
+    access: PlatformAccess
     current_password: str | None = None
     new_password: str | None = None
 
 
 @dataclass
 class UpdateUserUseCaseSuccess:
-    user: User
+    user: UserView
 
 
 type UpdateUserUseCaseResult = (
     UpdateUserUseCaseSuccess
     | UserNotFoundError
     | UserAlreadyExistsError
-    | RoleNotFoundError
     | PlanNotFoundError
     | OrganizationNotFoundError
     | IncorrectCurrentPasswordError
@@ -55,7 +52,6 @@ class UpdateUserUseCase:
     def __init__(
         self,
         user_repository: UserRepository,
-        role_repository: RoleRepository,
         user_password_encoder: UserPasswordEncoder,
         user_authorization: UserAuthorization,
         organization_authorization: OrganizationAuthorization,
@@ -64,7 +60,6 @@ class UpdateUserUseCase:
         project_authorization: ProjectAuthorization,
     ):
         self.user_repository = user_repository
-        self.role_repository = role_repository
         self.user_password_encoder = user_password_encoder
         self.user_authorization = user_authorization
         self.organization_authorization = organization_authorization
@@ -96,17 +91,9 @@ class UpdateUserUseCase:
         else:
             return IncorrectCurrentPasswordError(user_id=existing_user.id)
 
-        admin_status = await self._get_admin_status(previous_role_id=existing_user.role_id, new_role_id=command.role_id)
-        match admin_status:
-            case RoleNotFoundError() as error:
-                return error
-            case (was_admin, is_admin):
-                pass
-
         updated_user = existing_user.model_copy(
             update={
                 "email": command.email,
-                "role_id": command.role_id,
                 "plan_id": command.plan_id,
                 "priority": command.priority,
                 "name": command.name,
@@ -137,10 +124,7 @@ class UpdateUserUseCase:
                 case error:
                     return error
 
-        if is_admin and not was_admin:
-            await self.user_authorization.grant_platform_admin(user_id=user.id)
-        if was_admin and not is_admin:
-            await self.user_authorization.revoke_platform_admin(user_id=user.id)
+        await self.user_authorization.change_platform_access(user_id=user.id, access=command.access)
         if is_moved:
             await self.organization_authorization.remove_organization_user(organization_id=existing_user.organization_id, user_id=user.id)
             await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
@@ -151,20 +135,4 @@ class UpdateUserUseCase:
                     case ProjectUserRole.USER:
                         await self.project_authorization.remove_project_user(project_id=removed_project_user.project_id, user_id=user.id)
             await self.project_authorization.add_project_user(project_id=default_project.id, user_id=user.id)
-        return UpdateUserUseCaseSuccess(user)
-
-    async def _get_admin_status(self, previous_role_id: int, new_role_id: int) -> tuple[bool, bool] | RoleNotFoundError:
-        if previous_role_id == new_role_id:
-            return False, False
-
-        previous_role = await self.role_repository.get_role_with_permissions_by_id(role_id=previous_role_id)
-        match previous_role:
-            case RoleNotFoundError() as error:
-                return error
-
-        new_role = await self.role_repository.get_role_with_permissions_by_id(role_id=new_role_id)
-        match new_role:
-            case RoleNotFoundError() as error:
-                return error
-
-        return PermissionType.ADMIN in previous_role.permissions, PermissionType.ADMIN in new_role.permissions
+        return UpdateUserUseCaseSuccess(user=UserView.build(user=user, access=command.access))

@@ -45,8 +45,8 @@ async def get_me(
     result = await get_me_use_case.execute(command)
 
     match result:
-        case GetMeUseCaseSuccess(authenticated_user=user):
-            return MeResponse.model_validate(user, from_attributes=True)
+        case GetMeUseCaseSuccess(me=me):
+            return MeResponse.model_validate(me, from_attributes=True)
 
 
 @router.patch(

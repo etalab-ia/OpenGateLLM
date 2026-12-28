@@ -4,8 +4,8 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator
 
 from api.domain import BaseModel
-from api.domain.user.entities import DEFAULT_USER_PRIORITY, HIGHEST_USER_PRIORITY, LOWEST_USER_PRIORITY, UserPriority
-from api.infrastructure.fastapi.schemas import MIN_PASSWORD_LENGTH, UnixTimestamp, reject_password_over_max_bytes
+from api.domain.user.entities import DEFAULT_USER_PRIORITY, HIGHEST_USER_PRIORITY, LOWEST_USER_PRIORITY, PlatformPermission, UserPriority
+from api.infrastructure.fastapi.schemas import MIN_PASSWORD_LENGTH, SortedPlatformPermissions, UnixTimestamp, reject_password_over_max_bytes
 
 
 def _convert_priority_to_int(priority: UserPriority) -> int:
@@ -16,7 +16,8 @@ class CreateUserBody(BaseModel):
     email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=254, to_lower=True), Field(..., description="The user email.")]  # fmt: off
     name: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1, max_length=254), Field(default=None, description="The user name.")]  # fmt: off
     password: Annotated[str, StringConstraints(strip_whitespace=True, min_length=MIN_PASSWORD_LENGTH), AfterValidator(reject_password_over_max_bytes), Field(description="The user password. At most 72 bytes once UTF-8 encoded.")]  # fmt: off
-    role_id: Annotated[int, Field(..., description="The role ID.")]
+    is_admin: Annotated[bool, Field(default=False, description="Whether the user is a platform admin. An admin holds every permission.")]
+    permissions: Annotated[list[PlatformPermission], Field(default_factory=list, description="The platform permissions granted to the user one by one. Ignored when `is_admin` is true.")]  # fmt: off
     plan_id: Annotated[int, Field(..., description="The plan ID.")]
     organization_id: Annotated[int, Field(..., description="The organization ID.")]
     expires: Annotated[int | None, Field(default=None, description="The expiration timestamp.")]
@@ -38,7 +39,8 @@ class UserResponse(BaseModel):
     name: Annotated[str | None, Field(default=None, description="Name of the user.")]
     sub: Annotated[str | None, Field(default=None, description="Subject identifier for SSO.")]
     iss: Annotated[str | None, Field(default=None, description="Issuer identifier for SSO.")]
-    role_id: Annotated[int, Field(..., description="ID of the role assigned to the user.")]
+    is_admin: Annotated[bool, Field(..., description="Whether the user is a platform admin. An admin holds every permission.")]
+    permissions: Annotated[SortedPlatformPermissions, Field(..., description="Platform permissions granted to the user one by one. Empty for an admin.")]  # fmt: off
     plan_id: Annotated[int, Field(..., description="ID of the plan assigned to the user.")]
     organization_id: Annotated[int, Field(..., description="ID of the organization the user belongs to.")]
     expires: Annotated[UnixTimestamp | None, Field(default=None, description="Expiration time of the user, as Unix timestamp.")]
@@ -60,7 +62,8 @@ class UserUpdateRequest(BaseModel):
     name: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1, max_length=254), Field(..., description="The new user name. If null, the user name is removed.")]  # fmt: off
     current_password: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=MIN_PASSWORD_LENGTH), AfterValidator(reject_password_over_max_bytes), Field(default=None, description="The current user password. Only required to change the password. At most 72 bytes once UTF-8 encoded.")]  # fmt: off
     password: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=MIN_PASSWORD_LENGTH), AfterValidator(reject_password_over_max_bytes), Field(default=None, description="The new user password. If omitted, the user password is not changed. At most 72 bytes once UTF-8 encoded.")]  # fmt: off
-    role_id: Annotated[int, Field(..., description="The new role ID.")]
+    is_admin: Annotated[bool, Field(..., description="Whether the user is a platform admin. An admin holds every permission.")]
+    permissions: Annotated[list[PlatformPermission], Field(..., description="The new platform permissions of the user, replacing the current ones. Ignored when `is_admin` is true.")]  # fmt: off
     plan_id: Annotated[int, Field(..., description="The new plan ID.")]
     organization_id: Annotated[int, Field(..., description="The new organization ID.")]
     expires: Annotated[int | None, Field(..., description="The new expiration timestamp. If null, the user will never expire.")]

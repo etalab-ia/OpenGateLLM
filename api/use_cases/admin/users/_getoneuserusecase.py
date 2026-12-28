@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from api.domain.user import UserAuthorization, UserRepository
 from api.domain.user.entities import User
 from api.domain.user.errors import UserCannotReadUserError, UserNotFoundError
+from api.domain.user.views import UserView
 
 
 @dataclass
@@ -13,7 +14,7 @@ class GetOneUserCommand:
 
 @dataclass
 class GetOneUserUseCaseSuccess:
-    user: User
+    user: UserView
 
 
 type GetOneUserUseCaseResult = GetOneUserUseCaseSuccess | UserNotFoundError | UserCannotReadUserError
@@ -34,6 +35,7 @@ class GetOneUserUseCase:
 
         match result:
             case User() as user:
-                return GetOneUserUseCaseSuccess(user)
+                access = await self.user_authorization.get_platform_access(user_id=user.id)
+                return GetOneUserUseCaseSuccess(user=UserView.build(user=user, access=access))
             case error:
                 return error

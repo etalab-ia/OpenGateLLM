@@ -31,7 +31,6 @@ class TestGetLimitsUseCase:
     async def test_should_return_the_limits_of_an_allowed_router_from_the_rate_limiter(self, mock_model_query, mock_router_rate_limiter, use_case):
         # Arrange
         user = AuthenticatedUserFactory(
-            without_permission=True,
             policies=[PlanPolicy(router_id=1, rpm=20, tpm=None)],
         )
         mock_model_query.get_models.return_value = [ModelViewFactory(router_id=1, id="model-1")]
@@ -80,7 +79,7 @@ class TestGetLimitsUseCase:
     @pytest.mark.asyncio
     async def test_should_leave_out_a_router_the_user_cannot_access(self, mock_model_query, mock_router_rate_limiter, use_case):
         # Arrange
-        user = AuthenticatedUserFactory(without_permission=True, policies=[PlanPolicy(router_id=1, rpm=20)])
+        user = AuthenticatedUserFactory(policies=[PlanPolicy(router_id=1, rpm=20)])
         mock_model_query.get_models.return_value = [ModelViewFactory(router_id=1, id="model-1"), ModelViewFactory(router_id=2, id="model-2")]
         mock_router_rate_limiter.get_rate_limit_state.return_value = RouterRateLimitState()
 

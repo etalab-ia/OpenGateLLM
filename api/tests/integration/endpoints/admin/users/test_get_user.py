@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
 import pytest
 import pytest_asyncio
 
@@ -21,9 +22,10 @@ class TestGetUser:
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
         await grant_platform_admin(self.admin_user.id)
 
-    async def test_happy_path(self, client: AsyncClient, db_session):
+    async def test_happy_path(self, client: AsyncClient, db_session, openfga_client):
         target_user = UserSQLFactory()
         await db_session.flush()
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{target_user.id}", relation="can_read_user", object="platform:api")])
 
         response = await client.get(
             url=f"{URL}/{target_user.id}",
@@ -38,6 +40,9 @@ class TestGetUser:
         assert data["created"] == int(target_user.created.timestamp())
         assert data["updated"] == int(target_user.updated.timestamp())
         assert data["expires"] is None
+        assert data["is_admin"] is False
+        assert data["permissions"] == ["can_read_user"]
+        assert "role_id" not in data
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
