@@ -36,6 +36,10 @@ PLATFORM_PERMISSIONS: dict[str, dict[str, str]] = {
         "Create": "can_create_plan",
         "Delete": "can_delete_plan",
     },
+    "Keys": {
+        "Read": "can_read_key",
+        "Delete": "can_delete_key",
+    },
     "Metrics": {
         "Read": "can_read_metrics",
     },

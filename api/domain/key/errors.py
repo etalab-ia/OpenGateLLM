@@ -14,3 +14,23 @@ class KeyExpirationInvalidError:
 @dataclass
 class KeyNotFoundError:
     id: int
+
+
+@dataclass
+class UserCannotCreateKeyError:
+    user_id: int
+
+
+@dataclass
+class UserCannotReadKeysError:
+    user_id: int
+
+
+@dataclass
+class UserCannotReadKeyError:
+    user_id: int
+
+
+@dataclass
+class UserCannotDeleteKeyError:
+    user_id: int

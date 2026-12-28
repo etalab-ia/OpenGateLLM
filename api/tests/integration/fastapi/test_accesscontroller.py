@@ -14,7 +14,6 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     AccountExpiredHTTPException,
     InvalidAPIKeyHTTPException,
     InvalidAuthenticationSchemeHTTPException,
-    NotAdminUserHTTPException,
 )
 from api.infrastructure.jwt import JwtKeyEncoder
 from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaUserAuthorization
@@ -44,11 +43,6 @@ def _encode_api_key(
 @pytest.fixture
 def access_controller() -> AccessController:
     return AccessController()
-
-
-@pytest.fixture
-def admin_access_controller() -> AccessController:
-    return AccessController(only_admin=True)
 
 
 @pytest.fixture
@@ -449,9 +443,9 @@ class TestAccessController:
                 request_context=reset_request_context,
             )
 
-    async def test_should_raise_not_admin_user_when_the_role_is_admin_but_the_user_has_no_platform_tuple(
+    async def test_should_not_set_is_admin_when_the_role_is_admin_but_the_user_has_no_platform_tuple(
         self,
-        admin_access_controller: AccessController,
+        access_controller: AccessController,
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
@@ -465,16 +459,18 @@ class TestAccessController:
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
-        # Act / Assert
-        with pytest.raises(NotAdminUserHTTPException):
-            await admin_access_controller(
-                request=request_obj,
-                api_key=api_key,
-                key_repository=key_repository,
-                authenticated_user_query=authenticated_user_query,
-                user_authorization=user_authorization,
-                request_context=reset_request_context,
-            )
+        # Act
+        await access_controller(
+            request=request_obj,
+            api_key=api_key,
+            key_repository=key_repository,
+            authenticated_user_query=authenticated_user_query,
+            user_authorization=user_authorization,
+            request_context=reset_request_context,
+        )
+
+        # Assert
+        assert reset_request_context.get().user.is_admin is False
 
     async def test_should_set_key_and_user_in_request_context_when_access_is_valid(
         self,
@@ -512,9 +508,9 @@ class TestAccessController:
         assert context.user.id == user.id
         assert context.user.email == user.email
 
-    async def test_should_allow_admin_user_when_only_admin_is_required(
+    async def test_should_set_is_admin_when_the_user_is_platform_admin(
         self,
-        admin_access_controller: AccessController,
+        access_controller: AccessController,
         request_obj: Mock,
         key_repository: PostgresKeyRepository,
         authenticated_user_query: PostgresAuthenticatedUserQuery,
@@ -532,7 +528,7 @@ class TestAccessController:
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 
         # Act
-        await admin_access_controller(
+        await access_controller(
             request=request_obj,
             api_key=api_key,
             key_repository=key_repository,

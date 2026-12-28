@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.domain.auth import AuthSsoSessionValidator
 from api.domain.authorization import AuthorizationClient
-from api.domain.key import KeyEncoder, KeyRepository
+from api.domain.key import KeyAuthorization, KeyEncoder, KeyRepository
 from api.domain.model import ModelEnvironmentalImpactsComputer, ModelQuery, ModelTokenizer
 from api.domain.monitoring import MonitoringAuthorization
 from api.domain.organization import OrganizationAuthorization, OrganizationRepository
@@ -35,6 +35,7 @@ from api.infrastructure.jwt import JwtKeyEncoder
 from api.infrastructure.langfuse import LangfuseRequestTracer
 from api.infrastructure.openfga import (
     OpenFgaAuthorizationClient,
+    OpenFgaKeyAuthorization,
     OpenFgaMonitoringAuthorization,
     OpenFgaPlanAuthorization,
     OpenFgaProviderAuthorization,
@@ -249,6 +250,10 @@ def _get_plan_authorization(openfga_client: OpenFgaAuthorizationClient = Depends
 
 def _get_role_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> RoleAuthorization:
     return OpenFgaRoleAuthorization(openfga_client=openfga_client)
+
+
+def _get_key_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> KeyAuthorization:
+    return OpenFgaKeyAuthorization(openfga_client=openfga_client)
 
 
 def _get_monitoring_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> MonitoringAuthorization:
@@ -541,34 +546,47 @@ def create_embeddings_use_case_factory(
 # keys use cases
 def create_key_use_case_factory(
     key_repository: KeyRepository = Depends(_key_repository),
+    key_authorization: KeyAuthorization = Depends(_get_key_authorization),
     configuration: Configuration = Depends(get_app_configuration),
 ) -> CreateKeyUseCase:
     return CreateKeyUseCase(
         key_repository=key_repository,
+        key_authorization=key_authorization,
         key_max_expiration_days=configuration.settings.auth_key_max_expiration_days,
     )
 
 
 def create_me_key_use_case_factory(
     key_repository: KeyRepository = Depends(_key_repository),
+    key_authorization: KeyAuthorization = Depends(_get_key_authorization),
     configuration: Configuration = Depends(get_app_configuration),
 ) -> CreateKeyUseCase:
     return CreateKeyUseCase(
         key_repository=key_repository,
+        key_authorization=key_authorization,
         key_max_expiration_days=configuration.settings.auth_key_max_expiration_days,
     )
 
 
-def get_keys_use_case_factory(key_repository: KeyRepository = Depends(_key_repository)) -> GetKeysUseCase:
-    return GetKeysUseCase(key_repository=key_repository)
+def get_keys_use_case_factory(
+    key_repository: KeyRepository = Depends(_key_repository),
+    key_authorization: KeyAuthorization = Depends(_get_key_authorization),
+) -> GetKeysUseCase:
+    return GetKeysUseCase(key_repository=key_repository, key_authorization=key_authorization)
 
 
-def get_one_key_use_case_factory(key_repository: KeyRepository = Depends(_key_repository)) -> GetOneKeyUseCase:
-    return GetOneKeyUseCase(key_repository=key_repository)
+def get_one_key_use_case_factory(
+    key_repository: KeyRepository = Depends(_key_repository),
+    key_authorization: KeyAuthorization = Depends(_get_key_authorization),
+) -> GetOneKeyUseCase:
+    return GetOneKeyUseCase(key_repository=key_repository, key_authorization=key_authorization)
 
 
-def delete_key_use_case_factory(key_repository: KeyRepository = Depends(_key_repository)) -> DeleteKeyUseCase:
-    return DeleteKeyUseCase(key_repository=key_repository)
+def delete_key_use_case_factory(
+    key_repository: KeyRepository = Depends(_key_repository),
+    key_authorization: KeyAuthorization = Depends(_get_key_authorization),
+) -> DeleteKeyUseCase:
+    return DeleteKeyUseCase(key_repository=key_repository, key_authorization=key_authorization)
 
 
 def update_key_use_case_factory(key_repository: KeyRepository = Depends(_key_repository)) -> UpdateKeyUseCase:

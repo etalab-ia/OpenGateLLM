@@ -115,14 +115,6 @@ class AccountExpiredHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=self.detail)
 
 
-class NotAdminUserHTTPException(HTTPException):
-    status_code = 403
-    detail = "User has no admin rights."
-
-    def __init__(self) -> None:
-        super().__init__(status_code=self.status_code, detail=self.detail)
-
-
 class UnauthorizedActionHTTPException(HTTPException):
     status_code = 403
     detail = "User {user_id} is not allowed to perform this action."

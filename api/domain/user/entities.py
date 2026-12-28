@@ -58,6 +58,9 @@ class PlatformPermission(StrEnum):
     CAN_UPDATE_PLAN = "can_update_plan"
     CAN_DELETE_PLAN = "can_delete_plan"
 
+    CAN_READ_KEY = "can_read_key"
+    CAN_DELETE_KEY = "can_delete_key"
+
     CAN_READ_METRICS = "can_read_metrics"
 
 
