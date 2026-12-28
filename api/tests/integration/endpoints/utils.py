@@ -37,13 +37,12 @@ OCR_ENDPOINT_BY_PROVIDER = {
     ProviderType.ALBERT: "/v1/ocr",
     ProviderType.MISTRAL: "/v1/ocr",
 }
-
 RESPONSES_ENDPOINT_BY_PROVIDER = {
+    ProviderType.ALBERT: "/v1/responses",
+    ProviderType.EDENAI: "/v3/responses",
     ProviderType.OPENAI: "/v1/responses",
     ProviderType.VLLM: "/v1/responses",
-    ProviderType.ALBERT: "/v1/responses",
 }
-
 RERANK_ENDPOINT_BY_PROVIDER = {
     ProviderType.TEI: "/rerank",
     ProviderType.VLLM: "/v2/rerank",
