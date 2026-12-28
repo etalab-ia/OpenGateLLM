@@ -122,8 +122,10 @@ class TestCreateResponses:
         ],
     )
     async def test_auth(self, client: AsyncClient, headers, expected_status, expected_detail):
+        # Act
         response = await client.post(url=URL, headers=headers, json=_valid_body())
 
+        # Assert
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
 
