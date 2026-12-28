@@ -10,7 +10,7 @@ from app.core.variables import (
     TEXT_SIZE_MEDIUM,
 )
 from app.features.routers.components.forms import router_settings_form_fields
-from app.features.routers.components.provider_forms import new_provider_form_fields, provider_edit_form_fields
+from app.features.routers.components.provider_forms import is_provider_disabled, new_provider_form_fields, provider_edit_form_fields
 from app.features.routers.models import Provider
 from app.features.routers.providers_state import RouterProvidersState
 from app.features.routers.router_page_state import RouterPageState
@@ -69,6 +69,7 @@ def provider_row(provider: Provider) -> rx.Component:
                     rx.text(provider.model_name, size=TEXT_SIZE_MEDIUM, weight="bold", color=rx.color("mauve", 12)),
                     rx.badge("ID " + provider.id.to(str), variant="soft", color_scheme="blue"),
                     rx.badge(provider.type, variant="soft", color_scheme="gray"),
+                    rx.cond(is_provider_disabled(provider), rx.badge("Disabled", variant="soft", color_scheme="red")),
                     rx.cond(RouterPageState.unsaved_provider_ids.contains(provider.id), rx.badge("Unsaved", variant="soft", color_scheme="orange")),
                     rx.cond(
                         (provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")
@@ -123,6 +124,7 @@ def new_provider_row(provider: Provider, index: int) -> rx.Component:
         rx.hstack(
             rx.text(rx.cond(provider.model_name, provider.model_name, "New provider"), size=TEXT_SIZE_MEDIUM, weight="bold"),
             rx.badge("New", variant="soft", color_scheme="green"),
+            rx.cond(is_provider_disabled(provider), rx.badge("Disabled", variant="soft", color_scheme="red")),
             rx.cond((provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")),
             rx.spacer(),
             icon_button("x", "Remove", on_click=RouterPageState.remove_new_provider(index)),
