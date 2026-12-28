@@ -226,6 +226,28 @@ class TestResponseCompletions:
         assert completions == []
 
 
+class TestResponseError:
+    @pytest.mark.parametrize(
+        "error,expected_error",
+        [({"code": "server_error", "message": "failure"}, "response.failed: server_error"), (None, "response.failed")],
+        ids=["with-code", "without-error"],
+    )
+    def test_should_describe_the_provider_error_when_the_response_failed(self, error, expected_error):
+        # Arrange
+        response = ProviderResponse(data=_response([], status="failed", error=error))
+
+        # Act & Assert
+        assert response.get_error() == expected_error
+
+    @pytest.mark.parametrize("status", ["completed", "incomplete"])
+    def test_should_report_no_error_when_the_response_did_not_fail(self, status):
+        # Arrange
+        response = ProviderResponse(data=_response([], status=status))
+
+        # Act & Assert
+        assert response.get_error() is None
+
+
 def _stream_reader() -> ResponsesStreamReader:
     return ResponsesStreamReader(model="responses-router", request_id="req-1")
 

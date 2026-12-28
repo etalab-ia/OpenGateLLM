@@ -110,6 +110,12 @@ class ProviderRequestForwarder:
 
         match result:
             case ProviderResponse() as provider_response:
+                if (provider_error := provider_response.get_error()) is not None:
+                    self.usage_context.record_error(error=provider_error)
+                    return ForwardedResponse(
+                        response=provider_response.with_usage(Usage()), headers=admitted_request.build_limit_headers(charged=False)
+                    )
+
                 usage = self.usage_biller.bill(
                     authenticated_user=command.authenticated_user,
                     router=admitted_request.router,

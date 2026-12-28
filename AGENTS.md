@@ -173,6 +173,7 @@ Thin: build the command, call the use case, `match` the result, map errors to `*
 - Everything that can become an HTTP status (router, rate limits, provider selection, request formatting) runs **before** the stream generator is returned; after the first byte an error can only be yielded. The client returns preparation failures typed; it never decides a status.
 - The use case yields SSE lines without separators; the endpoint frames them (`as_stream_chunks`).
 - Only successful requests are saved to `usage` and charged on rate limits; Langfuse traces every request with the status the API answered. The use case never guesses a status.
+- A response the provider reports as failed inside a 200 (`get_error()`) is relayed but neither saved nor charged; a stream that fails is billed, like a cut one.
 - A cut stream is billed on the delivered tokens. Each generator level closes the next explicitly (`aclosing`); never rely on a finalizer.
 - Usage saves and traces are logged on failure, never raised.
 - Every model-forward use case gets a `ForwardScenario` in `test_autocommitsession.py` (two for a streaming one).

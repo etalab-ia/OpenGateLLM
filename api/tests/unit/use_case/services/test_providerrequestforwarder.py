@@ -10,7 +10,7 @@ from api.domain.provider import ProviderClient
 from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint, ProviderJsonResponse, ProviderResponse, ProviderType
 from api.domain.provider.errors import NoAvailableProviderError, ProviderAdapterValidationRequestError
 from api.domain.router import ProviderReservation
-from api.domain.router.entities import RouterRateLimitState, RouterType
+from api.domain.router.entities import RouterRateLimitState, RouterType, RpmRateLimitState
 from api.domain.router.errors import RouterNotFoundError
 from api.domain.usage import UsageContext
 from api.domain.usage.entities import EnvironmentalImpacts, Usage
@@ -48,6 +48,10 @@ class ForwardingTestPayload(ForwardablePayload):
 class ForwardingTestData(ProviderJsonResponse):
     id: str = "req-1"
     usage: Usage | None = None
+    error: str | None = None
+
+    def get_error(self) -> str | None:
+        return self.error
 
     def get_completions(self) -> list[str]:
         return ["world"]
@@ -271,6 +275,40 @@ class TestForward:
         assert isinstance(result, ForwardedResponse)
         assert result.response.data is None
         mock_usage_biller.bill.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_should_relay_the_response_and_record_its_error_without_billing_when_the_provider_reports_a_failure(
+        self,
+        provider_request_forwarder,
+        command,
+        router,
+        reservation,
+        mock_request_admitter,
+        mock_provider_client,
+        mock_provider_reserver,
+        mock_usage_biller,
+        mock_usage_context,
+    ):
+        # Arrange
+        remaining_rate_limits = RouterRateLimitState.unlimited()
+        remaining_rate_limits.rpm = RpmRateLimitState(value=10, remaining=5, reset=0)
+        admitted_request = AdmittedRequest(router=router, estimated_prompt_tokens=3, remaining_rate_limits=remaining_rate_limits)
+        mock_request_admitter.admit.return_value = admitted_request
+        provider_usage = Usage(prompt_tokens=9, completion_tokens=5, total_tokens=14)
+        mock_provider_client.forward.return_value = ProviderResponse(data=ForwardingTestData(usage=provider_usage, error="server_error"))
+
+        # Act
+        result = await _forward(provider_request_forwarder, command)
+
+        # Assert
+        assert isinstance(result, ForwardedResponse)
+        assert result.response.data.error == "server_error"
+        assert result.response.data.usage == Usage()
+        assert result.headers == admitted_request.build_limit_headers(charged=False)
+        assert result.headers["x-ratelimit-remaining-requests"] == "5"
+        mock_usage_context.record_error.assert_called_once_with(error="server_error")
+        mock_usage_biller.bill.assert_not_called()
+        mock_provider_reserver.release.assert_awaited_once_with(reservation=reservation)
 
     @pytest.mark.parametrize(
         "provider_error",

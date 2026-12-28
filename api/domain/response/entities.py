@@ -91,6 +91,12 @@ class Response(Response, ProviderJsonResponse):
 
         return completions
 
+    def get_error(self) -> str | None:
+        if self.status != "failed":
+            return None
+
+        return ResponsesChunk.describe_error(event_type="response.failed", error=self.error.model_dump() if self.error else {})
+
 
 # Every one of these ends the stream and carries the final `response` object.
 _TERMINAL_EVENT_TYPES = {"response.completed", "response.incomplete", "response.failed"}
