@@ -51,12 +51,37 @@ class MeView(BaseModel):
     expires: UtcDatetime | None
 
 
-class UserView(User):
+class UserView(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    id: int
+    email: str
+    name: str | None
+    sub: str | None
+    iss: str | None
+    plan_id: int
+    organization_id: int
     is_admin: bool
     permissions: frozenset[PlatformPermission]
+    expires: UtcDatetime | None
+    created: UtcDatetime
+    updated: UtcDatetime
+    priority: UserPriority
 
     @classmethod
     def build(cls, user: User, access: PlatformAccess) -> "UserView":
-        return cls(**dict(user), is_admin=access.is_admin, permissions=access.permissions)
+        return cls(
+            id=user.id,
+            email=user.email,
+            name=user.name,
+            sub=user.sub,
+            iss=user.iss,
+            plan_id=user.plan_id,
+            organization_id=user.organization_id,
+            is_admin=access.is_admin,
+            permissions=access.permissions,
+            expires=user.expires,
+            created=user.created,
+            updated=user.updated,
+            priority=user.priority,
+        )

@@ -166,7 +166,7 @@ class TestUpdateUserUseCase:
         assert result.user.email == sample_user.email
         assert result.user.organization_id == sample_user.organization_id
         assert result.user.priority == sample_user.priority
-        assert result.user.password == sample_user.password
+        assert mock_user_repository.update_user.await_args.kwargs["user"].password == sample_user.password
 
     @pytest.mark.asyncio
     async def test_should_replace_every_persisted_field_with_the_command_values(self, use_case, mock_user_repository, sample_user):
@@ -191,7 +191,7 @@ class TestUpdateUserUseCase:
         assert isinstance(result, UpdateUserUseCaseSuccess)
         assert result.user.email == "new@example.com"
         assert result.user.name == "New Name"
-        assert result.user.role_id == sample_user.role_id
+        assert mock_user_repository.update_user.await_args.kwargs["user"].role_id == sample_user.role_id
         assert result.user.plan_id == 4
         assert result.user.organization_id == 8
         assert result.user.expires == datetime(2030, 1, 1, tzinfo=UTC)
@@ -290,7 +290,7 @@ class TestUpdateUserUseCase:
 
         # Assert
         assert isinstance(result, UpdateUserUseCaseSuccess)
-        assert result.user.password == SecretStr("encoded-old")
+        assert mock_user_repository.update_user.await_args.kwargs["user"].password == SecretStr("encoded-old")
         mock_user_password_encoder.encode_password.assert_not_called()
 
     @pytest.mark.asyncio
@@ -306,7 +306,7 @@ class TestUpdateUserUseCase:
 
         # Assert
         assert isinstance(result, UpdateUserUseCaseSuccess)
-        assert result.user.password == SecretStr("encoded-secret")
+        assert mock_user_repository.update_user.await_args.kwargs["user"].password == SecretStr("encoded-secret")
         mock_user_password_encoder.encode_password.assert_called_once_with(password="secret")
         mock_user_password_encoder.validate_password.assert_not_called()
 
@@ -324,7 +324,7 @@ class TestUpdateUserUseCase:
 
         # Assert
         assert isinstance(result, UpdateUserUseCaseSuccess)
-        assert result.user.password == SecretStr("encoded-secret")
+        assert mock_user_repository.update_user.await_args.kwargs["user"].password == SecretStr("encoded-secret")
         mock_user_password_encoder.validate_password.assert_called_once_with(password="old", encoded_password="encoded-old")
 
     @pytest.mark.asyncio
