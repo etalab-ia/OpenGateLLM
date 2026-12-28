@@ -82,7 +82,7 @@ class TestCreateResponses:
         return router
 
     @respx.mock
-    async def test_happy_path(self, client: AsyncClient, db_session):
+    async def test_should_return_the_provider_response_with_the_billed_usage_when_not_streamed(self, client: AsyncClient, db_session):
         admin_key = await create_key(db_session, name="admin_responses_key", user=self.router_owner)
         await self._create_router(db_session)
         mock_responses_responses(
@@ -92,9 +92,12 @@ class TestCreateResponses:
             status_code=VllmResponsesResponseFactory._status_code,
         )
 
+        # Act
         response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body())
 
+        # Assert
         assert response.status_code == 200, response.text
+        assert response.headers["content-type"].startswith("application/json")
         data = response.json()
         assert data["object"] == "response"
         assert data["model"] == DEFAULT_MODEL_NAME
@@ -124,6 +127,9 @@ class TestCreateResponses:
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
 
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestCreateResponsesErrorMapping:
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
         [
