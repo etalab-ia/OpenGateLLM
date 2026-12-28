@@ -1,6 +1,3 @@
-from collections.abc import AsyncGenerator
-from contextlib import aclosing
-
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Security
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
@@ -8,7 +5,6 @@ from fastapi.responses import JSONResponse
 from api.dependencies import create_chat_completions_use_case_factory
 from api.domain.key.entities import Key
 from api.domain.model.errors import StatusCodeModelError, TextNotTokenizableError, TooBusyModelError, UnknownModelError
-from api.domain.provider.entities import ProviderChunkResponse
 from api.domain.provider.errors import (
     NoAvailableProviderError,
     ProviderAdapterValidationRequestError,
@@ -18,7 +14,7 @@ from api.domain.provider.errors import (
 from api.domain.router.errors import RouterHasNoProvidersError, RouterHasWrongTypeError, RouterNotFoundError, RouterRateLimitExceededError
 from api.domain.user.errors import UserHasNoAccessToRouterError
 from api.domain.user.views import AuthenticatedUserView
-from api.infrastructure.fastapi._streamingresponsewithstatuscode import StreamChunk, StreamingResponseWithStatusCode
+from api.infrastructure.fastapi._streamingresponsewithstatuscode import StreamingResponseWithStatusCode
 from api.infrastructure.fastapi.accesscontroller import AccessController
 from api.infrastructure.fastapi.decorators import cancel_on_disconnect
 from api.infrastructure.fastapi.dependencies import get_authenticated_key, get_authenticated_user
@@ -31,6 +27,7 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     UnsupportedProviderEndpointHTTPException,
     WrongModelTypeHTTPException,
 )
+from api.infrastructure.fastapi.endpoints.streamutils import as_stream_chunks
 from api.infrastructure.fastapi.routes import EndpointRoute, RouterName
 from api.infrastructure.fastapi.schemas.chat import ChatCompletionChunkResponse, ChatCompletionResponse, CreateChatCompletionsBody
 from api.use_cases.chat import (
@@ -41,24 +38,6 @@ from api.use_cases.chat import (
 )
 
 router = APIRouter(prefix="/v1", tags=[RouterName.CHAT.title()])
-
-
-async def _as_stream_chunks(chunks: AsyncGenerator[ProviderChunkResponse]) -> AsyncGenerator[StreamChunk]:
-    first_chunk = True
-
-    # async for does not close what it consumes: a disconnect must reach the use case's finally, which bills the delivered tokens
-    async with aclosing(chunks):
-        async for chunk in chunks:
-            failed = chunk.status_code // 100 != 2
-
-            # the response status comes from the first chunk, so it goes unframed: it is the body the client parses
-            if failed and first_chunk:
-                yield chunk.content, chunk.status_code
-                return
-
-            line = f"event: error\ndata: {chunk.content}" if failed else chunk.content
-            yield f"{line}\n\n", chunk.status_code
-            first_chunk = False
 
 
 @router.post(
@@ -91,7 +70,7 @@ async def create_chat_completions(
     match result:
         case CreateChatCompletionsStreamUseCaseSuccess(chunks=chunks, headers=headers):
             return StreamingResponseWithStatusCode(
-                content=_as_stream_chunks(chunks),
+                content=as_stream_chunks(chunks),
                 media_type="text/event-stream",
                 headers=headers,
             )

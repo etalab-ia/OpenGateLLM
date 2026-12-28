@@ -439,14 +439,7 @@ def create_chat_completions_use_case_factory(
         usage_biller=usage_biller,
         usage_context=usage_context,
     )
-    return CreateChatCompletionsUseCase(
-        provider_client=provider_client,
-        provider_request_forwarder=provider_request_forwarder,
-        provider_reserver=provider_reserver,
-        request_admitter=request_admitter,
-        usage_biller=usage_biller,
-        usage_context=usage_context,
-    )
+    return CreateChatCompletionsUseCase(provider_request_forwarder=provider_request_forwarder)
 
 
 # auth use cases

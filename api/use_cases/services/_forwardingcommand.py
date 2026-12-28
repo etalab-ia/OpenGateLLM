@@ -16,3 +16,9 @@ class ForwardingCommand[TPayload: ForwardablePayload](BaseModel):
 
     def get_prompts(self) -> list[str]:
         return self.payload.get_prompts()
+
+
+class StreamForwardingCommand[TPayload: ForwardablePayload](ForwardingCommand[TPayload]):
+    @property
+    def stream(self) -> bool:
+        return self.payload.stream
