@@ -200,7 +200,7 @@ class ResponsesStreamReader(BaseModel):
             self.has_reached_stream_end = True
             self.terminal_chunk = chunk
             response = chunk.get("response") if isinstance(chunk.get("response"), dict) else {}
-            if usage := response.get("usage"):
+            if not Response.is_usage_missing(usage := response.get("usage")):
                 self.provider_usage = Usage.model_validate(Response.usage_from_provider(usage))
             if event_type == "response.failed":
                 error = response.get("error") if isinstance(response.get("error"), dict) else {}

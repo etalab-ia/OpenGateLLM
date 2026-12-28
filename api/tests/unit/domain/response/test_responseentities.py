@@ -447,12 +447,13 @@ class TestResponsesStreamReader:
         assert reader.provider_usage is None
         assert not reader.has_reached_stream_end
 
-    def test_should_report_no_usage_when_the_terminal_event_carries_none(self):
+    @pytest.mark.parametrize("usage", [None, {}, {"input_tokens": 12}], ids=["null", "empty", "partial"])
+    def test_should_report_no_usage_when_the_terminal_event_carries_a_null_or_partial_one(self, usage):
         # Arrange
         reader = _stream_reader()
 
         # Act
-        _read_all(reader, responses_stream_lines(usage=None))
+        _read_all(reader, responses_stream_lines(usage=usage))
 
         # Assert
         assert reader.has_reached_stream_end
