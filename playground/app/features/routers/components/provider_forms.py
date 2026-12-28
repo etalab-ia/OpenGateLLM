@@ -1,10 +1,54 @@
+from collections.abc import Callable
+
 import reflex as rx
 
-from app.core.variables import SPACING_MEDIUM
+from app.core.variables import ICON_SIZE_TINY, SPACING_MEDIUM, SPACING_TINY, TEXT_SIZE_LABEL
 from app.features.routers.models import Provider
 from app.features.routers.providers_state import RouterProvidersState
 from app.features.routers.router_page_state import RouterPageState
-from app.shared.components.forms import entity_form_checkbox_field, entity_form_input_field, entity_form_select_field
+from app.shared.components.forms import entity_form_input_field, entity_form_select_field
+
+
+def is_provider_closed(provider: Provider) -> rx.Var[bool]:
+    # a number as loaded from the API, a string once edited in the form: `.to(str)` casts the type, not the value
+    return (provider.qos_limit == 0) | (provider.qos_limit.to(str) == "0")
+
+
+def _qos_limit_field(provider: Provider, on_change: Callable) -> rx.Component:
+    """The QoS limit, with a note under it when the limit is 0: the API then closes the provider."""
+    return rx.vstack(
+        entity_form_input_field(
+            label="Requests concurrent limit",
+            value=provider.qos_limit,
+            on_change=on_change,
+            error=provider.field_errors.get("qos_limit", ""),
+            tooltip="Maximum request concurrent load. Leave empty for no provider limit; 0 closes the provider.",
+            placeholder="No limit",
+            type="number",
+            min=0,
+        ),
+        rx.cond(is_provider_closed(provider), rx.text("Provider closed.", size=TEXT_SIZE_LABEL, color=rx.color("red", 11), font_style="italic")),
+        spacing=SPACING_TINY,
+        width="100%",
+    )
+
+
+def _no_api_key_field(provider: Provider, on_change: Callable) -> rx.Component:
+    return rx.vstack(
+        rx.hstack(
+            rx.text("No API key", size=TEXT_SIZE_LABEL, weight="bold"),
+            rx.tooltip(
+                rx.icon("info", size=ICON_SIZE_TINY, color=rx.color("mauve", 10)),
+                content="For a provider without authentication. If enabled when you save the update, the existing API key is deleted.",
+            ),
+            spacing=SPACING_TINY,
+            align="center",
+        ),
+        # as high as an input, to center the switch on the one of its row
+        rx.flex(rx.switch(checked=provider.remove_key, on_change=on_change), align="center", height="var(--space-6)"),
+        spacing=SPACING_TINY,
+        width="100%",
+    )
 
 
 def new_provider_form_fields(provider: Provider, index: int) -> rx.Component:
@@ -59,16 +103,7 @@ def new_provider_form_fields(provider: Provider, index: int) -> rx.Component:
             min=0,
             max=600,
         ),
-        entity_form_input_field(
-            label="QoS concurrent limit",
-            value=provider.qos_limit,
-            on_change=on_change("qos_limit"),
-            error=provider.field_errors.get("qos_limit", ""),
-            tooltip="Maximum concurrent load. Leave empty for no provider limit; 0 closes the provider.",
-            placeholder="No limit",
-            type="number",
-            min=0,
-        ),
+        _qos_limit_field(provider, on_change=on_change("qos_limit")),
         entity_form_select_field(
             label="Hosting country of the model",
             items=RouterProvidersState.model_hosting_zones_list,
@@ -120,16 +155,7 @@ def provider_edit_form_fields(provider: Provider) -> rx.Component:
             type="number",
             min=1,
         ),
-        entity_form_input_field(
-            label="QoS concurrent limit",
-            value=provider.qos_limit,
-            on_change=on_change("qos_limit"),
-            error=provider.field_errors.get("qos_limit", ""),
-            tooltip="Maximum concurrent load. Leave empty for no provider limit; 0 closes the provider.",
-            placeholder="No limit",
-            type="number",
-            min=0,
-        ),
+        _qos_limit_field(provider, on_change=on_change("qos_limit")),
         entity_form_select_field(
             label="Hosting country of the model",
             items=RouterProvidersState.model_hosting_zones_list,
@@ -168,12 +194,7 @@ def provider_edit_form_fields(provider: Provider) -> rx.Component:
             placeholder="Keep the stored key",
             disabled=provider.remove_key,
         ),
-        entity_form_checkbox_field(
-            label="Remove the API key",
-            value=provider.remove_key,
-            on_change=on_change("remove_key"),
-            description="For a provider without authentication.",
-        ),
+        _no_api_key_field(provider, on_change=on_change("remove_key")),
         columns="2",
         spacing=SPACING_MEDIUM,
         width="100%",

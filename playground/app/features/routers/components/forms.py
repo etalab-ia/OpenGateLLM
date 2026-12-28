@@ -34,7 +34,7 @@ def router_settings_form_fields() -> rx.Component:
             placeholder="No aliases",
         ),
         entity_form_input_field(
-            label="QoS retries before reject",
+            label="Request retries before reject",
             value=RouterPageState.page_router.qos_retries_before_reject,
             on_change=lambda value: RouterPageState.set_router_attribute("qos_retries_before_reject", value),
             tooltip="Admission retries before a 503. Leave empty for unlimited admission; 0 rejects immediately.",
