@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock, create_autospec
 
 from httpx import AsyncClient
 import pytest
@@ -25,11 +25,12 @@ from api.tests.integration.endpoints.utils import DEFAULT_PROVIDER_URL, mock_res
 from api.tests.integration.factories.sql import RouterSQLFactory, UserSQLFactory
 from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
 from api.tests.integration.globalcontext import override_global_context
+from api.use_cases.responses._createresponsesusecase import CreateResponsesUseCase
 
 URL = f"/v1{EndpointRoute.RESPONSES}"
 
 DEFAULT_MODEL_NAME = "responses-router"
-SAMPLE_VALIDATION_ERRORS = [{"type": "missing", "loc": ["messages"], "msg": "Field required", "input": {}}]
+SAMPLE_VALIDATION_ERRORS = [{"type": "missing", "loc": ["input"], "msg": "Field required", "input": {}}]
 
 
 def _valid_body(**overrides) -> dict:
@@ -39,6 +40,18 @@ def _valid_body(**overrides) -> dict:
     }
     body.update(overrides)
     return body
+
+
+@pytest.fixture
+def mock_create_responses_use_case(app):
+    mock_use_case = create_autospec(CreateResponsesUseCase, instance=True, spec_set=True)
+    app.dependency_overrides[create_responses_use_case_factory] = lambda: mock_use_case
+    return mock_use_case
+
+
+@pytest_asyncio.fixture
+async def user_key(db_session):
+    return await create_key(db_session, name="user_key", user=UserSQLFactory())
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -133,31 +146,19 @@ class TestCreateResponses:
                 500,
                 "Model provider type tei does not support the /responses endpoint.",
             ),
+            (ProviderAdapterValidationRequestError(provider_type=ProviderType.VLLM, errors=SAMPLE_VALIDATION_ERRORS), 422, SAMPLE_VALIDATION_ERRORS),
+            (ProviderAdapterValidationResponseError(provider_type=ProviderType.VLLM, errors=SAMPLE_VALIDATION_ERRORS), 422, SAMPLE_VALIDATION_ERRORS),
         ],
     )
-    async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
-        mock_use_case = AsyncMock()
-        mock_use_case.execute.return_value = use_case_result
-        app.dependency_overrides[create_responses_use_case_factory] = lambda: mock_use_case
+    async def test_error_maps_to_correct_http_status(
+        self, client: AsyncClient, user_key, mock_create_responses_use_case, use_case_result, expected_status, expected_detail
+    ):
+        # Arrange
+        mock_create_responses_use_case.execute.return_value = use_case_result
 
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
+        # Act
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {user_key.value}"}, json=_valid_body())
 
+        # Assert
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
-
-    @pytest.mark.parametrize(
-        "use_case_result",
-        [
-            ProviderAdapterValidationRequestError(provider_type=ProviderType.VLLM, errors=SAMPLE_VALIDATION_ERRORS),
-            ProviderAdapterValidationResponseError(provider_type=ProviderType.VLLM, errors=SAMPLE_VALIDATION_ERRORS),
-        ],
-    )
-    async def test_validation_error_returns_422_with_errors(self, client: AsyncClient, app, use_case_result):
-        mock_use_case = AsyncMock()
-        mock_use_case.execute.return_value = use_case_result
-        app.dependency_overrides[create_responses_use_case_factory] = lambda: mock_use_case
-
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body())
-
-        assert response.status_code == 422
-        assert response.json().get("detail") == SAMPLE_VALIDATION_ERRORS
