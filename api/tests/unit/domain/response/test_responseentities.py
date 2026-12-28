@@ -1,3 +1,5 @@
+import pytest
+
 from api.domain.provider.entities import ProviderResponse
 from api.domain.response.entities import CreateResponsesBody, Response
 from api.tests.integration.factories.vllm import VllmResponsesResponseFactory
@@ -48,7 +50,7 @@ class TestCreateResponsesBodyPrompts:
         # Arrange
         body = _body(
             input=[
-                {"type": "function_call_output", "call_id": "1", "output": "x"},
+                {"type": "function_call", "call_id": "1", "name": "get_weather", "arguments": "{}"},
                 {"role": "user", "content": [{"type": "input_image", "image_url": "https://x.test/a.png"}, {"text": "hello"}]},
             ]
         )
@@ -58,6 +60,17 @@ class TestCreateResponsesBodyPrompts:
 
         # Assert
         assert prompts == ["hello"]
+
+    @pytest.mark.parametrize("output", ["sunny", [{"type": "input_text", "text": "sunny"}]], ids=["text", "parts"])
+    def test_should_return_the_result_of_a_tool_call(self, output):
+        # Arrange
+        body = _body(input=[{"role": "user", "content": "hello"}, {"type": "function_call_output", "call_id": "1", "output": output}])
+
+        # Act
+        prompts = body.get_prompts()
+
+        # Assert
+        assert prompts == ["hello", "sunny"]
 
     def test_should_put_the_instructions_first_when_provided(self):
         # Act
@@ -107,6 +120,23 @@ class TestResponseUsage:
         # Assert
         assert usage is None
 
+    @pytest.mark.parametrize(
+        "provider_usage",
+        [None, {}, {"input_tokens": 12}, {"input_tokens": 12, "output_tokens": None}, {"output_tokens": 4}],
+        ids=["null", "empty", "without-output-tokens", "null-output-tokens", "without-input-tokens"],
+    )
+    def test_should_report_no_usage_when_the_provider_sends_a_null_or_partial_one(self, provider_usage):
+        # Arrange
+        response = _response([], usage=provider_usage, status="failed", error={"code": "server_error", "message": "failure"})
+
+        # Act
+        usage = ProviderResponse(data=response).get_usage()
+
+        # Assert
+        assert usage is None
+        assert response.status == "failed"
+        assert response.error.message == "failure"
+
 
 class TestResponseCompletions:
     def test_should_return_the_reasoning_then_the_text_of_the_message(self):
@@ -128,6 +158,17 @@ class TestResponseCompletions:
 
         # Assert
         assert completions == ["no"]
+
+    def test_should_return_the_arguments_of_a_function_call(self):
+        # Arrange
+        arguments = '{"city": "Paris"}'
+        response = _response([{"id": "fc_1", "type": "function_call", "call_id": "1", "name": "get_weather", "arguments": arguments}])
+
+        # Act
+        completions = response.get_completions()
+
+        # Assert
+        assert completions == [arguments]
 
     def test_should_return_nothing_when_the_reasoning_has_no_content(self):
         # Arrange
