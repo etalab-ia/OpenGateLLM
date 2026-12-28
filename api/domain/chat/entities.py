@@ -114,6 +114,7 @@ class ChatCompletionStreamReader(BaseModel):
     delivered_completions: list[str] = []
     last_delivered_chunk: dict | None = None
     provider_usage: Usage | None = None
+    provider_error: str | None = None
     first_token_at: UtcDatetime | None = None
     has_reached_stream_end: bool = False
 

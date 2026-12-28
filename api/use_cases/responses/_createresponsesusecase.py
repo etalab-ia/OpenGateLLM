@@ -1,12 +1,19 @@
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 
-from api.domain.provider.entities import ProviderEndpoint
-from api.domain.response.entities import CreateResponsesBody, Response
+from api.domain.provider.entities import ProviderChunkResponse, ProviderEndpoint
+from api.domain.response.entities import CreateResponsesBody, Response, ResponsesStreamReader
 from api.domain.router.entities import RouterType
-from api.use_cases.services import ForwardedResponse, ForwardingCommand, ProviderRequestForwarder, ProviderRequestForwardingError
+from api.use_cases.services import (
+    ForwardedResponse,
+    ForwardedStream,
+    ProviderRequestForwarder,
+    ProviderRequestForwardingError,
+    StreamForwardingCommand,
+)
 
 
-class CreateResponsesCommand(ForwardingCommand[CreateResponsesBody]): ...
+class CreateResponsesCommand(StreamForwardingCommand[CreateResponsesBody]): ...
 
 
 @dataclass
@@ -15,19 +22,39 @@ class CreateResponsesUseCaseSuccess:
     headers: dict[str, str]
 
 
-type CreateResponsesUseCaseResult = CreateResponsesUseCaseSuccess | ProviderRequestForwardingError
+@dataclass
+class CreateResponsesStreamUseCaseSuccess:
+    chunks: AsyncGenerator[ProviderChunkResponse]
+    headers: dict[str, str]
+
+
+type CreateResponsesUseCaseResult = CreateResponsesUseCaseSuccess | CreateResponsesStreamUseCaseSuccess | ProviderRequestForwardingError
 
 
 class CreateResponsesUseCase:
+    ROUTER_TYPE = RouterType.TEXT_GENERATION
+    ENDPOINT = ProviderEndpoint.RESPONSES
+
     def __init__(self, provider_request_forwarder: ProviderRequestForwarder) -> None:
         self.provider_request_forwarder = provider_request_forwarder
 
     async def execute(self, command: CreateResponsesCommand) -> CreateResponsesUseCaseResult:
-        result = await self.provider_request_forwarder.forward(
-            command=command, router_type=RouterType.TEXT_GENERATION, endpoint=ProviderEndpoint.RESPONSES
+        if not command.stream:
+            result = await self.provider_request_forwarder.forward(command=command, router_type=self.ROUTER_TYPE, endpoint=self.ENDPOINT)
+            match result:
+                case ForwardedResponse() as forwarded_response:
+                    return CreateResponsesUseCaseSuccess(data=forwarded_response.response.data, headers=forwarded_response.headers)
+                case error:
+                    return error
+
+        result = await self.provider_request_forwarder.forward_stream(
+            command=command,
+            router_type=self.ROUTER_TYPE,
+            endpoint=self.ENDPOINT,
+            stream_reader_type=ResponsesStreamReader,
         )
         match result:
-            case ForwardedResponse() as forwarded_response:
-                return CreateResponsesUseCaseSuccess(data=forwarded_response.response.data, headers=forwarded_response.headers)
+            case ForwardedStream() as forwarded_stream:
+                return CreateResponsesStreamUseCaseSuccess(chunks=forwarded_stream.chunks, headers=forwarded_stream.headers)
             case error:
                 return error
