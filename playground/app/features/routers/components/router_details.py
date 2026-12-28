@@ -10,7 +10,7 @@ from app.core.variables import (
     TEXT_SIZE_MEDIUM,
 )
 from app.features.routers.components.forms import router_settings_form_fields
-from app.features.routers.components.provider_forms import is_provider_disabled, new_provider_form_fields, provider_edit_form_fields
+from app.features.routers.components.provider_forms import is_provider_closed, new_provider_form_fields, provider_edit_form_fields
 from app.features.routers.models import Provider
 from app.features.routers.providers_state import RouterProvidersState
 from app.features.routers.router_page_state import RouterPageState
@@ -54,12 +54,6 @@ def router_capabilities() -> rx.Component:
     )
 
 
-def _qos_limit_summary(provider: Provider) -> rx.Var[str]:
-    # the field holds "" once cleared in the form, and 0 closes the provider
-    qos_limit = provider.qos_limit.to(str)
-    return rx.cond((provider.qos_limit == None) | (qos_limit == ""), "no limit", rx.cond(qos_limit == "0", "closed", qos_limit))  # noqa: E711
-
-
 def provider_row(provider: Provider) -> rx.Component:
     """A provider of the router, an accordion item: opened, it shows its fields, and the refusals of the last save."""
     return rx.accordion.item(
@@ -69,7 +63,7 @@ def provider_row(provider: Provider) -> rx.Component:
                     rx.text(provider.model_name, size=TEXT_SIZE_MEDIUM, weight="bold", color=rx.color("mauve", 12)),
                     rx.badge("ID " + provider.id.to(str), variant="soft", color_scheme="blue"),
                     rx.badge(provider.type, variant="soft", color_scheme="gray"),
-                    rx.cond(is_provider_disabled(provider), rx.badge("Disabled", variant="soft", color_scheme="red")),
+                    rx.cond(is_provider_closed(provider), rx.badge("Closed", variant="soft", color_scheme="red")),
                     rx.cond(RouterPageState.unsaved_provider_ids.contains(provider.id), rx.badge("Unsaved", variant="soft", color_scheme="orange")),
                     rx.cond(
                         (provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")
@@ -78,12 +72,7 @@ def provider_row(provider: Provider) -> rx.Component:
                     align="center",
                 ),
                 rx.text(
-                    rx.cond(provider.url, provider.url, "No url")
-                    + " • QoS: "
-                    + _qos_limit_summary(provider)
-                    + " • Timeout: "
-                    + provider.timeout.to(str)
-                    + " s",
+                    rx.cond(provider.url, provider.url, "No url"),
                     size=TEXT_SIZE_LABEL,
                     color=rx.color("mauve", 9),
                 ),
@@ -124,7 +113,7 @@ def new_provider_row(provider: Provider, index: int) -> rx.Component:
         rx.hstack(
             rx.text(rx.cond(provider.model_name, provider.model_name, "New provider"), size=TEXT_SIZE_MEDIUM, weight="bold"),
             rx.badge("New", variant="soft", color_scheme="green"),
-            rx.cond(is_provider_disabled(provider), rx.badge("Disabled", variant="soft", color_scheme="red")),
+            rx.cond(is_provider_closed(provider), rx.badge("Closed", variant="soft", color_scheme="red")),
             rx.cond((provider.errors.length() > 0) | (provider.field_errors.length() > 0), rx.badge("Refused", variant="soft", color_scheme="red")),
             rx.spacer(),
             icon_button("x", "Remove", on_click=RouterPageState.remove_new_provider(index)),

@@ -9,7 +9,7 @@ from app.features.routers.router_page_state import RouterPageState
 from app.shared.components.forms import entity_form_checkbox_field, entity_form_input_field, entity_form_select_field
 
 
-def is_provider_disabled(provider: Provider) -> rx.Var[bool]:
+def is_provider_closed(provider: Provider) -> rx.Var[bool]:
     # a number as loaded from the API, a string once edited in the form: `.to(str)` casts the type, not the value
     return (provider.qos_limit == 0) | (provider.qos_limit.to(str) == "0")
 
@@ -27,7 +27,7 @@ def _qos_limit_field(provider: Provider, on_change: Callable) -> rx.Component:
             type="number",
             min=0,
         ),
-        rx.cond(is_provider_disabled(provider), rx.text("Provider disabled.", size=TEXT_SIZE_LABEL, color=rx.color("red", 11), font_style="italic")),
+        rx.cond(is_provider_closed(provider), rx.text("Provider closed.", size=TEXT_SIZE_LABEL, color=rx.color("red", 11), font_style="italic")),
         spacing=SPACING_TINY,
         width="100%",
     )
