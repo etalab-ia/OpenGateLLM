@@ -1,6 +1,6 @@
 import pytest
 
-from api.domain.authorization.entities import AuthorizationObject, PlatformRelation
+from api.domain.authorization.entities import AuthorizationObject, PlatformRelation, RelationTuple
 from api.infrastructure.openfga import OpenFgaBootstrapAuthorization
 
 USER_ID = 1
@@ -27,3 +27,20 @@ async def test_should_not_raise_when_granting_a_user_who_is_already_platform_adm
 
     # Assert
     assert await authorization_client.check(AuthorizationObject.user(platform_admin_id), PlatformRelation.ADMIN, AuthorizationObject.platform())
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_return_only_the_admins_ordered_by_id_when_getting_platform_admin_ids(bootstrap_authorization, authorization_client):
+    # Arrange
+    platform = AuthorizationObject.platform()
+    await authorization_client.write_relation(RelationTuple(subject=AuthorizationObject.user(10), relation=PlatformRelation.ADMIN, object=platform))
+    await authorization_client.write_relation(RelationTuple(subject=AuthorizationObject.user(9), relation=PlatformRelation.ADMIN, object=platform))
+    await authorization_client.write_relation(
+        RelationTuple(subject=AuthorizationObject.user(1), relation=PlatformRelation.CAN_READ_USER, object=platform)
+    )
+
+    # Act
+    result = await bootstrap_authorization.get_platform_admin_ids()
+
+    # Assert
+    assert result == [9, 10]
