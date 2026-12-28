@@ -62,7 +62,7 @@ class TestCreateResponses:
             providers=1,
             providers__type=ProviderType.VLLM,
             providers__url=DEFAULT_PROVIDER_URL,
-            providers__model_hosting_zone=HostingZone.FRA,  # pin to an ecologits-resolvable zone (chat always has completion tokens)
+            providers__model_hosting_zone=HostingZone.FRA,  # pin to an ecologits-resolvable zone
             **overrides,
         )
         await db_session.flush()
