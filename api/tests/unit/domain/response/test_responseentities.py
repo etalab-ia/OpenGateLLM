@@ -88,7 +88,7 @@ class TestCreateResponsesBodyPrompts:
         # Assert
         assert prompts == ["hello", "sunny"]
 
-    def test_should_return_only_the_message_texts_when_the_input_mixes_messages_and_function_calls(self):
+    def test_should_return_the_message_texts_and_the_tool_results_when_the_input_mixes_messages_and_function_calls(self):
         # Arrange
         body = _body(
             input=[
@@ -103,7 +103,7 @@ class TestCreateResponsesBodyPrompts:
         prompts = body.get_prompts()
 
         # Assert
-        assert prompts == ["what is the weather?", "and tomorrow?"]
+        assert prompts == ["what is the weather?", "sunny", "and tomorrow?"]
 
     def test_should_put_the_instructions_first_when_provided(self):
         # Act
