@@ -67,7 +67,8 @@ async def create_responses(
     match result:
         case CreateResponsesUseCaseSuccess(data=data, headers=headers):
             response = ResponsesResponse.model_validate(data, from_attributes=True)
-            return JSONResponse(content=response.model_dump(mode="json"), status_code=200, headers=headers)
+            content = response.model_dump(mode="json", by_alias=True, exclude_unset=True)
+            return JSONResponse(content=content, status_code=200, headers=headers)
         case NoAvailableProviderError(retry_after=retry_after):
             raise ModelIsTooBusyExceptionHTTPException(retry_after=retry_after)
         case ProviderAdapterValidationRequestError(errors=errors):

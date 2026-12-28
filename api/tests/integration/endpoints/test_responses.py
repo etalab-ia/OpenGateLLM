@@ -113,6 +113,24 @@ class TestCreateResponses:
         assert "cost" in usage
         assert "impacts" in usage
 
+    @respx.mock
+    async def test_should_return_the_output_items_as_the_provider_sent_them(self, client: AsyncClient, db_session):
+        # Arrange
+        admin_key = await create_key(db_session, name="admin_responses_output_key", user=self.router_owner)
+        await self._create_router(db_session)
+        output = [
+            {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "abc"},
+            {"id": "fc_1", "type": "function_call", "call_id": "1", "name": "get_weather", "arguments": "{}", "status": "completed"},
+        ]
+        mock_responses_responses(respx_mock=respx, provider_type=ProviderType.VLLM, body=VllmResponsesResponseFactory(output=output), status_code=200)
+
+        # Act
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body())
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert response.json()["output"] == output
+
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
         [
