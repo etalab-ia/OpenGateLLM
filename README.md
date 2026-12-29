@@ -71,7 +71,7 @@
 | api/domain/auth/\_authssosessionvalidator.py                                                                    |        6 |        1 |        0 |        0 |     83.33% |        12 |
 | api/domain/auth/errors.py                                                                                       |       10 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/authorization/\_authorizationclient.py                                                               |       21 |        6 |        0 |        0 |     71.43% |9, 13, 17, 21, 25, 29 |
-| api/domain/authorization/entities.py                                                                            |       71 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/authorization/entities.py                                                                            |       73 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/chat/entities.py                                                                                     |       91 |        3 |       28 |        3 |     94.96% |22, 26, 76 |
 | api/domain/embeddings/entities.py                                                                               |       38 |        0 |       12 |        0 |    100.00% |           |
 | api/domain/key/\_keyencoder.py                                                                                  |       11 |        2 |        0 |        0 |     81.82% |    12, 16 |
@@ -122,10 +122,10 @@
 | api/domain/usage/entities.py                                                                                    |       48 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/user/\_authenticateduserquery.py                                                                     |       10 |        2 |        0 |        0 |     80.00% |    10, 14 |
 | api/domain/user/\_bootstrapauthorization.py                                                                     |        5 |        1 |        0 |        0 |     80.00% |         7 |
-| api/domain/user/\_userauthorization.py                                                                          |       23 |        7 |        0 |        0 |     69.57% |7, 11, 15, 19, 23, 27, 31 |
+| api/domain/user/\_userauthorization.py                                                                          |       36 |       11 |        0 |        0 |     69.44% |9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49 |
 | api/domain/user/\_userpasswordencoder.py                                                                        |        8 |        2 |        0 |        0 |     75.00% |     7, 11 |
 | api/domain/user/\_userrepository.py                                                                             |       37 |        9 |        0 |        0 |     75.68% |29, 33, 37, 41, 57, 63, 67, 71, 75 |
-| api/domain/user/entities.py                                                                                     |       22 |        0 |        0 |        0 |    100.00% |           |
+| api/domain/user/entities.py                                                                                     |       53 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/user/errors.py                                                                                       |       36 |        0 |        0 |        0 |    100.00% |           |
 | api/domain/user/views.py                                                                                        |       23 |        0 |        4 |        0 |    100.00% |           |
 | api/infrastructure/bcrypt/\_bcryptuserpasswordencoder.py                                                        |        7 |        0 |        0 |        0 |    100.00% |           |
@@ -240,7 +240,7 @@
 | api/infrastructure/openfga/\_openfgaproviderauthorization.py                                                    |        9 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgaroleauthorization.py                                                        |       26 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/openfga/\_openfgarouterauthorization.py                                                      |       26 |        0 |        0 |        0 |    100.00% |           |
-| api/infrastructure/openfga/\_openfgauserauthorization.py                                                        |       41 |        0 |        0 |        0 |    100.00% |           |
+| api/infrastructure/openfga/\_openfgauserauthorization.py                                                        |       69 |        0 |        2 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_autocommitsession.py                                                              |       30 |        6 |        0 |        0 |     80.00% |19-22, 25-28 |
 | api/infrastructure/postgres/\_pagination.py                                                                     |        6 |        0 |        0 |        0 |    100.00% |           |
 | api/infrastructure/postgres/\_postgresauthenticateduserquery.py                                                 |       41 |        0 |        4 |        0 |    100.00% |           |
@@ -343,7 +343,7 @@
 | api/use\_cases/services/\_requestadmitter.py                                                                    |       61 |        0 |       18 |        0 |    100.00% |           |
 | api/use\_cases/services/\_usagebiller.py                                                                        |       44 |        0 |        8 |        1 |     98.08% | 62-\>exit |
 | api/use\_cases/usage/\_getusagesusecase.py                                                                      |       17 |        0 |        0 |        0 |    100.00% |           |
-| **TOTAL**                                                                                                       | **11139** |  **592** | **2192** |  **266** | **93.02%** |           |
+| **TOTAL**                                                                                                       | **11213** |  **596** | **2194** |  **266** | **93.03%** |           |
 
 
 ## Setup coverage badge
