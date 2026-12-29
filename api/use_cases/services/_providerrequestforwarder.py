@@ -51,7 +51,6 @@ class ForwardedStream:
 class ProviderStreamReader(Protocol):
     """What the forwarder needs from the reader of one endpoint's stream: the domain keeps the wire format."""
 
-    delivered_completions: list[str]
     provider_usage: Usage | None
     provider_error: str | None
     """An error the provider reported inside a well-formed stream; relayed to the client, recorded on the trace."""
@@ -62,6 +61,9 @@ class ProviderStreamReader(Protocol):
 
     @property
     def has_delivered_chunks(self) -> bool: ...
+
+    @property
+    def delivered_completions(self) -> list[str]: ...
 
     def read(self, line: str) -> str | None: ...
 

@@ -191,7 +191,7 @@ class ResponsesStreamReader(BaseModel):
 
     model: str
     request_id: str
-    delivered_completions: list[str] = []
+    delivered_deltas: list[str] = []
     last_delivered_chunk: dict | None = None
     last_response: dict | None = None
     terminal_chunk: dict | None = None
@@ -203,6 +203,11 @@ class ResponsesStreamReader(BaseModel):
     @property
     def has_delivered_chunks(self) -> bool:
         return self.last_delivered_chunk is not None
+
+    @property
+    def delivered_completions(self) -> list[str]:
+        """The deltas as one text: the tokenizer separates the texts it is given, which would add a token to almost every delta."""
+        return ["".join(self.delivered_deltas)] if self.delivered_deltas else []
 
     def read(self, line: str) -> str | None:
         """The line to relay, rewritten under the router name, or None when it must not reach the client."""
@@ -240,7 +245,7 @@ class ResponsesStreamReader(BaseModel):
             return None
 
         if isinstance(delta := chunk.get("delta"), str) and delta:
-            self.delivered_completions.append(delta)
+            self.delivered_deltas.append(delta)
             if self.first_token_at is None:
                 self.first_token_at = datetime.now(tz=UTC)
 

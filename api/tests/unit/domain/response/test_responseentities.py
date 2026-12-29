@@ -415,7 +415,7 @@ class TestResponsesStreamReader:
         _read_all(reader, responses_stream_lines(deltas=("Bon", "jour", " !")))
 
         # Assert
-        assert reader.delivered_completions == ["Bon", "jour", " !"]
+        assert reader.delivered_completions == ["Bonjour !"]
         assert reader.has_delivered_chunks
 
     def test_should_not_count_an_empty_stream_as_delivered(self):
