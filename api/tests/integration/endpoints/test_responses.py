@@ -1,6 +1,8 @@
+import json
 from unittest.mock import MagicMock, create_autospec
 
 from httpx import AsyncClient
+from openai import AsyncOpenAI
 import pytest
 import pytest_asyncio
 import respx
@@ -30,6 +32,12 @@ from api.use_cases.responses._createresponsesusecase import CreateResponsesUseCa
 URL = f"/v1{EndpointRoute.RESPONSES}"
 
 DEFAULT_MODEL_NAME = "responses-router"
+WEATHER_TOOL = {
+    "type": "function",
+    "name": "get_weather",
+    "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+    "strict": False,
+}
 SAMPLE_VALIDATION_ERRORS = [{"type": "missing", "loc": ["input"], "msg": "Field required", "input": {}}]
 
 
@@ -132,6 +140,66 @@ class TestCreateResponses:
         # Assert
         assert response.status_code == 200, response.text
         assert response.json()["output"] == output
+
+    @respx.mock
+    async def test_should_let_the_openai_sdk_complete_a_function_call(self, client: AsyncClient, db_session):
+        # Arrange
+        admin_key = await create_key(db_session, name="admin_responses_function_call_key", user=self.router_owner)
+        await self._create_router(db_session)
+        openai_client = AsyncOpenAI(base_url="http://test/v1", api_key=admin_key.value, http_client=client, max_retries=0)
+        call_items = [
+            {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "abc"},
+            {"id": "fc_1", "type": "function_call", "call_id": "call_1", "name": "get_weather", "arguments": '{"city": "Paris"}'},
+        ]
+        answer = {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "status": "completed",
+            "content": [{"type": "output_text", "text": "It is sunny in Paris.", "annotations": []}],
+        }
+        question = {"role": "user", "content": "What is the weather in Paris?"}
+
+        # Act: the model calls the function, then answers with its result
+        call_route = mock_responses_responses(
+            respx_mock=respx, provider_type=ProviderType.VLLM, body=VllmResponsesResponseFactory(output=call_items), status_code=200
+        )
+        call_response = await openai_client.responses.create(model=DEFAULT_MODEL_NAME, input=[question], tools=[WEATHER_TOOL])
+        call_payload = json.loads(call_route.calls.last.request.content)
+        function_call = call_response.output[1]
+        tool_result = {"type": "function_call_output", "call_id": function_call.call_id, "output": "sunny"}
+        answer_route = mock_responses_responses(
+            respx_mock=respx, provider_type=ProviderType.VLLM, body=VllmResponsesResponseFactory(output=[answer]), status_code=200
+        )
+        answer_response = await openai_client.responses.create(
+            model=DEFAULT_MODEL_NAME, input=[question, *call_response.output, tool_result], tools=[WEATHER_TOOL]
+        )
+        answer_payload = json.loads(answer_route.calls.last.request.content)
+
+        # Assert
+        assert call_payload["tools"] == [WEATHER_TOOL]
+        assert (function_call.name, json.loads(function_call.arguments)) == ("get_weather", {"city": "Paris"})
+        assert answer_payload["input"] == [question, *call_items, tool_result], "the provider gets its own items back, unchanged"
+        assert answer_response.output_text == "It is sunny in Paris."
+
+    @respx.mock
+    async def test_should_relay_the_items_and_tools_of_a_type_the_sdk_does_not_know(self, client: AsyncClient, db_session):
+        # Arrange
+        admin_key = await create_key(db_session, name="admin_responses_unknown_type_key", user=self.router_owner)
+        await self._create_router(db_session)
+        output = [{"id": "new_1", "type": "brand_new_call", "status": "completed", "result": {"value": 1}}]
+        tools = [{"type": "brand_new_tool", "option": True}]
+        body = VllmResponsesResponseFactory(output=output, tools=tools)
+        mock_responses_responses(respx_mock=respx, provider_type=ProviderType.VLLM, body=body, status_code=200)
+
+        # Act
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(tools=tools))
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert response.json()["output"] == output
+        assert response.json()["tools"] == tools
+        assert response.json()["usage"]["output_tokens"] == 56
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",
