@@ -36,14 +36,10 @@ scrape_configs:
 
 An administrator key opens every admin route of the API, not only `/metrics`. Scrape with a dedicated monitoring user instead, which holds `can_read_metrics` and nothing else:
 
-1. Create a user who is not an administrator, and a key for this user that does not expire, so that the scrape does not stop at its expiration.
-2. Grant the user `can_read_metrics` in OpenFGA with the [OpenFGA CLI](https://openfga.dev/docs/getting-started/cli), `<user id>` being the user's id and `<store id>` the id of the store named in the `openfga` section of your configuration file:
+1. Create the user with `POST /v1/admin/users`, setting `is_admin` to `false` and `permissions` to `["can_read_metrics"]`. For an existing user, set these two fields with `PATCH /v1/admin/users/{user_id}`, which replaces the whole user: send its other fields too.
+2. Create a key for this user with `POST /v1/admin/keys`, without `expires`, so that the scrape does not stop at its expiration.
 
-   ```bash
-   fga tuple write --api-url <openfga url> --api-token <openfga api token> --store-id <store id> user:<user id> can_read_metrics platform:api
-   ```
-
-The key then reads `/metrics` and is refused (403) on every admin route. To stop the scrape, revoke the key or delete the user: deleting the user removes the permission too.
+The key then reads `/metrics` and is refused (403) on every admin route. To stop the scrape, delete the key, remove the permission from the user, or delete the user.
 
 ## List of metrics
 
