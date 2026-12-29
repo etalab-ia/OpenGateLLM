@@ -11,7 +11,6 @@ _MATCHING_IDENTITY = {
     "sub": "oidc-subject",
     "claims": {"name": "Test User"},
     "organization_id": 1,
-    "role_id": 10,
     "plan_id": 20,
 }
 
@@ -56,7 +55,6 @@ class TestUserNeedToUpdate:
             sub=_MATCHING_IDENTITY["sub"],
             claims=_MATCHING_IDENTITY["claims"],
             organization_id=_MATCHING_IDENTITY["organization_id"],
-            role_id=_MATCHING_IDENTITY["role_id"],
             plan_id=_MATCHING_IDENTITY["plan_id"],
         )
 
@@ -72,7 +70,6 @@ class TestUserNeedToUpdate:
             ("sub", "other-subject"),
             ("claims", {"other": True}),
             ("organization_id", 99),
-            ("role_id", 99),
             ("plan_id", 99),
         ],
     )
@@ -85,7 +82,6 @@ class TestUserNeedToUpdate:
             sub=_MATCHING_IDENTITY["sub"],
             claims=_MATCHING_IDENTITY["claims"],
             organization_id=_MATCHING_IDENTITY["organization_id"],
-            role_id=_MATCHING_IDENTITY["role_id"],
             plan_id=_MATCHING_IDENTITY["plan_id"],
         )
         identity = {**_MATCHING_IDENTITY, field: value}

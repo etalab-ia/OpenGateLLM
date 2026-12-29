@@ -36,9 +36,10 @@ You can use the [oauth2-proxy documentation](https://oauth2-proxy.github.io/oaut
 
 By default, every user authenticated by the identity provider can access the Playground. No extra email, organization, or role filters are applied.
 
-New users are created on first SSO login with the default role, organization and plan from the [configuration file](/configuration/configuration_file/#settings) (`auth_sso_default_role_id`, `auth_sso_default_organization_id`, `auth_sso_default_plan_id`). Like the role, the plan is synced on every login: a plan an administrator set on an SSO user is replaced by `auth_sso_default_plan_id` at their next login. To pick the plan from the claims, override `get_plan_id` (see [Custom access policy](#custom-access-policy)).
+New users are created on first SSO login with the default organization and plan from the [configuration file](/configuration/configuration_file/#settings) (`auth_sso_default_organization_id`, `auth_sso_default_plan_id`). The plan is synced on every login: a plan an administrator set on an SSO user is replaced by `auth_sso_default_plan_id` at their next login. To pick the plan from the claims, override `get_plan_id` (see [Custom access policy](#custom-access-policy)).
+They have no administration right: see [Administration rights](#administration-rights) to give some of them rights from their claims.
 `auth_sso_default_organization_id` must point at an existing organization — every user belongs to one, see the [organizations documentation](/features/users_management/organizations/).
-`auth_sso_default_plan_id` must point at an existing plan. It is required with `auth_login_type: oidc`: when you upgrade a deployment that uses SSO, add it to the configuration file before you start the new release, or the API will not start. The upgrade creates one plan per existing role, with the role's name, so you can pick the plan named after `auth_sso_default_role_id`.
+`auth_sso_default_plan_id` must point at an existing plan. It is required with `auth_login_type: oidc`: when you upgrade a deployment that uses SSO, add it to the configuration file before you start the new release, or the API will not start. The upgrade creates one plan per existing role, with the role's name, so you can pick the plan named after the role your SSO users had.
 
 On each login, the API also keeps the local user in sync with the identity provider:
 
@@ -50,7 +51,7 @@ On each login, the API also keeps the local user in sync with the identity provi
 
 ### Custom access policy
 
-SSO access, user name, organization, role, and plan resolution are handled by the API use case behind `POST /v1/auth/sso/login`: [*AuthSsoLoginUseCase*](https://github.com/etalab-ia/OpenGateLLM/blob/main/api/use_cases/auth/_authssologinusecase.py).
+SSO access, user name, administration rights, organization, and plan resolution are handled by the API use case behind `POST /v1/auth/sso/login`: [*AuthSsoLoginUseCase*](https://github.com/etalab-ia/OpenGateLLM/blob/main/api/use_cases/auth/_authssologinusecase.py).
 
 To customize this behavior, override the use case file in the API container and mount your customized file over the built-in use case path.
 
@@ -65,6 +66,37 @@ services:
 <Aside type="caution">
 You must keep the same module layout and class name `AuthSsoLoginUseCase` so dependency injection continues to load it.
 Your `__init__` must accept every argument of the built-in one: dependency injection passes them all.
+</Aside>
+
+### Administration rights
+
+Two hooks of `AuthSsoLoginUseCase` decide the [administration rights](/features/users_management/users/) of an SSO user from their claims:
+
+| Hook | Returns | Default |
+|------|---------|---------|
+| `get_is_admin(claims)` | `bool`: whether the user is a platform admin | `False` |
+| `get_permissions(claims)` | `list[PlatformPermission]`: the [platform permissions](/features/users_management/users/#platform-permissions) of the user, ignored when they are admin | `[]` |
+
+For example, to give rights from a `groups` claim, change these two methods in your customized file. `PlatformPermission` is imported from `api.domain.user.entities`:
+
+```python
+async def get_is_admin(self, claims: dict[str, Any]) -> bool:
+    return "opengatellm-admins" in claims.get("groups", [])
+
+async def get_permissions(self, claims: dict[str, Any]) -> list[PlatformPermission]:
+    if "support" in claims.get("groups", []):
+        return [PlatformPermission.CAN_READ_USER]
+    return []
+```
+
+<Aside type="caution" title="Each SSO login replaces the rights of the user">
+At every login, the user gets exactly the rights the hooks return. Rights set with `/v1/admin/users` or in the Playground are lost at the next SSO login, including those of an existing account linked by email. With the default hooks, an admin who logs in through SSO is no longer admin.
+
+If no admin is left, restart the API: it grants admin to the `auth_bootsrap_admin_username` account again.
+</Aside>
+
+<Aside type="caution" title="Upgrading from get_role_id">
+The `get_role_id` hook and the `auth_sso_default_role_id` setting were removed, and SSO login no longer assigns a role. If your customized file implements `get_role_id`, replace it with `get_is_admin` and `get_permissions` before you start the new release. In its `__init__`, remove `role_repository` and `auth_sso_default_role_id`, and add `user_authorization`. If it also copies `execute()`, copy the new version. A leftover `auth_sso_default_role_id` in the configuration file is ignored.
 </Aside>
 
 ## How it works
@@ -152,8 +184,9 @@ After session validation and access checks, the API resolves the OpenGateLLM use
 sequenceDiagram
     participant UC as AuthSsoLoginUseCase
     participant Users as UserRepository
+    participant Auth as UserAuthorization
 
-    UC->>UC: Resolve name, organization_id, role_id, plan_id from claims
+    UC->>UC: Resolve name, organization_id, is_admin, permissions, plan_id from claims
     UC->>Users: get_user_by_iss_and_sub(iss, sub)
     alt User found by iss + sub
         Users-->>UC: User
@@ -163,7 +196,7 @@ sequenceDiagram
             Users-->>UC: User
             Note over UC: Existing account (password or another SSO).<br/>iss/sub will be linked on update.
         else User not found
-            UC->>Users: create_user(email, name, org, role, plan, iss, sub, claims)
+            UC->>Users: create_user(email, name, org, plan, iss, sub, claims)
             alt Created
                 Users-->>UC: User
             else Error
@@ -171,9 +204,14 @@ sequenceDiagram
             end
         end
     end
-    opt Attributes changed (email, name, org, role, plan, iss, sub, claims)
+    opt Attributes changed (email, name, org, plan, iss, sub, claims)
         UC->>Users: update_user(...)
         Users-->>UC: User
+    end
+    UC->>Auth: get_platform_access(user_id)
+    Auth-->>UC: PlatformAccess
+    opt Rights differ from is_admin and permissions
+        UC->>Auth: change_platform_access(user_id, access)
     end
     UC->>UC: Upsert playground API key (expires at token exp)
 ```
