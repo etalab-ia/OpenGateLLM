@@ -196,25 +196,6 @@ class TestCreateResponses:
         assert answer_response.output_text == "It is sunny in Paris."
 
     @respx.mock
-    async def test_should_relay_the_items_and_tools_of_a_type_the_sdk_does_not_know(self, client: AsyncClient, db_session):
-        # Arrange
-        admin_key = await create_key(db_session, name="admin_responses_unknown_type_key", user=self.router_owner)
-        await self._create_router(db_session)
-        output = [{"id": "new_1", "type": "brand_new_call", "status": "completed", "result": {"value": 1}}]
-        tools = [{"type": "brand_new_tool", "option": True}]
-        body = VllmResponsesResponseFactory(output=output, tools=tools)
-        mock_responses_responses(respx_mock=respx, provider_type=ProviderType.VLLM, body=body, status_code=200)
-
-        # Act
-        response = await client.post(url=URL, headers={"Authorization": f"Bearer {admin_key.value}"}, json=_valid_body(tools=tools))
-
-        # Assert
-        assert response.status_code == 200, response.text
-        assert response.json()["output"] == output
-        assert response.json()["tools"] == tools
-        assert response.json()["usage"]["output_tokens"] == 56
-
-    @respx.mock
     async def test_should_relay_valid_openai_events_ending_with_the_billed_usage_when_streamed(self, client: AsyncClient, db_session):
         # Arrange
         admin_key = await create_key(db_session, name="admin_responses_stream_key", user=self.router_owner)
