@@ -191,6 +191,14 @@ class UsersState(EntityState):
     # Create entity
     ############################################################
     entity_to_create: User = User()
+    is_create_entity_dialog_open: bool = False
+
+    @rx.event
+    def handle_create_entity_dialog_change(self, is_open: bool):
+        """Handle create dialog open/close state change; it opens on an empty form."""
+        self.is_create_entity_dialog_open = is_open
+        if is_open:
+            self.entity_to_create = User()
 
     @rx.event
     def set_new_entity_attribut(self, attribute: str, value: str | bool | None):
@@ -269,6 +277,8 @@ class UsersState(EntityState):
                     timeout=self.opengatellm_timeout,
                 )
                 response.raise_for_status()
+
+                self.is_create_entity_dialog_open = False
 
                 yield rx.toast.success("User created successfully", position="bottom-right")
                 async for event in self.load_entities():

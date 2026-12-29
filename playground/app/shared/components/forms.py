@@ -173,70 +173,63 @@ def entity_form_checkbox_field(
     )
 
 
-def _field_label(label: str, tooltip: str | None) -> rx.Component:
-    text = rx.text(label, size=TEXT_SIZE_LABEL, weight="bold")
-    if tooltip is None:
-        return text
-    return rx.hstack(
-        text,
-        rx.tooltip(rx.icon("info", size=ICON_SIZE_TINY, color=rx.color("mauve", 10)), content=tooltip),
-        spacing=SPACING_TINY,
-        align="center",
-    )
-
-
-def entity_form_switch_field(
-    label: str,
-    value: Any,
-    on_change: Callable | None = None,
-    tooltip: str | None = None,
-    **kwargs: Any,
-) -> rx.Component:
-    return rx.vstack(
-        _field_label(label, tooltip),
-        rx.switch(checked=value, on_change=on_change, **kwargs),
-        spacing=SPACING_TINY,
-        width="100%",
-    )
-
-
-def entity_form_multi_select_field(
-    label: str,
-    items: list[str],
+def entity_form_permissions_field(
+    groups: dict[str, dict[str, str]],
     values: Any,
+    is_admin: Any,
     on_item_change: Callable,
+    on_admin_change: Callable,
     tooltip: str | None = None,
+    admin_tooltip: str | None = None,
     disabled: Any = False,
 ) -> rx.Component:
-    """Select several items: `on_item_change` receives the item and whether it is now selected."""
+    """An admin checkbox above one checkbox per permission, grouped under a title: `groups` maps each title to its permissions by label.
+
+    `on_item_change` receives the permission and whether it is now granted.
+    An admin holds every permission, so their boxes are shown checked and locked; `values` is left untouched.
+    """
     return rx.vstack(
-        _field_label(label, tooltip),
-        rx.popover.root(
-            rx.popover.trigger(
-                rx.button(
-                    values.length().to(str) + " selected",
-                    rx.spacer(),
-                    rx.icon("chevron-down", size=ICON_SIZE_TINY),
-                    variant="surface",
-                    color_scheme="gray",
-                    disabled=disabled,
-                    width="100%",
-                ),
+        rx.hstack(
+            rx.heading("Platform permissions", size=HEADING_SIZE_FORM),
+            rx.cond(
+                bool(tooltip),
+                rx.tooltip(rx.icon("info", size=ICON_SIZE_TINY, color=rx.color("mauve", 10)), content=tooltip),
             ),
-            rx.popover.content(
-                rx.vstack(
-                    *[
-                        rx.checkbox(item, checked=values.contains(item), on_change=lambda checked, item=item: on_item_change(item, checked))
-                        for item in items
-                    ],
-                    spacing=SPACING_TINY,
-                ),
-                max_height="20rem",
-                overflow_y="auto",
-            ),
+            spacing=SPACING_TINY,
+            align="center",
         ),
-        spacing=SPACING_TINY,
+        rx.divider(),
+        # a card without its background and border, so that the box lines up with those of the cards below
+        rx.card(
+            entity_form_checkbox_field(label="Admin", value=is_admin, on_change=on_admin_change, tooltip=admin_tooltip, disabled=disabled),
+            style={"&::before, &::after": {"display": "none"}},
+        ),
+        rx.grid(
+            *[
+                rx.card(
+                    rx.vstack(
+                        rx.text(title, size=TEXT_SIZE_LABEL, weight="bold"),
+                        *[
+                            rx.checkbox(
+                                label,
+                                checked=is_admin | values.contains(permission),
+                                on_change=lambda checked, permission=permission: on_item_change(permission, checked),
+                                disabled=is_admin | disabled,
+                            )
+                            for label, permission in permissions.items()
+                        ],
+                        spacing=SPACING_TINY,
+                    )
+                )
+                for title, permissions in groups.items()
+            ],
+            columns="3",
+            spacing=SPACING_MEDIUM,
+            width="100%",
+        ),
+        spacing=SPACING_MEDIUM,
         width="100%",
+        grid_column="1 / -1",
     )
 
 

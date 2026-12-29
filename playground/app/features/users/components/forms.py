@@ -6,11 +6,9 @@ from app.core.variables import (
 from app.features.users.models import PLATFORM_PERMISSIONS
 from app.features.users.state import UsersState
 from app.shared.components.forms import (
-    entity_create_form,
     entity_form_input_field,
-    entity_form_multi_select_field,
+    entity_form_permissions_field,
     entity_form_select_field,
-    entity_form_switch_field,
 )
 
 ADMIN_TOOLTIP = "An admin holds every permission and is never rate limited."
@@ -73,20 +71,15 @@ def user_settings_form_fields() -> rx.Component:
             min=1,
             max=10,
         ),
-        entity_form_switch_field(
-            label="Admin",
-            value=UsersState.entity.is_admin,
-            on_change=lambda value: UsersState.set_edit_entity_attribut("is_admin", value),
-            tooltip=ADMIN_TOOLTIP,
-            disabled=UsersState.edit_entity_loading,
-        ),
-        entity_form_multi_select_field(
-            label="Permissions",
-            items=PLATFORM_PERMISSIONS,
+        entity_form_permissions_field(
+            groups=PLATFORM_PERMISSIONS,
             values=UsersState.entity.permissions,
+            is_admin=UsersState.entity.is_admin,
             on_item_change=UsersState.set_edit_entity_permission,
+            on_admin_change=lambda value: UsersState.set_edit_entity_attribut("is_admin", value),
             tooltip=PERMISSIONS_TOOLTIP,
-            disabled=UsersState.entity.is_admin | UsersState.edit_entity_loading,
+            admin_tooltip=ADMIN_TOOLTIP,
+            disabled=UsersState.edit_entity_loading,
         ),
         columns="2",
         spacing=SPACING_MEDIUM,
@@ -149,30 +142,16 @@ def user_create_form_fields() -> rx.Component:
             min=1,
             max=10,
         ),
-        entity_form_switch_field(
-            label="Admin",
-            value=UsersState.entity_to_create.is_admin,
-            on_change=lambda value: UsersState.set_new_entity_attribut("is_admin", value),
-            tooltip=ADMIN_TOOLTIP,
-        ),
-        entity_form_multi_select_field(
-            label="Permissions",
-            items=PLATFORM_PERMISSIONS,
+        entity_form_permissions_field(
+            groups=PLATFORM_PERMISSIONS,
             values=UsersState.entity_to_create.permissions,
+            is_admin=UsersState.entity_to_create.is_admin,
             on_item_change=UsersState.set_new_entity_permission,
+            on_admin_change=lambda value: UsersState.set_new_entity_attribut("is_admin", value),
             tooltip=PERMISSIONS_TOOLTIP,
-            disabled=UsersState.entity_to_create.is_admin,
+            admin_tooltip=ADMIN_TOOLTIP,
         ),
         columns="2",
         spacing=SPACING_MEDIUM,
         width="100%",
-    )
-
-
-def user_create_form() -> rx.Component:
-    """Form to create a new role."""
-    return entity_create_form(
-        state=UsersState,
-        title="Create new user",
-        fields=user_create_form_fields(),
     )

@@ -1,27 +1,45 @@
 from app.shared.models.entities import Entity
 
-# The values of PlatformPermission in the API.
-PLATFORM_PERMISSIONS: list[str] = [
-    "can_create_organization",
-    "can_read_organization",
-    "can_update_organization",
-    "can_delete_organization",
-    "can_read_project",
-    "can_delete_project",
-    "can_create_user",
-    "can_read_user",
-    "can_update_user",
-    "can_delete_user",
-    "can_create_router",
-    "can_read_router",
-    "can_update_router",
-    "can_delete_router",
-    "can_create_plan",
-    "can_read_plan",
-    "can_update_plan",
-    "can_delete_plan",
-    "can_read_metrics",
-]
+# The values of PlatformPermission in the API, by resource then by action.
+PLATFORM_PERMISSIONS: dict[str, dict[str, str]] = {
+    "Organizations": {
+        "Read": "can_read_organization",
+        "Update": "can_update_organization",
+        "Create": "can_create_organization",
+        "Delete": "can_delete_organization",
+    },
+    "Projects": {
+        "Read": "can_read_project",
+        "Update": "can_update_project",
+        "Delete": "can_delete_project",
+    },
+    "Project users": {
+        "Update": "can_update_project_user",
+        "Create": "can_create_project_user",
+        "Delete": "can_delete_project_user",
+    },
+    "Users": {
+        "Read": "can_read_user",
+        "Update": "can_update_user",
+        "Create": "can_create_user",
+        "Delete": "can_delete_user",
+    },
+    "Routers": {
+        "Read": "can_read_router",
+        "Update": "can_update_router",
+        "Create": "can_create_router",
+        "Delete": "can_delete_router",
+    },
+    "Plans": {
+        "Read": "can_read_plan",
+        "Update": "can_update_plan",
+        "Create": "can_create_plan",
+        "Delete": "can_delete_plan",
+    },
+    "Metrics": {
+        "Read": "can_read_metrics",
+    },
+}
 
 
 class User(Entity):
