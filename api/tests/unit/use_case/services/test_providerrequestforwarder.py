@@ -101,6 +101,9 @@ class StreamTestReader:
             return f"{self.request_id}/{self.model}/{line}"
         return line
 
+    def build_error_content(self, content: str) -> str:
+        return f"error:{content}"
+
     def build_usage_line(self, usage: Usage) -> str:
         return f"billed:{usage.prompt_tokens},{usage.completion_tokens}"
 

@@ -137,13 +137,29 @@ class ResponsesChunk:
             "tool_choice": "auto",
             "tools": [],
         }
-        sequence_number = last_chunk.get("sequence_number")
 
         return {
             "type": "response.incomplete",
-            "sequence_number": sequence_number + 1 if isinstance(sequence_number, int) else 0,
+            "sequence_number": ResponsesChunk.get_next_sequence_number(last_chunk=last_chunk),
             "response": {**fallback, **(last_response or {}), "status": "incomplete"},
         }
+
+    @staticmethod
+    def build_error_chunk(last_chunk: dict, message: str) -> dict:
+        """The event of a stream the gateway could not finish: without a `type`, the OpenAI SDK reads it as another event."""
+        return {
+            "type": "error",
+            "sequence_number": ResponsesChunk.get_next_sequence_number(last_chunk=last_chunk),
+            "code": "server_error",
+            "message": message,
+            "param": None,
+        }
+
+    @staticmethod
+    def get_next_sequence_number(last_chunk: dict) -> int:
+        sequence_number = last_chunk.get("sequence_number")
+
+        return sequence_number + 1 if isinstance(sequence_number, int) else 0
 
     @staticmethod
     def describe_error(event_type: str, error: dict) -> str:
@@ -229,6 +245,12 @@ class ResponsesStreamReader(BaseModel):
                 self.first_token_at = datetime.now(tz=UTC)
 
         return f"event: {event_type}\ndata: {json.dumps(chunk)}"
+
+    def build_error_content(self, content: str) -> str:
+        detail = (ResponsesChunk.parse_chunk(chunk=content) or {}).get("detail")
+        message = detail if isinstance(detail, str) else content
+
+        return json.dumps(ResponsesChunk.build_error_chunk(last_chunk=self.last_delivered_chunk or {}, message=message))
 
     def build_usage_line(self, usage: Usage) -> str:
         if self.terminal_chunk is not None and self.terminal_chunk["type"] == "error":
