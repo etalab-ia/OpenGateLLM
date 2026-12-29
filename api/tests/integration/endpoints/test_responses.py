@@ -214,6 +214,7 @@ class TestCreateResponses:
         assert response.json()["tools"] == tools
         assert response.json()["usage"]["output_tokens"] == 56
 
+    @respx.mock
     async def test_should_relay_valid_openai_events_ending_with_the_billed_usage_when_streamed(self, client: AsyncClient, db_session):
         # Arrange
         admin_key = await create_key(db_session, name="admin_responses_stream_key", user=self.router_owner)
