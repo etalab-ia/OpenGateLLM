@@ -127,6 +127,33 @@ async def test_should_hold_nothing_when_changing_to_no_access(user_authorization
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_should_hold_nothing_when_changing_admin_and_permissions_to_no_access(user_authorization, openfga_client):
+    # Arrange
+    await openfga_client.write_tuples(
+        [
+            ClientTuple(user=f"user:{NON_ADMIN_ID}", relation="admin", object="platform:api"),
+            ClientTuple(user=f"user:{NON_ADMIN_ID}", relation="can_read_user", object="platform:api"),
+            ClientTuple(user=f"user:{NON_ADMIN_ID}", relation="can_delete_organization", object="platform:api"),
+        ]
+    )
+
+    # Act
+    await user_authorization.change_platform_access(user_id=NON_ADMIN_ID, access=PlatformAccess())
+
+    # Assert
+    assert await read_platform_relations(openfga_client, NON_ADMIN_ID) == set()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_not_raise_when_changing_a_user_without_tuple_to_no_access(user_authorization, openfga_client):
+    # Act
+    await user_authorization.change_platform_access(user_id=NON_ADMIN_ID, access=PlatformAccess())
+
+    # Assert
+    assert await read_platform_relations(openfga_client, NON_ADMIN_ID) == set()
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_should_return_the_access_of_each_user_holding_a_tuple_when_getting_platform_accesses(
     user_authorization, openfga_client, platform_admin_id
 ):

@@ -4,6 +4,7 @@ import pytest
 
 from api.domain.organization import OrganizationAuthorization
 from api.domain.user import UserAuthorization, UserRepository
+from api.domain.user.entities import PlatformAccess
 from api.domain.user.errors import UserCannotDeleteUserError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.users import DeleteUserCommand, DeleteUserUseCase, DeleteUserUseCaseSuccess
@@ -55,7 +56,7 @@ class TestDeleteUserUseCase:
 
         mock_user_authorization.can_delete_user.assert_awaited_once_with(user_id=1, target_user_id=sample_user.id)
         mock_user_repository.delete_user.assert_awaited_once_with(user_id=sample_user.id)
-        mock_user_authorization.revoke_platform_admin.assert_awaited_once_with(user_id=sample_user.id)
+        mock_user_authorization.change_platform_access.assert_awaited_once_with(user_id=sample_user.id, access=PlatformAccess())
         mock_organization_authorization.remove_organization_user.assert_awaited_once_with(
             organization_id=sample_user.organization_id, user_id=sample_user.id
         )
@@ -75,7 +76,7 @@ class TestDeleteUserUseCase:
         assert result.user_id == 1
         mock_user_authorization.can_delete_user.assert_awaited_once_with(user_id=1, target_user_id=42)
         mock_user_repository.delete_user.assert_not_awaited()
-        mock_user_authorization.revoke_platform_admin.assert_not_awaited()
+        mock_user_authorization.change_platform_access.assert_not_awaited()
         mock_organization_authorization.remove_organization_user.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -92,7 +93,7 @@ class TestDeleteUserUseCase:
         assert isinstance(result, UserNotFoundError)
         assert result.id == 99
         mock_user_repository.delete_user.assert_awaited_once_with(user_id=99)
-        mock_user_authorization.revoke_platform_admin.assert_not_awaited()
+        mock_user_authorization.change_platform_access.assert_not_awaited()
         mock_organization_authorization.remove_organization_user.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -109,7 +110,7 @@ class TestDeleteUserUseCase:
         assert isinstance(result, UserHasRoutersError)
         assert result.id == 42
         mock_user_repository.delete_user.assert_awaited_once_with(user_id=42)
-        mock_user_authorization.revoke_platform_admin.assert_not_awaited()
+        mock_user_authorization.change_platform_access.assert_not_awaited()
         mock_organization_authorization.remove_organization_user.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -126,5 +127,5 @@ class TestDeleteUserUseCase:
         assert isinstance(result, UserHasProvidersError)
         assert result.id == 42
         mock_user_repository.delete_user.assert_awaited_once_with(user_id=42)
-        mock_user_authorization.revoke_platform_admin.assert_not_awaited()
+        mock_user_authorization.change_platform_access.assert_not_awaited()
         mock_organization_authorization.remove_organization_user.assert_not_awaited()
