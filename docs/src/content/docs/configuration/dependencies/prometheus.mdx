@@ -23,7 +23,7 @@ http://localhost:8000/metrics
 
 This endpoint returns metrics in Prometheus text-based exposition format, which can be scraped by your Prometheus server.
 
-The endpoint requires the API key of an admin user: it answers 401 without a key and 403 with the key of a user who is not an admin. Configure your Prometheus server to send the key:
+The endpoint requires the API key of a user who holds the `can_read_metrics` permission: it answers 401 without a key and 403 with the key of a user who does not hold it. Platform administrators hold it. Configure your Prometheus server to send the key:
 
 ```yaml
 scrape_configs:
@@ -32,9 +32,14 @@ scrape_configs:
       credentials: <api key>
 ```
 
-<Aside type="caution" title="Scrape key">
-This key opens every admin route of the API, not only `/metrics`. Create a dedicated admin user for the scrape, so that its key can be revoked on its own, and a key that does not expire, so that the scrape does not stop at its expiration.
-</Aside>
+### Monitoring user
+
+An administrator key opens every admin route of the API, not only `/metrics`. Scrape with a dedicated monitoring user instead, which holds `can_read_metrics` and nothing else:
+
+1. Create the user with `POST /v1/admin/users`, setting `is_admin` to `false` and `permissions` to `["can_read_metrics"]`. For an existing user, set these two fields with `PATCH /v1/admin/users/{user_id}`, which replaces the whole user: send its other fields too.
+2. Create a key for this user with `POST /v1/admin/keys`, without `expires`, so that the scrape does not stop at its expiration.
+
+The key then reads `/metrics` and is refused (403) on every admin route. To stop the scrape, delete the key, remove the permission from the user, or delete the user.
 
 ## List of metrics
 
