@@ -20,7 +20,6 @@ from api.domain.provider import (
     ProviderClient,
     ProviderRepository,
 )
-from api.domain.role import PermissionRepository, RoleAuthorization
 from api.domain.router import RouterAuthorization, RouterConcurrencyLimiter, RouterRateLimiter, RouterRepository, RouterWaitingQueue
 from api.domain.usage import UsageContext, UsageRepository
 from api.domain.user import AuthenticatedUserQuery, UserAuthorization, UserPasswordEncoder
@@ -39,7 +38,6 @@ from api.infrastructure.openfga import (
     OpenFgaMonitoringAuthorization,
     OpenFgaPlanAuthorization,
     OpenFgaProviderAuthorization,
-    OpenFgaRoleAuthorization,
     OpenFgaUserAuthorization,
 )
 from api.infrastructure.openfga._openfgaorganizationauthorization import OpenFgaOrganizationAuthorization
@@ -51,12 +49,10 @@ from api.infrastructure.postgres import (
     PostgresKeyRepository,
     PostgresModelQuery,
     PostgresOrganizationRepository,
-    PostgresPermissionRepository,
     PostgresPlanRepository,
     PostgresProjectRepository,
     PostgresProjectUserRepository,
     PostgresProviderRepository,
-    PostgresRolesRepository,
     PostgresRouterRepository,
     PostgresUsageRepository,
     PostgresUserRepository,
@@ -90,7 +86,6 @@ from api.use_cases.admin.providers import (
     UpdateProviderUseCase,
     UpdateRouterProvidersUseCase,
 )
-from api.use_cases.admin.roles import CreateRoleUseCase, DeleteRoleUseCase, GetOneRoleUseCase, GetRolesUseCase, UpdateRoleUseCase
 from api.use_cases.admin.routers import CreateRouterUseCase, DeleteRouterUseCase, GetOneRouterUseCase, GetRoutersUseCase, UpdateRouterUseCase
 from api.use_cases.admin.users import CreateUserUseCase, DeleteUserUseCase, GetOneUserUseCase, GetUsersUseCase, UpdateUserUseCase
 from api.use_cases.audio import CreateAudioTranscriptionsUseCase
@@ -248,10 +243,6 @@ def _get_plan_authorization(openfga_client: OpenFgaAuthorizationClient = Depends
     return OpenFgaPlanAuthorization(openfga_client=openfga_client)
 
 
-def _get_role_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> RoleAuthorization:
-    return OpenFgaRoleAuthorization(openfga_client=openfga_client)
-
-
 def _get_key_authorization(openfga_client: OpenFgaAuthorizationClient = Depends(_authorization_client)) -> KeyAuthorization:
     return OpenFgaKeyAuthorization(openfga_client=openfga_client)
 
@@ -292,16 +283,8 @@ def _plan_repository(session: AsyncSession) -> PostgresPlanRepository:
     return PostgresPlanRepository(postgres_session=session)
 
 
-def _role_repository(session: AsyncSession) -> PostgresRolesRepository:
-    return PostgresRolesRepository(postgres_session=session)
-
-
 def _router_repository(session: AsyncSession) -> PostgresRouterRepository:
     return PostgresRouterRepository(postgres_session=session)
-
-
-def _permission_repository(session: AsyncSession) -> PermissionRepository:
-    return PostgresPermissionRepository(postgres_session=session)
 
 
 def _provider_repository(session: AsyncSession) -> ProviderRepository:
@@ -966,54 +949,6 @@ def create_rerank_use_case_factory(
         usage_context=usage_context,
     )
     return CreateRerankUseCase(provider_request_forwarder=provider_request_forwarder)
-
-
-# roles use cases
-def create_role_use_case_factory(
-    postgres_session: AsyncSession = Depends(get_postgres_session),
-    role_authorization: RoleAuthorization = Depends(_get_role_authorization),
-) -> CreateRoleUseCase:
-    return CreateRoleUseCase(
-        role_repository=_role_repository(postgres_session),
-        permission_repository=_permission_repository(postgres_session),
-        role_authorization=role_authorization,
-    )
-
-
-def update_role_use_case_factory(
-    postgres_session: AsyncSession = Depends(get_postgres_session),
-    role_authorization: RoleAuthorization = Depends(_get_role_authorization),
-) -> UpdateRoleUseCase:
-    return UpdateRoleUseCase(
-        role_repository=_role_repository(postgres_session),
-        permission_repository=_permission_repository(postgres_session),
-        role_authorization=role_authorization,
-    )
-
-
-def get_roles_use_case_factory(
-    postgres_session: AsyncSession = Depends(get_postgres_session),
-    role_authorization: RoleAuthorization = Depends(_get_role_authorization),
-) -> GetRolesUseCase:
-    return GetRolesUseCase(
-        role_repository=_role_repository(postgres_session),
-        permission_repository=_permission_repository(postgres_session),
-        role_authorization=role_authorization,
-    )
-
-
-def get_one_role_use_case_factory(
-    postgres_session: AsyncSession = Depends(get_postgres_session),
-    role_authorization: RoleAuthorization = Depends(_get_role_authorization),
-) -> GetOneRoleUseCase:
-    return GetOneRoleUseCase(role_repository=_role_repository(postgres_session), role_authorization=role_authorization)
-
-
-def delete_role_use_case_factory(
-    postgres_session: AsyncSession = Depends(get_postgres_session),
-    role_authorization: RoleAuthorization = Depends(_get_role_authorization),
-) -> DeleteRoleUseCase:
-    return DeleteRoleUseCase(role_repository=_role_repository(postgres_session), role_authorization=role_authorization)
 
 
 # plan use cases

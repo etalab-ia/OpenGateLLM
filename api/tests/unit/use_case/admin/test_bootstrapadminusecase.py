@@ -118,11 +118,11 @@ def command():
 
 class TestBootstrapAdminUserUseCase:
     @pytest.mark.asyncio
-    async def test_should_create_the_user_without_role_and_grant_admin_when_there_is_no_admin(
+    async def test_should_create_the_user_and_grant_admin_when_there_is_no_admin(
         self, use_case, mock_user_repository, mock_user_password_encoder, mock_bootstrap_authorization, command
     ):
         # Arrange
-        mock_user_repository.create_user.return_value = UserFactory(id=10, email=command.email, role_id=None)
+        mock_user_repository.create_user.return_value = UserFactory(id=10, email=command.email)
 
         # Act
         result = await use_case.execute(command)

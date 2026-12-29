@@ -42,7 +42,6 @@ class TestGetUser:
         assert data["expires"] is None
         assert data["is_admin"] is False
         assert data["permissions"] == ["can_read_user"]
-        assert "role_id" not in data
 
     @pytest.mark.parametrize(
         "use_case_result,expected_status,expected_detail",
@@ -68,7 +67,7 @@ class TestGetUser:
         assert response.json().get("detail") == expected_detail
 
     async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         response = await client.get(

@@ -27,7 +27,7 @@ async def session_factory(test_postgres_engine):
 async def committed_router(session_factory):
     async with session_factory() as session:
         with bind_sql_factories(session):
-            router = RouterSQLFactory(user=UserSQLFactory(admin_user=True))
+            router = RouterSQLFactory(user=UserSQLFactory())
             await session.commit()
     return router
 

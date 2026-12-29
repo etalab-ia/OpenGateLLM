@@ -22,7 +22,7 @@ def _unix(moment: datetime) -> int:
 class TestGetUsages:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
-        self.user = UserSQLFactory(regular_user=True)
+        self.user = UserSQLFactory()
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
 
     @pytest.mark.parametrize("url", [URL, DEPRECATED_URL])

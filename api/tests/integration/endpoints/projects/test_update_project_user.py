@@ -30,7 +30,7 @@ def mock_update_my_project_user_use_case(app):
 
 @pytest.fixture
 def member(db_session):
-    return UserSQLFactory(regular_user=True)
+    return UserSQLFactory()
 
 
 @pytest_asyncio.fixture
@@ -46,7 +46,7 @@ class TestUpdateProjectUser:
     ):
         # Arrange
         project = ProjectSQLFactory()
-        target = UserSQLFactory(role=member.role, organization=project.organization)
+        target = UserSQLFactory(organization=project.organization)
         ProjectUserSQLFactory(project=project, user=target, role=ProjectUserRole.ADMIN)
         await db_session.flush()
         requester_tuples = {

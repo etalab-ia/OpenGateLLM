@@ -20,7 +20,7 @@ class TestGetMyOrganization:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
         self.organization = OrganizationSQLFactory(name="my-organization")
-        self.user = UserSQLFactory(regular_user=True, organization=self.organization)
+        self.user = UserSQLFactory(organization=self.organization)
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
 
     async def test_happy_path(self, client: AsyncClient, db_session, openfga_client, grant_platform_admin):

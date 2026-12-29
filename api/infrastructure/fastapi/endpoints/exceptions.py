@@ -218,21 +218,6 @@ class ProjectNotFoundHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=f"Project {project_id} not found.")
 
 
-class RoleNotFoundHTTPException(HTTPException):
-    status_code = 404
-    detail = "Role {role_id}|{name} not found."
-
-    def __init__(self, role_id: int | None = None, name: str | None = None) -> None:
-        if role_id is not None:
-            detail = f"Role {role_id} not found."
-        elif name is not None:
-            detail = f"Role {name} not found."
-        else:
-            detail = "Role not found."
-
-        super().__init__(status_code=self.status_code, detail=detail)
-
-
 class OrganizationNotFoundHTTPException(HTTPException):
     status_code = 404
     detail = "Organization {organization_id}|{name} not found."
@@ -305,14 +290,6 @@ class UserHasNoPasswordHTTPException(HTTPException):
         super().__init__(status_code=self.status_code, detail=f"User {user_id} has no current password set.")
 
 
-class RoleAlreadyExistsHTTPException(HTTPException):
-    status_code = 409
-    detail = "Role {role_name} already exists."
-
-    def __init__(self, name: str):
-        super().__init__(status_code=self.status_code, detail=f"Role {name} already exists.")
-
-
 class RouterAliasAlreadyExistsHTTPException(HTTPException):
     status_code = 409
     detail = "Following aliases already exist: '{router_aliases}'"
@@ -343,22 +320,6 @@ class ProviderAlreadyExistsHTTPException(HTTPException):
 
     def __init__(self, model_name: str, url: str, router_id: int) -> None:
         super().__init__(status_code=409, detail=f"Model provider {model_name} for url {url} already exists for router {router_id}.")
-
-
-class RoleHasUsersHTTPException(HTTPException):
-    status_code = 409
-    detail = "Role {role_id} still has users and cannot be removed."
-
-    def __init__(self, role_id: int) -> None:
-        super().__init__(status_code=409, detail=f"Role {role_id} still has users and cannot be removed.")
-
-
-class RoleAdminPermissionChangeHTTPException(HTTPException):
-    status_code = 409
-    detail = "The admin permission of role {role_id} cannot be added or removed."
-
-    def __init__(self, role_id: int) -> None:
-        super().__init__(status_code=409, detail=f"The admin permission of role {role_id} cannot be added or removed.")
 
 
 class OrganizationHasUsersHTTPException(HTTPException):

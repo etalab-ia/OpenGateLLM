@@ -60,7 +60,6 @@ class TestCreateUser:
         assert isinstance(data["id"], int)
         assert data["is_admin"] is False
         assert data["permissions"] == []
-        assert "role_id" not in data
         assert data["plan_id"] == plan.id
         assert data["organization_id"] == organization.id
         assert data["expires"] is None
@@ -151,7 +150,7 @@ class TestCreateUser:
         assert response.status_code == 500, response.text
         assert (await db_session.execute(select(UserTable.id).where(UserTable.email == "newuser@test.com"))).scalar_one_or_none() is None
 
-    @pytest.mark.parametrize("permission", ["admin", "read_metric", "can_create_role"])
+    @pytest.mark.parametrize("permission", ["admin", "can_create_key"])
     async def test_should_reject_an_unknown_permission(self, client: AsyncClient, permission):
         # Act
         response = await client.post(url=URL, headers={"Authorization": f"Bearer {self.key.value}"}, json=_valid_body(permissions=[permission]))
@@ -349,7 +348,7 @@ class TestCreateUser:
         assert response.json().get("detail") == expected_detail
 
     async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         response = await client.post(

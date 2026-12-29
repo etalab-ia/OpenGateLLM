@@ -33,7 +33,6 @@ class EndpointRoute(StrEnum):
     ADMIN_PROJECTS = "/admin/organizations/{organization_id}/projects"
     ADMIN_PROJECT_USERS = "/admin/organizations/{organization_id}/projects/{project_id}/users"
     ADMIN_PROVIDERS = "/admin/providers"
-    ADMIN_ROLES = "/admin/roles"
     ADMIN_ROUTERS = "/admin/routers"
     ADMIN_ROUTER_PROVIDERS = "/admin/routers/{router_id}/providers"
     ADMIN_KEYS = "/admin/keys"

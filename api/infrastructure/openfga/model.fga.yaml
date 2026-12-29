@@ -76,10 +76,6 @@ tests:
           can_read_router: true
           can_update_router: true
           can_delete_router: true
-          can_create_role: true
-          can_read_role: true
-          can_update_role: true
-          can_delete_role: true
           can_create_plan: true
           can_read_plan: true
           can_update_plan: true
@@ -113,10 +109,6 @@ tests:
           can_read_router: false
           can_update_router: false
           can_delete_router: false
-          can_create_role: false
-          can_read_role: false
-          can_update_role: false
-          can_delete_role: false
           can_create_plan: false
           can_read_plan: false
           can_update_plan: false
@@ -150,10 +142,6 @@ tests:
           can_read_router: false
           can_update_router: false
           can_delete_router: false
-          can_create_role: false
-          can_read_role: false
-          can_update_role: false
-          can_delete_role: false
           can_create_plan: false
           can_read_plan: false
           can_update_plan: false
@@ -171,7 +159,6 @@ tests:
           admin: false
           can_read_metrics: true
           can_read_user: false
-          can_create_role: false
 
   - name: a user granted one key permission holds that permission only, and cannot create keys
     check:

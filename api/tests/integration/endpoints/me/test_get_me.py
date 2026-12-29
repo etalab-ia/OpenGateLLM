@@ -17,7 +17,7 @@ URL = f"/v1{EndpointRoute.ME}"
 class TestGetMe:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
-        self.user = UserSQLFactory(regular_user=True, name="Alice", email="alice@example.com", priority=3)
+        self.user = UserSQLFactory(name="Alice", email="alice@example.com", priority=3)
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
 
     async def test_happy_path(self, client: AsyncClient):

@@ -10,7 +10,6 @@ from api.domain.model.views import ModelView
 from api.domain.organization.entities import Organization
 from api.domain.plan.entities import PlanPolicy
 from api.domain.provider.entities import HostingZone, Provider, ProviderType, QosLimit
-from api.domain.role.entities import PermissionType, Role
 from api.domain.router.entities import Router, RouterType
 from api.domain.user.entities import User, UserPriority
 from api.domain.user.views import AuthenticatedUserView
@@ -27,21 +26,6 @@ class PlanPolicyFactory(factory.Factory):
     tpd = fuzzy.FuzzyInteger(100, 10000)
     rpm = fuzzy.FuzzyInteger(100, 10000)
     rpd = fuzzy.FuzzyInteger(100, 10000)
-
-
-class RoleFactory(factory.Factory):
-    class Meta:
-        model = Role
-
-    id = factory.Sequence(lambda n: n + 1)
-    name = factory.Faker("bothify", text="role_????")
-    permissions = factory.LazyFunction(lambda: random.sample(list(PermissionType), k=random.randint(0, len(PermissionType))))
-    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-
-    class Params:
-        admin = factory.Trait(name="admin", permissions=[PermissionType.ADMIN])
-        user = factory.Trait(name="user")
 
 
 class OrganizationFactory(factory.Factory):
@@ -129,7 +113,6 @@ class UserFactory(factory.Factory):
     sub = None
     iss = None
     claims = None
-    role_id = factory.Faker("random_int", min=1, max=100)
     plan_id = factory.Faker("random_int", min=1, max=100)
     organization_id = factory.Faker("random_int", min=1, max=10000)
     expires = None

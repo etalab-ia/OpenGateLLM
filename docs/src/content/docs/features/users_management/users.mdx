@@ -3,36 +3,9 @@ title: Users
 sidebar:
   label: "[lucide:users] Users"
 ---
-import { Aside, LinkButton, Tabs, TabItem } from '@astrojs/starlight/components';
+import { LinkButton, Tabs, TabItem } from '@astrojs/starlight/components';
 
-A user belongs to one [organization](/features/users_management/organizations/) and has one [plan](/features/users_management/plans/), which sets their rate limits. Their administration rights are set directly on the user, with two fields:
-
-| Field | Meaning |
-|-------|---------|
-| `is_admin` | The user holds every platform permission, and is never rate limited. |
-| `permissions` | The platform permissions granted to the user one by one. |
-
-When `is_admin` is `true`, `permissions` is ignored: the user holds only the admin right, and the API returns an empty list.
-
-These rights are stored in OpenFGA and apply from the user's next request.
-
-## Platform permissions
-
-| Resource | Permissions |
-|----------|-------------|
-| Organizations | `can_create_organization`, `can_read_organization`, `can_update_organization`, `can_delete_organization` |
-| Projects | `can_read_project`, `can_delete_project` |
-| Users | `can_create_user`, `can_read_user`, `can_update_user`, `can_delete_user` |
-| Routers and providers | `can_create_router`, `can_read_router`, `can_update_router`, `can_delete_router` |
-| Plans | `can_create_plan`, `can_read_plan`, `can_update_plan`, `can_delete_plan` |
-| Keys | `can_read_key`, `can_delete_key` |
-| Metrics | `can_read_metrics` |
-
-`can_read_key` and `can_delete_key` apply to the keys of every user, through `/v1/admin/keys`. Only an admin can create a key for another user, because the response holds the full key: whoever creates it can act as that user. Users need no permission to manage their own keys with `/v1/keys`.
-
-<Aside type="danger" title="Managing users is equivalent to being admin">
-A user holding `can_create_user` or `can_update_user` can set `is_admin` to `true` on any user, themselves included. Grant these two permissions only to people you would make admin.
-</Aside>
+A user belongs to one [organization](/features/users_management/organizations/) and has one [plan](/features/users_management/plans/), which sets their rate limits. Their administration rights are the [platform permissions](/features/users_management/platform_permissions/) set on them with `is_admin` and `permissions`.
 
 ## Manage users
 
@@ -64,7 +37,3 @@ A user holding `can_create_user` or `can_update_user` can set `is_admin` to `tru
 </Tabs>
 
 A user reads their own `is_admin` and `permissions` with `GET /v1/me`.
-
-<Aside type="caution">
-`role_id` was removed from the request bodies and the responses of `/v1/admin/users`, and the `role_id` and `role_name` filters from `GET /v1/admin/users`. Send `is_admin` and `permissions` instead.
-</Aside>

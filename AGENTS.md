@@ -21,7 +21,7 @@ OpenAI-compatible API gateway (FastAPI, Postgres, Redis, OpenFGA) routing reques
 | Authorization     | `api/domain/authorization/` + `api/infrastructure/openfga/`  |
 | Composition root  | `api/app.py`, `api/dependencies.py` (DI), `api/lifespan.py`  |
 
-Admin CRUD is grouped per resource (`api/use_cases/admin/roles/`, `endpoints/admin/roles.py`, `schemas/admin/roles.py`); everything else stays flat under its area.
+Admin CRUD is grouped per resource (`api/use_cases/admin/plans/`, `endpoints/admin/plans.py`, `schemas/admin/plans.py`); everything else stays flat under its area.
 
 Configuration (`api/infrastructure/configuration/`) is read lazily: library modules never read it at import time. `create_app` stores it on `app.state`; DI factories take `Depends(get_app_configuration)`.
 
@@ -30,7 +30,7 @@ Reference implementations:
 | Pattern                      | Example                                                                                 |
 |------------------------------|-----------------------------------------------------------------------------------------|
 | Create with domain errors    | `endpoints/admin/keys.py` + `api/use_cases/admin/keys/_createkeyusecase.py`             |
-| Full CRUD, paginated list    | `endpoints/admin/roles.py`, `endpoints/admin/routers.py`                                |
+| Full CRUD, paginated list    | `endpoints/admin/plans.py`, `endpoints/admin/routers.py`                                |
 | Read-only projection         | `endpoints/models.py` (`ModelQuery` + `ModelView`)                                      |
 | Model-forward (autocommit)   | embeddings, OCR, rerank, audio transcriptions                                           |
 | Model-forward with streaming | `endpoints/chat.py` + `api/use_cases/chat/`                                             |
@@ -68,15 +68,15 @@ Reference implementations:
 
 | Kind              | Pattern                                                   | Example                                                       |
 |-------------------|-----------------------------------------------------------|---------------------------------------------------------------|
-| Use case file     | `_<verb><noun>usecase.py`                                 | `_getrolesusecase.py`, `_getoneroleusecase.py`                |
-| Use case / Command / Success | `<Verb><Noun>UseCase` / `Command` / `UseCaseSuccess` | `GetOneRoleUseCase`, `GetOneRoleCommand`                |
-| Domain error      | `<Noun><Problem>Error`                                    | `RoleNotFoundError`                                           |
+| Use case file     | `_<verb><noun>usecase.py`                                 | `_getplansusecase.py`, `_getoneplanusecase.py`                |
+| Use case / Command / Success | `<Verb><Noun>UseCase` / `Command` / `UseCaseSuccess` | `GetOnePlanUseCase`, `GetOnePlanCommand`                |
+| Domain error      | `<Noun><Problem>Error`                                    | `PlanNotFoundError`                                           |
 | Read model / port | `<Noun>View` / `<Noun>Query` in `_<noun>query.py`         | `ModelView`, `ModelQuery`                                     |
-| HTTP exception    | `<Noun><Problem>HTTPException`                            | `RoleNotFoundHTTPException`                                   |
-| Request body      | `Create<Noun>Body` / `Update<Noun>Body`                   | `CreateRoleBody`                                              |
-| Response          | `<Noun>Response` / `<Noun>sResponse`                      | `RoleResponse`, `RolesResponse`                               |
-| DI factory        | `<verb>_<noun>_use_case_factory`                          | `get_one_role_use_case_factory`                               |
-| Postgres adapter  | `_postgres<entity>repository.py`, singular                | `_postgreskeyrepository.py` (not `_postgresrolesrepository.py`, legacy) |
+| HTTP exception    | `<Noun><Problem>HTTPException`                            | `PlanNotFoundHTTPException`                                   |
+| Request body      | `Create<Noun>Body` / `Update<Noun>Body`                   | `CreatePlanBody`                                              |
+| Response          | `<Noun>Response` / `<Noun>sResponse`                      | `PlanResponse`, `PlansResponse`                               |
+| DI factory        | `<verb>_<noun>_use_case_factory`                          | `get_one_plan_use_case_factory`                               |
+| Postgres adapter  | `_postgres<entity>repository.py`, singular                | `_postgreskeyrepository.py` (not `_postgresusersrepository.py`, legacy) |
 | Entity unit tests | `api/tests/unit/domain/<domain>/test_<domain>entities.py` | `test_userentities.py`                                        |
 
 Verbs: `Create`, `Update`, `Delete`, `Get<Plural>` (list), `GetOne<Noun>` (by id) — never `Get<Noun>`.
@@ -100,7 +100,7 @@ An API credential is a **key** (`Key`, `/admin/keys`), never a `token`.
 
 ## Schemas
 
-- Every response has `object`: the singular resource name (`"role"`), or `"list"` for list wrappers. Never return a bare array.
+- Every response has `object`: the singular resource name (`"plan"`), or `"list"` for list wrappers. Never return a bare array.
 - List wrappers (`*sResponse`) carry `total`, `offset`, `limit`, `data: list[<Noun>Response]`.
 - Map with `Response.model_validate(entity, from_attributes=True)`, never a hand-written mapper. Declare differences on the field: `UnixTimestamp`, a `Literal` default for `object`, `Field(alias=...)`, nested schemas. Last resort `@model_validator(mode="before")` only when the response restructures the entity (`UsageResponse`). Rationale: `adr/2026-09-04-response-schema-mapping.md`.
 - Responses always use the entity's `*_id` names; only request bodies may shorten (`CreateKeyBody.user`), and the endpoint expands them in the command.
@@ -160,7 +160,7 @@ Thin: build the command, call the use case, `match` the result, map errors to `*
 
 - Auth through `Security(AccessController(...))`. Declare `authenticated_user: AuthenticatedUserView = Depends(get_authenticated_user)` only when the handler uses the user.
 - Document errors with `responses=get_documentation_responses([...])`; sort params are `sort_by` / `sort_order`.
-- `case RoleNotFoundError(id=role_id, name=name)` captures `None`s: pass the fields through, and map the ones the use case actually sets.
+- `case OrganizationNotFoundError(id=organization_id, name=name)` captures `None`s: pass the fields through, and map the ones the use case actually sets.
 - Model-forward endpoints use `@cancel_on_disconnect` and declare `request: Request` plus the body as a parameter.
 - Authorization: `AccessController()` only authenticates; the use case checks the OpenFGA permission. A use case shared with a self-service route skips the check when the command's `user_id` is the authenticated user, and only then (`api/use_cases/admin/keys/`).
   Exception: `/metrics` has no use case (the Prometheus instrumentator serves it), so its OpenFGA check runs in the `check_can_read_metrics` dependency after a bare `AccessController()` and raises the 403 itself.
@@ -208,7 +208,7 @@ Each layer tests **its** responsibility; do not replay use-case branches over HT
 
 An infrastructure adapter has no unit test: its integration test covers it, and a unit test asserting which relation or call it makes only repeats the code. Exception: a branch the integration test cannot reproduce (a race, a server error), and only that branch (`test_openfgabootstrapauthorization.py`).
 
-Mirror an existing test for the same verb (`test_get_roles.py`, `test_create_key.py`, `test_create_user.py`).
+Mirror an existing test for the same verb (`test_get_plans.py`, `test_create_key.py`, `test_create_user.py`).
 
 - Every test directory has an empty `__init__.py` (same-named files collide otherwise).
 - Names: `test_should_<behavior>_when_<condition>`. Mocks and mock fixtures are prefixed `mock_`. Bodies use `# Arrange` / `# Act` / `# Assert`.

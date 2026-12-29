@@ -10,6 +10,9 @@ import mermaid from 'astro-mermaid';
 
 // https://astro.build/config
 export default defineConfig({
+	redirects: {
+		'/features/users_management/roles_and_permissions': '/features/users_management/platform_permissions',
+	},
 	integrations: [
 		mermaid({
 			theme: 'forest',

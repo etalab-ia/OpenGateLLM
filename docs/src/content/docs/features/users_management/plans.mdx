@@ -7,12 +7,7 @@ import { Aside, LinkButton } from '@astrojs/starlight/components';
 
 A plan sets how much its users may consume, and on which models. It holds one **policy** per model router, with four limits: `tpm` (tokens per minute), `tpd` (tokens per day), `rpm` (requests per minute) and `rpd` (requests per day).
 
-Every user has exactly one plan, set by their `plan_id`. Every user of a plan gets the same limits, counted separately for each user. Permissions do not come from the plan: they come from the user's [role](/features/users_management/roles_and_permissions/).
-
-| | Carries | Set with |
-|---|---------|----------|
-| Role | Permissions | `role_id` of the user |
-| Plan | Limits per router (`tpm`, `tpd`, `rpm`, `rpd`) | `plan_id` of the user |
+Every user has exactly one plan, set by their `plan_id`. Every user of a plan gets the same limits, counted separately for each user. Permissions do not come from the plan: they are [set on the user](/features/users_management/platform_permissions/).
 
 ## Policies
 
@@ -33,7 +28,7 @@ Each limit is a whole number of `0` or more, or `null`. The policies also decide
 
 So a plan with no policies gives access to no model. To give unlimited access to a model, add a policy for its router with every limit set to `null`.
 
-Users with the `admin` permission see every model and are never limited, whatever their plan.
+Platform admins see every model and are never limited, whatever their plan.
 
 See [Rate limiting](/features/usage/rate_limiting/) for how requests and tokens are counted, the response headers and the 429 errors.
 
@@ -103,10 +98,6 @@ The admin user created at the first start gets the `bootstrap_admin` plan, which
 
 <Aside type="note">
 Deleting a router also deletes the policies that target it, in every plan.
-</Aside>
-
-<Aside type="caution">
-Plans replace the limits that roles held before. If you upgrade from a release with role limits, read the [upgrade note](/deployment/upgrade_to_plans/).
 </Aside>
 
 <LinkButton href="/reference/" icon="external">API Reference</LinkButton>

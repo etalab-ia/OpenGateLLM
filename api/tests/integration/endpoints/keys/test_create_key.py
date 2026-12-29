@@ -24,7 +24,7 @@ def _valid_body(**overrides) -> dict:
 class TestCreateMeKey:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
-        self.user = UserSQLFactory(regular_user=True)
+        self.user = UserSQLFactory()
         self.key = await create_key(db_session, name="user_key", user=self.user)
 
     async def test_happy_path(self, client: AsyncClient):

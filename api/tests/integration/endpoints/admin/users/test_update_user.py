@@ -79,7 +79,6 @@ class TestUpdateUser:
         assert data["priority"] == 2
         assert data["is_admin"] is False
         assert data["permissions"] == []
-        assert "role_id" not in data
         assert data["organization_id"] == organization.id
         memberships = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", relation="user", object="organization:"))
         assert [membership.key.object for membership in memberships.tuples] == [f"organization:{organization.id}"]
@@ -259,7 +258,7 @@ class TestUpdateUser:
             pytest.param(_valid_body(organization_id=None), id="null-organization"),
             pytest.param({key: value for key, value in _valid_body().items() if key != "is_admin"}, id="missing-is-admin"),
             pytest.param({key: value for key, value in _valid_body().items() if key != "permissions"}, id="missing-permissions"),
-            pytest.param(_valid_body(permissions=["can_create_role"]), id="unknown-permission"),
+            pytest.param(_valid_body(permissions=["can_create_key"]), id="unknown-permission"),
         ],
     )
     async def test_rejects_incomplete_body(self, client: AsyncClient, db_session, body):
@@ -329,7 +328,7 @@ class TestUpdateUser:
         assert response.json().get("detail") == expected_detail
 
     async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         response = await client.patch(

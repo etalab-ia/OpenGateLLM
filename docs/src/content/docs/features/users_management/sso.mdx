@@ -95,10 +95,6 @@ At every login, the user gets exactly the rights the hooks return. Rights set wi
 If no admin is left, restart the API: it grants admin to the `auth_bootsrap_admin_username` account again.
 </Aside>
 
-<Aside type="caution" title="Upgrading from get_role_id">
-The `get_role_id` hook and the `auth_sso_default_role_id` setting were removed, and SSO login no longer assigns a role. If your customized file implements `get_role_id`, replace it with `get_is_admin` and `get_permissions` before you start the new release. In its `__init__`, remove `role_repository` and `auth_sso_default_role_id`, and add `user_authorization`. If it also copies `execute()`, copy the new version. A leftover `auth_sso_default_role_id` in the configuration file is ignored.
-</Aside>
-
 ## How it works
 
 ### Authentication flow

@@ -73,7 +73,7 @@ class TestDeleteUser:
         assert response.json().get("detail") == expected_detail
 
     async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         response = await client.delete(

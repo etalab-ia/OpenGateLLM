@@ -89,4 +89,14 @@ docker compose run --rm db-migrate python -m api.infrastructure.openfga.migratio
 v0.9.4 is the first release that authorizes requests with OpenFGA. Without the data migrations, every administrator other than the first one gets a `403` on `/v1/admin/users` and when creating an organization, and organizations created before the upgrade cannot be deleted (`403`). Run `db-migrate` as shown above before starting the new API containers: it writes those relations (`m001_platform_admins`, `m002_organizations_platform`).
 </Aside>
 
+<Aside type="danger" title="Upgrading to the release that removes roles">
+Admins are now stored in OpenFGA only. The Alembic upgrade of this release deletes the roles, from which `m001_platform_admins` finds the admins of older releases. Do not skip a step:
+
+1. On the release you are running, v0.9.5 or later, run the OpenFGA data migrations: `docker compose run --rm db-migrate python -m api.infrastructure.openfga.migrations`. From an older release, upgrade to one that still has roles first.
+2. Stop the API: the previous release reads a column that the upgrade drops, so every authenticated request would fail.
+3. Upgrade with the commands above.
+
+If the first step is skipped, the admins who are not in OpenFGA yet lose their rights. An instance left without any admin grants it to the `auth_bootsrap_admin_username` account when the API restarts.
+</Aside>
+
 For contributing to the database schema, you can follow the instructions in [SQL contributions guide](/contributing/sql/).

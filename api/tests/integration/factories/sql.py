@@ -8,18 +8,15 @@ from faker import Faker
 
 from api.domain.project.entities import ProjectUserRole
 from api.domain.provider.entities import HostingZone, ProviderType
-from api.domain.role.entities import PermissionType
 from api.domain.router.entities import RouterType
 from api.infrastructure.postgres.models import (
     Key,
     Organization,
-    Permission,
     Plan,
     PlanPolicy,
     Project,
     ProjectUser,
     Provider,
-    Role,
     Router,
     RouterAlias,
     Usage,
@@ -58,49 +55,6 @@ class ProjectSQLFactory(BaseSQLFactory):
     updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
 
 
-class RoleSQLFactory(BaseSQLFactory):
-    class Meta:
-        model = Role
-
-    name = factory.Faker("bothify", text="role_????")
-    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-    updated = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-
-    @factory.post_generation
-    def permissions(self, create, extracted, **kwargs):
-        if extracted:
-            for permission in extracted:
-                PermissionSQLFactory(role=self, permission=permission)
-
-    class Params:
-        admin = factory.Trait(
-            name="admin",
-            admin_permission=factory.RelatedFactory(
-                "api.tests.integration.factories.sql.PermissionSQLFactory",
-                factory_related_name="role",
-                permission=PermissionType.ADMIN,
-            ),
-        )
-        user = factory.Trait(name="user")
-        guest = factory.Trait(name="guest")
-        moderator = factory.Trait(name="moderator")
-
-
-class PermissionSQLFactory(BaseSQLFactory):
-    class Meta:
-        model = Permission
-
-    role_id = None
-    role = factory.SubFactory(RoleSQLFactory)
-    permission = factory.Faker("random_element", elements=list(PermissionType))
-    created = factory.LazyFunction(lambda: datetime.now(tz=UTC))
-
-    class Params:
-        admin = factory.Trait(permission=PermissionType.ADMIN, role=factory.SubFactory(RoleSQLFactory, admin=True))
-        read_metric = factory.Trait(permission=PermissionType.READ_METRIC)
-        provide_models = factory.Trait(permission=PermissionType.PROVIDE_MODELS)
-
-
 class PlanSQLFactory(BaseSQLFactory):
     class Meta:
         model = Plan
@@ -116,9 +70,7 @@ class UserSQLFactory(BaseSQLFactory):
         sqlalchemy_session_persistence = "flush"
 
     name = factory.Faker("name", locale="fr_FR")
-    role_id = None
     id = None
-    role = factory.SubFactory(RoleSQLFactory)
     plan_id = None
     plan = factory.SubFactory(PlanSQLFactory)
     sub = None
@@ -139,11 +91,6 @@ class UserSQLFactory(BaseSQLFactory):
         domain = fake.free_email_domain()
         clean_name = name_ascii.lower().replace(" ", ".")
         return f"{clean_name}@{domain}"
-
-    class Params:
-        admin_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, admin=True))
-        regular_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, user=True))
-        guest_user = factory.Trait(role=factory.SubFactory(RoleSQLFactory, guest=True))
 
 
 class ProjectUserSQLFactory(BaseSQLFactory):

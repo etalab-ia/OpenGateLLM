@@ -224,7 +224,7 @@ class TestAuthSsoLogin:
         assert relations == [{"admin"}, {"can_read_user"}, set()]
 
     @respx.mock
-    async def test_should_create_the_user_without_role_and_with_the_admin_relation(self, client: AsyncClient, db_session, openfga_client):
+    async def test_should_create_the_user_with_the_admin_relation(self, client: AsyncClient, db_session, openfga_client):
         # Arrange
         _mock_valid_session(email="new-sso-user@test.com")
 
@@ -233,9 +233,7 @@ class TestAuthSsoLogin:
 
         # Assert
         assert response.status_code == 200, response.text
-        statement = select(UserTable.id, UserTable.role_id).where(UserTable.email == "new-sso-user@test.com")
-        user_id, role_id = (await db_session.execute(statement)).one()
-        assert role_id is None
+        user_id = await db_session.scalar(select(UserTable.id).where(UserTable.email == "new-sso-user@test.com"))
         platform_relations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user_id}", object="platform:api"))
         assert {relation_tuple.key.relation for relation_tuple in platform_relations.tuples} == {"admin"}
 

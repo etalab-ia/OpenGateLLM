@@ -5,7 +5,6 @@ from typing import Any
 from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
-from api.domain.role.errors import RoleNotFoundError
 from api.domain.user.entities import User, UserPage, UserPriority, UserSortField
 from api.domain.user.errors import UserAlreadyExistsError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
 
@@ -17,7 +16,6 @@ class UserRepository(ABC):
         email: str,
         plan_id: int,
         organization_id: int,
-        role_id: int | None = None,
         password: str | None = None,
         name: str | None = None,
         sub: str | None = None,
@@ -25,7 +23,7 @@ class UserRepository(ABC):
         claims: dict[str, Any] | None = None,
         expires: datetime | None = None,
         priority: UserPriority = UserPriority(),
-    ) -> User | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
+    ) -> User | UserAlreadyExistsError | PlanNotFoundError | OrganizationNotFoundError:
         pass
 
     @abstractmethod
@@ -51,9 +49,7 @@ class UserRepository(ABC):
         pass
 
     @abstractmethod
-    async def update_user(
-        self, user: User
-    ) -> User | UserNotFoundError | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
+    async def update_user(self, user: User) -> User | UserNotFoundError | UserAlreadyExistsError | PlanNotFoundError | OrganizationNotFoundError:
         pass
 
     @abstractmethod

@@ -81,7 +81,7 @@ class TestCreateRouter:
     @pytest.mark.usefixtures("openfga_client")
     async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
         # Arrange
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act

@@ -71,7 +71,6 @@ class TestUpdateMeInfoUseCase:
         assert isinstance(result, UpdateMeUseCaseSuccess)
         assert result.user.email == sample_user.email
         assert result.user.name == sample_user.name
-        assert result.user.role_id == sample_user.role_id
         assert result.user.priority == sample_user.priority
         assert result.user.password == sample_user.password
         assert result.user.organization_id == sample_user.organization_id

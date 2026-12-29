@@ -455,7 +455,7 @@ class TestAccessController:
         db_session,
     ):
         # Arrange
-        user = UserSQLFactory(admin_user=True)
+        user = UserSQLFactory()
         key = await create_key(db_session, secret_key=secret_key, user=user, never_expires=True)
         api_key = HTTPAuthorizationCredentials(scheme="Bearer", credentials=key.value)
 

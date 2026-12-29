@@ -13,8 +13,6 @@ from app.features.organizations.page import organizations_page
 from app.features.organizations.state import OrganizationsState
 from app.features.plans.page import plans_page
 from app.features.plans.state import PlansState
-from app.features.roles.page import roles_page
-from app.features.roles.state import RolesState
 from app.features.routers.page import router_page, routers_page
 from app.features.routers.router_page_state import RouterPageState
 from app.features.routers.state import RoutersState
@@ -61,17 +59,6 @@ def plans() -> rx.Component:
         rx.cond(
             AuthState.is_admin,
             plans_page(),
-            admin_deny_page(),
-        )
-    )
-
-
-def roles() -> rx.Component:
-    """Roles management page (admin only)."""
-    return authenticated_page(
-        rx.cond(
-            AuthState.is_admin,
-            roles_page(),
             admin_deny_page(),
         )
     )
@@ -160,8 +147,6 @@ if PlaygroundPages.ORGANIZATIONS not in configuration.settings.playground_disabl
     app.add_page(component=organizations, route="/organizations", on_load=_on_load(OrganizationsState.load_entities))
 if PlaygroundPages.PLANS not in configuration.settings.playground_disabled_pages:
     app.add_page(component=plans, route="/plans", on_load=_on_load(PlansState.load_entities))
-if PlaygroundPages.ROLES not in configuration.settings.playground_disabled_pages:
-    app.add_page(component=roles, route="/roles", on_load=_on_load(RolesState.load_entities))
 if PlaygroundPages.ROUTERS not in configuration.settings.playground_disabled_pages:
     app.add_page(component=routers, route="/routers", on_load=_on_load(RoutersState.load_entities))
     app.add_page(component=router, route="/routers/[router_id]", on_load=_on_load(RouterPageState.load_router))

@@ -96,7 +96,7 @@ def use_case(
 
 @pytest.fixture
 def sample_user():
-    return UserFactory(id=42, role_id=2, organization_id=7, expires=None, priority=UserPriority(1))
+    return UserFactory(id=42, organization_id=7, expires=None, priority=UserPriority(1))
 
 
 def full_command(user, **overrides) -> UpdateUserCommand:
@@ -191,7 +191,6 @@ class TestUpdateUserUseCase:
         assert isinstance(result, UpdateUserUseCaseSuccess)
         assert result.user.email == "new@example.com"
         assert result.user.name == "New Name"
-        assert mock_user_repository.update_user.await_args.kwargs["user"].role_id == sample_user.role_id
         assert result.user.plan_id == 4
         assert result.user.organization_id == 8
         assert result.user.expires == datetime(2030, 1, 1, tzinfo=UTC)
