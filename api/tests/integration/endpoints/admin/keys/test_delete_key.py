@@ -16,8 +16,10 @@ URL = f"/v1{EndpointRoute.ADMIN_KEYS}"
 @pytest.mark.asyncio(loop_scope="session")
 class TestDeleteKey:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, db_session):
+    async def setup(self, db_session, grant_platform_admin):
         self.admin_user = UserSQLFactory(admin_user=True)
+        await db_session.flush()
+        await grant_platform_admin(self.admin_user.id)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
 
     async def test_happy_path(self, client: AsyncClient, db_session):

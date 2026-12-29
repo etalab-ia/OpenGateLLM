@@ -29,10 +29,12 @@ class TestGetHealth:
 @pytest.mark.asyncio(loop_scope="session")
 class TestGetHealthModels:
     @pytest_asyncio.fixture(autouse=True)
-    async def setup(self, db_session):
+    async def setup(self, db_session, grant_platform_admin):
         self.user = UserSQLFactory(name="Alice", email="alice@example.com")
         self.key = await create_key(db_session, name="user_key", user=self.user)
         self.router_owner = UserSQLFactory(name="Bob", email="bob@example.com", admin_user=True)
+        await db_session.flush()
+        await grant_platform_admin(self.router_owner.id)
 
     @respx.mock
     async def test_should_return_the_status_of_the_models_the_user_can_access(self, client: AsyncClient, db_session):

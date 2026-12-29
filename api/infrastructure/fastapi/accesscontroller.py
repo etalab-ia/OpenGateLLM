@@ -6,11 +6,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWTError
 from pydantic import ValidationError
 
-from api.dependencies import _authenticated_user_query, _authentication_key_repository
+from api.dependencies import _authenticated_user_query, _authentication_key_repository, _get_user_authorization
 from api.domain.key import KeyEncoder, KeyRepository
 from api.domain.key.entities import Key
 from api.domain.key.errors import KeyNotFoundError
-from api.domain.user import AuthenticatedUserQuery
+from api.domain.user import AuthenticatedUserQuery, UserAuthorization
 from api.infrastructure.fastapi._requestcontext import RequestContext
 from api.infrastructure.fastapi.dependencies import get_request_context
 from api.infrastructure.fastapi.endpoints.exceptions import (
@@ -37,6 +37,7 @@ class AccessController:
         api_key: Annotated[HTTPAuthorizationCredentials, Depends(http_bearer)],
         key_repository: KeyRepository = Depends(_authentication_key_repository),
         authenticated_user_query: AuthenticatedUserQuery = Depends(_authenticated_user_query),
+        user_authorization: UserAuthorization = Depends(_get_user_authorization),
         request_context: ContextVar[RequestContext] = Depends(get_request_context),
     ) -> None:
         if api_key.scheme != "Bearer":
@@ -68,6 +69,8 @@ class AccessController:
 
         if user.has_expired:
             raise AccountExpiredHTTPException()
+
+        user = user.model_copy(update={"is_admin": await user_authorization.is_platform_admin(user_id=user.id)})
 
         if self.only_admin and not user.is_admin:
             raise NotAdminUserHTTPException()
