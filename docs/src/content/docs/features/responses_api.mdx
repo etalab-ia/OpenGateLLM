@@ -65,7 +65,7 @@ The `usage` field has the OpenAI names and the names of the other OpenGateLLM en
 |-------|---------|
 | `prompt_tokens`, `completion_tokens`, `total_tokens`, `prompt_tokens_details` | Tokens counted by OpenGateLLM, used for the cost and the [rate limits](/features/usage/rate_limiting/) |
 | `cost`, `impacts` | [Cost](/features/usage/budget/) and [environmental footprint](/features/usage/environmental_footprint/) of the request |
-| `input_tokens`, `output_tokens`, `input_tokens_details`, `output_tokens_details` | Values reported by the provider. Without them, the tokens counted by OpenGateLLM, and `0` for the details |
+| `input_tokens`, `output_tokens`, `input_tokens_details`, `output_tokens_details` | Values reported by the provider. Without them (or with `0` input tokens), the tokens counted by OpenGateLLM, and `0` for the details |
 
 When the provider reports no usage, the tokens are estimated with `usage_tokenizer`. Images and files are not part of this estimate.
 

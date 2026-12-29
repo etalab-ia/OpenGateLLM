@@ -231,6 +231,13 @@ class TestResponseUsage:
         assert as_dict["output_tokens_details"] == {"reasoning_tokens": 3}
         assert (as_dict["prompt_tokens"], as_dict["completion_tokens"], as_dict["total_tokens"], as_dict["cost"]) == (40, 7, 47, 0.5)
 
+    def test_should_build_the_openai_usage_with_the_billed_input_tokens_when_the_provider_reported_zero(self):
+        # Act
+        as_dict = Response.build_openai_usage(Usage(prompt_tokens=40, completion_tokens=7, total_tokens=47, input_tokens=0, output_tokens=7))
+
+        # Assert
+        assert (as_dict["input_tokens"], as_dict["output_tokens"], as_dict["total_tokens"]) == (40, 7, 47)
+
     def test_should_build_the_openai_usage_with_the_defaults_when_the_provider_reported_no_usage(self):
         # Act
         as_dict = Response.build_openai_usage(Usage(prompt_tokens=3, completion_tokens=2, total_tokens=5))
@@ -526,6 +533,30 @@ class TestResponsesStreamReader:
 
         # Assert
         assert (event, data) == ("error", error_event)
+        assert _is_valid_openai_event(data), data
+
+    @pytest.mark.parametrize(
+        "content,expected_message",
+        [('{"detail": "Model is too busy"}', "Model is too busy"), ("Bad gateway", "Bad gateway"), ('{"error": "x"}', '{"error": "x"}')],
+        ids=["detail", "not-json", "no-detail"],
+    )
+    def test_should_build_a_valid_openai_error_event_following_the_last_delivered_one(self, content, expected_message):
+        # Arrange
+        reader = _stream_reader()
+        relayed = _read_all(reader, responses_stream_lines()[:12])
+        last_sequence_number = _parse_event(relayed[-1])[1]["sequence_number"]
+
+        # Act
+        data = json.loads(reader.build_error_content(content=content))
+
+        # Assert
+        assert data == {
+            "type": "error",
+            "sequence_number": last_sequence_number + 1,
+            "code": "server_error",
+            "message": expected_message,
+            "param": None,
+        }
         assert _is_valid_openai_event(data), data
 
     def test_should_not_capture_a_usage_from_events_that_announce_it_as_null(self):
