@@ -1,6 +1,6 @@
 # Named stages rather than COPY --from=image:tag, which Dependabot does not read
 FROM openfga/cli:v0.9.0 AS fga
-FROM mikefarah/yq:4.54.3 AS yq
+FROM mikefarah/yq:4.55.1 AS yq
 
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
