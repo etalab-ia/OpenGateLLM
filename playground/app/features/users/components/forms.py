@@ -3,7 +3,7 @@ import reflex as rx
 from app.core.variables import (
     SPACING_MEDIUM,
 )
-from app.features.users.models import PLATFORM_PERMISSIONS
+from app.features.users.models import ADMIN_ONLY_PERMISSIONS, PLATFORM_PERMISSIONS
 from app.features.users.state import UsersState
 from app.shared.components.forms import (
     entity_form_input_field,
@@ -12,7 +12,7 @@ from app.shared.components.forms import (
 )
 
 ADMIN_TOOLTIP = "An admin holds every permission and is never rate limited."
-PERMISSIONS_TOOLTIP = "Platform permissions granted one by one. Creating or updating users is enough to make anyone an admin."
+PERMISSIONS_TOOLTIP = "Platform permissions granted one by one. Creating or updating users is enough to make anyone an admin. Only an admin can create keys for other users."
 
 
 def user_settings_form_fields() -> rx.Component:
@@ -73,6 +73,7 @@ def user_settings_form_fields() -> rx.Component:
         ),
         entity_form_permissions_field(
             groups=PLATFORM_PERMISSIONS,
+            admin_only_permissions=ADMIN_ONLY_PERMISSIONS,
             values=UsersState.entity.permissions,
             is_admin=UsersState.entity.is_admin,
             on_item_change=UsersState.set_edit_entity_permission,
@@ -144,6 +145,7 @@ def user_create_form_fields() -> rx.Component:
         ),
         entity_form_permissions_field(
             groups=PLATFORM_PERMISSIONS,
+            admin_only_permissions=ADMIN_ONLY_PERMISSIONS,
             values=UsersState.entity_to_create.permissions,
             is_admin=UsersState.entity_to_create.is_admin,
             on_item_change=UsersState.set_new_entity_permission,

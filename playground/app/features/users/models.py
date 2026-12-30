@@ -1,6 +1,6 @@
 from app.shared.models.entities import Entity
 
-# The values of PlatformPermission in the API, by resource then by action.
+# The values of PlatformPermission in the API, plus ADMIN_ONLY_PERMISSIONS, by resource then by action.
 PLATFORM_PERMISSIONS: dict[str, dict[str, str]] = {
     "Organizations": {
         "Read": "can_read_organization",
@@ -38,12 +38,16 @@ PLATFORM_PERMISSIONS: dict[str, dict[str, str]] = {
     },
     "Keys": {
         "Read": "can_read_key",
+        "Create": "can_create_key",
         "Delete": "can_delete_key",
     },
     "Metrics": {
         "Read": "can_read_metrics",
     },
 }
+
+# Shown in the form for information: the API rejects them in `permissions`, only an admin holds them.
+ADMIN_ONLY_PERMISSIONS = frozenset({"can_create_key"})
 
 
 class User(Entity):

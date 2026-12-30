@@ -179,6 +179,7 @@ def entity_form_permissions_field(
     is_admin: Any,
     on_item_change: Callable,
     on_admin_change: Callable,
+    admin_only_permissions: frozenset[str] = frozenset(),
     tooltip: str | None = None,
     admin_tooltip: str | None = None,
     disabled: Any = False,
@@ -187,6 +188,7 @@ def entity_form_permissions_field(
 
     `on_item_change` receives the permission and whether it is now granted.
     An admin holds every permission, so their boxes are shown checked and locked; `values` is left untouched.
+    The boxes of `admin_only_permissions` are always locked: they cannot be granted one by one.
     """
     return rx.vstack(
         rx.hstack(
@@ -214,7 +216,7 @@ def entity_form_permissions_field(
                                 label,
                                 checked=is_admin | values.contains(permission),
                                 on_change=lambda checked, permission=permission: on_item_change(permission, checked),
-                                disabled=is_admin | disabled,
+                                disabled=True if permission in admin_only_permissions else is_admin | disabled,
                             )
                             for label, permission in permissions.items()
                         ],
