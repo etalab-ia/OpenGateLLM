@@ -27,8 +27,6 @@ These rights are stored in OpenFGA and apply from the user's next request.
 | Plans | `can_create_plan`, `can_read_plan`, `can_update_plan`, `can_delete_plan` |
 | Metrics | `can_read_metrics` |
 
-An unknown permission is rejected with a `422`. The `/v1/admin/keys` and `/v1/admin/roles` endpoints have no permission of their own: only an admin can use them.
-
 <Aside type="danger" title="Managing users is equivalent to being admin">
 A user holding `can_create_user` or `can_update_user` can set `is_admin` to `true` on any user, themselves included. Grant these two permissions only to people you would make admin.
 </Aside>
