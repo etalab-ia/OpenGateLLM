@@ -33,12 +33,10 @@ from api.infrastructure.openfga._openfgaprojectauthorization import OpenFgaProje
 from api.infrastructure.postgres import (
     AutocommitSession,
     PostgresOrganizationRepository,
-    PostgresPermissionRepository,
     PostgresPlanRepository,
     PostgresProjectRepository,
     PostgresProjectUserRepository,
     PostgresProviderRepository,
-    PostgresRolesRepository,
     PostgresRouterRepository,
     PostgresUsageRepository,
     PostgresUserRepository,
@@ -77,7 +75,7 @@ async def lifespan(app: FastAPI):
     global_context.autocommit_postgres_session_factory = create_autocommit_postgres_session_factory(engine=global_context.postgres_engine)
 
     async for postgres_session in get_postgres_session():
-        bootstrap_admin_user_id = await bootstrap_admin_role_and_user(configuration=configuration, postgres_session=postgres_session)
+        bootstrap_admin_user_id = await bootstrap_admin(configuration=configuration, postgres_session=postgres_session)
         if bootstrap_admin_user_id is not None:
             await bootstrap_models(configuration=configuration, postgres_session=postgres_session, bootstrap_admin_user_id=bootstrap_admin_user_id)
 
@@ -131,18 +129,14 @@ def create_autocommit_postgres_session_factory(engine: AsyncEngine) -> async_ses
     return async_sessionmaker(engine, class_=AutocommitSession, expire_on_commit=False)
 
 
-async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_session: AsyncSession) -> int | None:
+async def bootstrap_admin(configuration: Configuration, postgres_session: AsyncSession) -> int | None:
     user_repository = PostgresUserRepository(postgres_session=postgres_session)
-    role_repository = PostgresRolesRepository(postgres_session=postgres_session)
-    permission_repository = PostgresPermissionRepository(postgres_session=postgres_session)
     organization_repository = PostgresOrganizationRepository(postgres_session=postgres_session)
     openfga_client = OpenFgaAuthorizationClient(client=global_context.openfga_client)
     plan_repository = PostgresPlanRepository(postgres_session=postgres_session)
 
     result = await BootstrapAdminUseCase(
         user_repository=user_repository,
-        role_repository=role_repository,
-        permission_repository=permission_repository,
         organization_repository=organization_repository,
         project_repository=PostgresProjectRepository(postgres_session=postgres_session),
         project_user_repository=PostgresProjectUserRepository(postgres_session=postgres_session),
@@ -157,9 +151,8 @@ async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_s
 
     match result:
         case BootstrapAdminUseCaseSuccess() as success:
-            logger.info(f"Admin user not found, bootstrap admin created ({success.email}):")
+            logger.info(f"No platform admin found, admin granted to the bootstrap admin user ({success.email}):")
             logger.info(f"user ID: {success.user_id}")
-            logger.info(f"role ID: {success.role_id}")
             return success.user_id
         case BootstrapAdminUseCaseSkipped(user_id=None):
             logger.info("Admin bootstrap already handled by another worker, skipping.")
@@ -169,7 +162,6 @@ async def bootstrap_admin_role_and_user(configuration: Configuration, postgres_s
         case BootstrapAdminUseCaseSkipped() as skipped:
             logger.info(f"Admin user already exists, use first admin user as bootstrap admin user ({skipped.email}):")
             logger.info(f"user ID: {skipped.user_id}")
-            logger.info(f"role ID: {skipped.role_id}")
             return skipped.user_id
 
 

@@ -13,6 +13,11 @@ class OpenFgaBootstrapAuthorization(BootstrapAuthorization):
     def __init__(self, openfga_client: OpenFgaAuthorizationClient):
         self.openfga_client = openfga_client
 
+    async def get_platform_admin_ids(self) -> list[int]:
+        relation_tuples = await self.openfga_client.read_relations(object=AuthorizationObject.platform(), relation=PlatformRelation.ADMIN)
+
+        return sorted(int(relation_tuple.subject.id) for relation_tuple in relation_tuples)
+
     async def grant_platform_admin(self, user_id: int) -> None:
         user_subject = AuthorizationObject.user(user_id)
         platform_object = AuthorizationObject.platform()

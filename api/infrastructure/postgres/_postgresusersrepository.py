@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
-from api.domain.role.entities import PermissionType
 from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserRepository
 from api.domain.user.entities import User, UserPage, UserPriority, UserSortField
@@ -16,7 +15,6 @@ from api.domain.user.errors import UserAlreadyExistsError, UserHasProvidersError
 from api.infrastructure.postgres._pagination import fetch_page_with_total
 from api.infrastructure.postgres.decorators import with_lock
 from api.infrastructure.postgres.models import Organization as OrganizationTable
-from api.infrastructure.postgres.models import Permission as PermissionTable
 from api.infrastructure.postgres.models import User as UserTable
 
 _USER_COLUMNS = (
@@ -112,19 +110,6 @@ class PostgresUserRepository(UserRepository):
                 return UserAlreadyExistsError(email=email)
             raise
 
-        return self._row_to_user(row)
-
-    async def get_first_admin_user(self) -> User | UserNotFoundError:
-        result = await self.postgres_session.execute(
-            select(*_USER_COLUMNS)
-            .join(PermissionTable, UserTable.role_id == PermissionTable.role_id)
-            .where(PermissionTable.permission == PermissionType.ADMIN)
-            .order_by(UserTable.id.asc())
-            .limit(1)
-        )
-        row = result.one_or_none()
-        if row is None:
-            return UserNotFoundError()
         return self._row_to_user(row)
 
     async def get_user_by_email(self, email: str) -> User | UserNotFoundError:

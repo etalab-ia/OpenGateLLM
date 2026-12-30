@@ -10,9 +10,6 @@ from api.domain.plan.errors import PlanAlreadyExistsError, PlanNotFoundError
 from api.domain.project import ProjectAuthorization, ProjectRepository, ProjectUserRepository
 from api.domain.project.entities import DEFAULT_PROJECT_NAME, Project, ProjectUser, ProjectUserRole
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
-from api.domain.role import PermissionRepository, RoleRepository
-from api.domain.role.entities import PermissionType, Role
-from api.domain.role.errors import RoleAlreadyExistsError, RoleNotFoundError
 from api.domain.user import BootstrapAuthorization, UserPasswordEncoder, UserRepository
 from api.domain.user.entities import User
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
@@ -30,14 +27,12 @@ class BootstrapAdminCommand:
 class BootstrapAdminUseCaseSuccess:
     user_id: int
     email: str
-    role_id: int
 
 
 @dataclass
 class BootstrapAdminUseCaseSkipped:
     user_id: int | None = None
     email: str | None = None
-    role_id: int | None = None
 
 
 type BootstrapAdminUseCaseResult = BootstrapAdminUseCaseSuccess | BootstrapAdminUseCaseSkipped
@@ -45,13 +40,10 @@ type BootstrapAdminUseCaseResult = BootstrapAdminUseCaseSuccess | BootstrapAdmin
 
 class BootstrapAdminUseCase:
     BOOTSTRAP_ADMIN_USER_NAME = "bootstrap_admin"
-    BOOTSTRAP_ADMIN_ROLE_NAME = "bootstrap_admin"
     BOOTSTRAP_ADMIN_PLAN_NAME = "bootstrap_admin"
 
     def __init__(
         self,
-        role_repository: RoleRepository,
-        permission_repository: PermissionRepository,
         user_repository: UserRepository,
         organization_repository: OrganizationRepository,
         project_repository: ProjectRepository,
@@ -62,8 +54,6 @@ class BootstrapAdminUseCase:
         organization_authorization: OrganizationAuthorization,
         project_authorization: ProjectAuthorization,
     ):
-        self.role_repository = role_repository
-        self.permission_repository = permission_repository
         self.user_repository = user_repository
         self.organization_repository = organization_repository
         self.project_repository = project_repository
@@ -75,30 +65,18 @@ class BootstrapAdminUseCase:
         self.project_authorization = project_authorization
 
     async def execute(self, command: BootstrapAdminCommand) -> BootstrapAdminUseCaseResult:
-        result = await self.user_repository.get_first_admin_user()
-        match result:
-            case User() as user:
-                await self.bootstrap_authorization.grant_platform_admin(user_id=user.id)
-                return BootstrapAdminUseCaseSkipped(user_id=user.id, email=user.email, role_id=user.role_id)
-
-        result = await self.role_repository.get_role_with_permissions_by_name(role_name=self.BOOTSTRAP_ADMIN_ROLE_NAME)
-        match result:
-            case Role() as role:
-                if PermissionType.ADMIN not in role.permissions:
-                    await self.permission_repository.create_permissions(role_id=role.id, permissions=[*role.permissions, PermissionType.ADMIN])
-            case RoleNotFoundError():
-                result = await self.role_repository.create_role(name=self.BOOTSTRAP_ADMIN_ROLE_NAME)
-                match result:
-                    case Role() as role:
-                        await self.permission_repository.create_permissions(role_id=role.id, permissions=[PermissionType.ADMIN])
-                    case RoleAlreadyExistsError():
-                        return BootstrapAdminUseCaseSkipped()
+        for admin_id in await self.bootstrap_authorization.get_platform_admin_ids():
+            result = await self.user_repository.get_user_by_id(user_id=admin_id)
+            match result:
+                case User() as user:
+                    return BootstrapAdminUseCaseSkipped(user_id=user.id, email=user.email)
+                case UserNotFoundError():  # OpenFGA does not roll back with Postgres: a relation can outlive its user, who is then no admin
+                    pass
 
         result = await self.user_repository.get_user_by_email(email=command.email)
         match result:
             case User() as user:
-                if user.role_id != role.id:
-                    await self.user_repository.update_user(user=user.model_copy(update={"role_id": role.id}))
+                pass
             case UserNotFoundError():
                 result = await self.organization_repository.get_organization_by_name(name=DEFAULT_ORGANIZATION_NAME)
                 match result:
@@ -136,7 +114,6 @@ class BootstrapAdminUseCase:
                 result = await self.user_repository.create_user(
                     email=command.email,
                     password=self.user_password_encoder.encode_password(password=command.password),
-                    role_id=role.id,
                     plan_id=plan.id,
                     organization_id=organization.id,
                     name=self.BOOTSTRAP_ADMIN_USER_NAME,
@@ -160,4 +137,4 @@ class BootstrapAdminUseCase:
 
         await self.bootstrap_authorization.grant_platform_admin(user_id=user.id)
 
-        return BootstrapAdminUseCaseSuccess(user_id=user.id, email=user.email, role_id=role.id)
+        return BootstrapAdminUseCaseSuccess(user_id=user.id, email=user.email)

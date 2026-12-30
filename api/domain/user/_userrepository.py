@@ -29,10 +29,6 @@ class UserRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_first_admin_user(self) -> User | UserNotFoundError:
-        pass
-
-    @abstractmethod
     async def get_user_by_email(self, email: str) -> User | UserNotFoundError:
         pass
 
