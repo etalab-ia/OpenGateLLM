@@ -144,6 +144,9 @@ class ChatCompletionStreamReader(BaseModel):
 
         return f"data: {json.dumps({**chunk, 'model': self.model, 'id': self.request_id})}"
 
+    def build_error_content(self, content: str) -> str:
+        return content
+
     def build_usage_line(self, usage: Usage) -> str:
         usage_chunk = ChatCompletionChunk.build_usage_chunk(
             last_chunk=self.last_delivered_chunk or {}, request_id=self.request_id, model=self.model, usage=usage

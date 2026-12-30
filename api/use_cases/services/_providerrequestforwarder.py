@@ -51,7 +51,6 @@ class ForwardedStream:
 class ProviderStreamReader(Protocol):
     """What the forwarder needs from the reader of one endpoint's stream: the domain keeps the wire format."""
 
-    delivered_completions: list[str]
     provider_usage: Usage | None
     provider_error: str | None
     """An error the provider reported inside a well-formed stream; relayed to the client, recorded on the trace."""
@@ -63,7 +62,14 @@ class ProviderStreamReader(Protocol):
     @property
     def has_delivered_chunks(self) -> bool: ...
 
+    @property
+    def delivered_completions(self) -> list[str]: ...
+
     def read(self, line: str) -> str | None: ...
+
+    def build_error_content(self, content: str) -> str:
+        """The data of the event announcing that the provider failed after the stream started."""
+        ...
 
     def build_usage_line(self, usage: Usage) -> str: ...
 
@@ -216,6 +222,7 @@ class ProviderRequestForwarder:
     ) -> AsyncGenerator[ProviderChunkResponse]:
         provider = reservation.provider
         stream_was_fully_read = False
+        stream_has_started = False
 
         try:
             async with aclosing(provider_chunks):
@@ -224,6 +231,9 @@ class ProviderRequestForwarder:
                         if chunk.status_code // 100 != 2:
                             # a stream that already answered 200 fails without any exception the middleware could see
                             self.usage_context.record_error(error=StatusCodeModelError.__name__)
+                            # before the first line, the error is the body of the response, with its status: it stays as is
+                            if stream_has_started:
+                                chunk = chunk.model_copy(update={"content": stream_reader.build_error_content(content=chunk.content)})
                             yield chunk
                             return
 
@@ -231,6 +241,7 @@ class ProviderRequestForwarder:
                         if stream_reader.has_reached_stream_end:
                             break
                         if line is not None:
+                            stream_has_started = True
                             yield ProviderChunkResponse(content=line, status_code=chunk.status_code)
 
                     stream_was_fully_read = True

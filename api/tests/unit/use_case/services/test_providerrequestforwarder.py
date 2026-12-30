@@ -101,6 +101,9 @@ class StreamTestReader:
             return f"{self.request_id}/{self.model}/{line}"
         return line
 
+    def build_error_content(self, content: str) -> str:
+        return f"error:{content}"
+
     def build_usage_line(self, usage: Usage) -> str:
         return f"billed:{usage.prompt_tokens},{usage.completion_tokens}"
 
@@ -536,6 +539,7 @@ class TestForwardStreamToClient:
 
         # Assert
         assert [chunk.status_code for chunk in chunks] == [200, 503]
+        assert chunks[-1].content == 'error:{"detail": "Model is too busy"}'
         mock_usage_context.record_error.assert_called_once_with(error="StatusCodeModelError")
         billed = mock_usage_biller.bill.call_args.kwargs
         assert billed["completions"] == ["hi"]

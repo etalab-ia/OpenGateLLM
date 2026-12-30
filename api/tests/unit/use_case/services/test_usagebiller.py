@@ -161,6 +161,24 @@ class TestBill:
             cached_tokens=25,
         )
 
+    def test_should_bill_the_estimated_prompt_tokens_when_the_provider_reports_zero(
+        self, usage_biller, user, router, provider, mock_router_rate_limiter
+    ):
+        # Act
+        usage = usage_biller.bill(
+            authenticated_user=user,
+            router=router,
+            provider=provider,
+            estimated_prompt_tokens=67,
+            completions=["world"],
+            provider_usage=Usage(prompt_tokens=0, completion_tokens=38, total_tokens=38),
+            latency=LATENCY,
+        )
+
+        # Assert
+        assert (usage.prompt_tokens, usage.completion_tokens, usage.total_tokens) == (67, 38, 105)
+        assert mock_router_rate_limiter.update_rate_limit_state.call_args.kwargs["prompt_tokens"] == 67
+
     def test_should_bill_no_completion_tokens_and_record_the_error_when_the_completion_cannot_be_tokenized(
         self, usage_biller, user, router, provider, mock_model_tokenizer, mock_usage_context, mock_usage_repository, mock_router_rate_limiter
     ):

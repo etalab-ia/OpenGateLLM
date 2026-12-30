@@ -49,7 +49,7 @@ class UsageBiller:
             return BilledTokens(prompt_tokens=estimated_prompt_tokens, completion_tokens=self._count_completion_tokens(completions=completions))
 
         return BilledTokens(
-            prompt_tokens=provider_usage.prompt_tokens,
+            prompt_tokens=provider_usage.prompt_tokens or estimated_prompt_tokens,
             completion_tokens=provider_usage.completion_tokens,
             cached_tokens=provider_usage.prompt_tokens_details.cached_tokens,
         )

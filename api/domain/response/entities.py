@@ -78,7 +78,7 @@ class Response(Response, ProviderJsonResponse):
         extras = usage.model_extra
         return {
             **usage.model_dump(),
-            "input_tokens": extras.get("input_tokens", usage.prompt_tokens),
+            "input_tokens": extras.get("input_tokens") or usage.prompt_tokens,
             "output_tokens": extras.get("output_tokens", usage.completion_tokens),
             "input_tokens_details": {
                 "cached_tokens": usage.prompt_tokens_details.cached_tokens,
@@ -137,13 +137,29 @@ class ResponsesChunk:
             "tool_choice": "auto",
             "tools": [],
         }
-        sequence_number = last_chunk.get("sequence_number")
 
         return {
             "type": "response.incomplete",
-            "sequence_number": sequence_number + 1 if isinstance(sequence_number, int) else 0,
+            "sequence_number": ResponsesChunk.get_next_sequence_number(last_chunk=last_chunk),
             "response": {**fallback, **(last_response or {}), "status": "incomplete"},
         }
+
+    @staticmethod
+    def build_error_chunk(last_chunk: dict, message: str) -> dict:
+        """The event of a stream the gateway could not finish: without a `type`, the OpenAI SDK reads it as another event."""
+        return {
+            "type": "error",
+            "sequence_number": ResponsesChunk.get_next_sequence_number(last_chunk=last_chunk),
+            "code": "server_error",
+            "message": message,
+            "param": None,
+        }
+
+    @staticmethod
+    def get_next_sequence_number(last_chunk: dict) -> int:
+        sequence_number = last_chunk.get("sequence_number")
+
+        return sequence_number + 1 if isinstance(sequence_number, int) else 0
 
     @staticmethod
     def describe_error(event_type: str, error: dict) -> str:
@@ -175,7 +191,7 @@ class ResponsesStreamReader(BaseModel):
 
     model: str
     request_id: str
-    delivered_completions: list[str] = []
+    delivered_deltas: list[str] = []
     last_delivered_chunk: dict | None = None
     last_response: dict | None = None
     terminal_chunk: dict | None = None
@@ -187,6 +203,11 @@ class ResponsesStreamReader(BaseModel):
     @property
     def has_delivered_chunks(self) -> bool:
         return self.last_delivered_chunk is not None
+
+    @property
+    def delivered_completions(self) -> list[str]:
+        """The deltas as one text: the tokenizer separates the texts it is given, which would add a token to almost every delta."""
+        return ["".join(self.delivered_deltas)] if self.delivered_deltas else []
 
     def read(self, line: str) -> str | None:
         """The line to relay, rewritten under the router name, or None when it must not reach the client."""
@@ -224,11 +245,17 @@ class ResponsesStreamReader(BaseModel):
             return None
 
         if isinstance(delta := chunk.get("delta"), str) and delta:
-            self.delivered_completions.append(delta)
+            self.delivered_deltas.append(delta)
             if self.first_token_at is None:
                 self.first_token_at = datetime.now(tz=UTC)
 
         return f"event: {event_type}\ndata: {json.dumps(chunk)}"
+
+    def build_error_content(self, content: str) -> str:
+        detail = (ResponsesChunk.parse_chunk(chunk=content) or {}).get("detail")
+        message = detail if isinstance(detail, str) else content
+
+        return json.dumps(ResponsesChunk.build_error_chunk(last_chunk=self.last_delivered_chunk or {}, message=message))
 
     def build_usage_line(self, usage: Usage) -> str:
         if self.terminal_chunk is not None and self.terminal_chunk["type"] == "error":
