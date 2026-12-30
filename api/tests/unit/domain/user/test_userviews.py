@@ -55,21 +55,21 @@ class TestAuthenticatedUserViewCanAccessRouter:
 
     def test_should_grant_access_when_the_user_has_non_zero_limits_on_the_router(self):
         # Arrange
-        user = AuthenticatedUserFactory(policies=[PlanPolicy(router_id=1, rpm=10)], permissions=[])
+        user = AuthenticatedUserFactory(policies=[PlanPolicy(router_id=1, rpm=10)])
 
         # Act & Assert
         assert user.can_access_router(router_id=1) is True
 
     def test_should_refuse_access_when_the_user_has_no_limit_on_the_router(self):
         # Arrange
-        user = AuthenticatedUserFactory(policies=[PlanPolicy(router_id=2, rpm=10)], permissions=[])
+        user = AuthenticatedUserFactory(policies=[PlanPolicy(router_id=2, rpm=10)])
 
         # Act & Assert
         assert user.can_access_router(router_id=1) is False
 
     def test_should_refuse_access_when_one_limit_on_the_router_is_zero(self):
         # Arrange
-        user = AuthenticatedUserFactory(policies=[PlanPolicy(router_id=1, rpm=10, tpm=0)], permissions=[])
+        user = AuthenticatedUserFactory(policies=[PlanPolicy(router_id=1, rpm=10, tpm=0)])
 
         # Act & Assert
         assert user.can_access_router(router_id=1) is False

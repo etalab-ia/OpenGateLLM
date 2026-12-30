@@ -38,7 +38,7 @@ def use_case(mock_provider_liveness_probe, mock_router_concurrency_limiter, mock
 
 @pytest.fixture
 def command():
-    user = AuthenticatedUserFactory(id=1, policies=[PlanPolicy(router_id=1, rpm=100)], permissions=[])
+    user = AuthenticatedUserFactory(id=1, policies=[PlanPolicy(router_id=1, rpm=100)])
     return GetHealthModelsCommand(authenticated_user=user)
 
 

@@ -173,6 +173,66 @@ def entity_form_checkbox_field(
     )
 
 
+def entity_form_permissions_field(
+    groups: dict[str, dict[str, str]],
+    values: Any,
+    is_admin: Any,
+    on_item_change: Callable,
+    on_admin_change: Callable,
+    tooltip: str | None = None,
+    admin_tooltip: str | None = None,
+    disabled: Any = False,
+) -> rx.Component:
+    """An admin checkbox above one checkbox per permission, grouped under a title: `groups` maps each title to its permissions by label.
+
+    `on_item_change` receives the permission and whether it is now granted.
+    An admin holds every permission, so their boxes are shown checked and locked; `values` is left untouched.
+    """
+    return rx.vstack(
+        rx.hstack(
+            rx.heading("Platform permissions", size=HEADING_SIZE_FORM),
+            rx.cond(
+                bool(tooltip),
+                rx.tooltip(rx.icon("info", size=ICON_SIZE_TINY, color=rx.color("mauve", 10)), content=tooltip),
+            ),
+            spacing=SPACING_TINY,
+            align="center",
+        ),
+        rx.divider(),
+        # a card without its background and border, so that the box lines up with those of the cards below
+        rx.card(
+            entity_form_checkbox_field(label="Admin", value=is_admin, on_change=on_admin_change, tooltip=admin_tooltip, disabled=disabled),
+            style={"&::before, &::after": {"display": "none"}},
+        ),
+        rx.grid(
+            *[
+                rx.card(
+                    rx.vstack(
+                        rx.text(title, size=TEXT_SIZE_LABEL, weight="bold"),
+                        *[
+                            rx.checkbox(
+                                label,
+                                checked=is_admin | values.contains(permission),
+                                on_change=lambda checked, permission=permission: on_item_change(permission, checked),
+                                disabled=is_admin | disabled,
+                            )
+                            for label, permission in permissions.items()
+                        ],
+                        spacing=SPACING_TINY,
+                    )
+                )
+                for title, permissions in groups.items()
+            ],
+            columns="3",
+            spacing=SPACING_MEDIUM,
+            width="100%",
+        ),
+        spacing=SPACING_MEDIUM,
+        width="100%",
+        grid_column="1 / -1",
+    )
+
+
 def entity_settings_form(state: rx.State, title: str, fields: rx.grid) -> rx.Component:
     """Form to display information about an entity and edit it."""
     return rx.card(

@@ -3,7 +3,9 @@ from unittest.mock import create_autospec
 import pytest
 
 from api.domain.user import UserAuthorization, UserRepository
+from api.domain.user.entities import PlatformAccess, PlatformPermission
 from api.domain.user.errors import UserCannotReadUserError, UserNotFoundError
+from api.domain.user.views import UserWithAccessView
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.users import GetOneUserCommand, GetOneUserUseCase, GetOneUserUseCaseSuccess
 
@@ -17,6 +19,7 @@ def mock_user_repository():
 def mock_user_authorization():
     authorization = create_autospec(UserAuthorization, instance=True, spec_set=True)
     authorization.can_read_user.return_value = True
+    authorization.get_platform_access.return_value = PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER}))
     return authorization
 
 
@@ -32,7 +35,9 @@ def sample_user():
 
 class TestGetOneUserUseCase:
     @pytest.mark.asyncio
-    async def test_should_return_user_when_user_is_admin(self, use_case, mock_user_repository, mock_user_authorization, sample_user):
+    async def test_should_return_user_with_their_platform_access_when_user_is_allowed(
+        self, use_case, mock_user_repository, mock_user_authorization, sample_user
+    ):
         # Arrange
         mock_user_repository.get_user_by_id.return_value = sample_user
 
@@ -41,7 +46,10 @@ class TestGetOneUserUseCase:
 
         # Assert
         assert isinstance(result, GetOneUserUseCaseSuccess)
-        assert result.user == sample_user
+        assert result.user == UserWithAccessView.build(
+            user=sample_user, access=PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER}))
+        )
+        mock_user_authorization.get_platform_access.assert_awaited_once_with(user_id=sample_user.id)
         mock_user_authorization.can_read_user.assert_awaited_once_with(user_id=1, target_user_id=sample_user.id)
         mock_user_repository.get_user_by_id.assert_awaited_once_with(user_id=sample_user.id)
 

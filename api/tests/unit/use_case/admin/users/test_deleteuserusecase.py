@@ -4,8 +4,9 @@ import pytest
 
 from api.domain.organization import OrganizationAuthorization
 from api.domain.user import UserAuthorization, UserRepository
-from api.domain.user.entities import PlatformAccess
+from api.domain.user.entities import PlatformAccess, PlatformPermission
 from api.domain.user.errors import UserCannotDeleteUserError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
+from api.domain.user.views import UserWithAccessView
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.users import DeleteUserCommand, DeleteUserUseCase, DeleteUserUseCaseSuccess
 
@@ -19,6 +20,7 @@ def mock_user_repository():
 def mock_user_authorization():
     authorization = create_autospec(UserAuthorization, instance=True, spec_set=True)
     authorization.can_delete_user.return_value = True
+    authorization.get_platform_access.return_value = PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER}))
     return authorization
 
 
@@ -41,7 +43,7 @@ def sample_user():
 
 class TestDeleteUserUseCase:
     @pytest.mark.asyncio
-    async def test_should_return_deleted_user_when_admin_and_user_exists(
+    async def test_should_return_deleted_user_with_the_access_they_had_when_user_exists(
         self, use_case, mock_user_repository, mock_user_authorization, mock_organization_authorization, sample_user
     ):
         # Arrange
@@ -52,7 +54,9 @@ class TestDeleteUserUseCase:
 
         # Assert
         assert isinstance(result, DeleteUserUseCaseSuccess)
-        assert result.user == sample_user
+        assert result.user == UserWithAccessView.build(
+            user=sample_user, access=PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER}))
+        )
 
         mock_user_authorization.can_delete_user.assert_awaited_once_with(user_id=1, target_user_id=sample_user.id)
         mock_user_repository.delete_user.assert_awaited_once_with(user_id=sample_user.id)

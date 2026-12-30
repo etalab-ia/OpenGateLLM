@@ -3,8 +3,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from api.domain import BaseModel
-from api.infrastructure.fastapi.schemas import MIN_PASSWORD_LENGTH, UnixTimestamp, reject_password_over_max_bytes
-from api.infrastructure.fastapi.schemas.admin.roles import PermissionType
+from api.infrastructure.fastapi.schemas import MIN_PASSWORD_LENGTH, SortedPlatformPermissions, UnixTimestamp, reject_password_over_max_bytes
 
 
 class MeResponse(BaseModel):
@@ -13,7 +12,10 @@ class MeResponse(BaseModel):
     email: Annotated[str, Field(description="The user email.")]
     name: Annotated[str | None, Field(default=None, description="The user name.")]
     organization_id: Annotated[int, Field(description="The user organization ID.")]
-    permissions: Annotated[list[PermissionType], Field(description="The user permissions.")]
+    is_admin: Annotated[bool, Field(description="Whether the user is a platform admin. An admin holds every permission.")]
+    permissions: Annotated[
+        SortedPlatformPermissions, Field(description="The platform permissions granted to the user one by one. Empty for an admin.")
+    ]
     expires: Annotated[UnixTimestamp | None, Field(default=None, description="The user expiration timestamp. If None, the user will never expire.")]
 
 

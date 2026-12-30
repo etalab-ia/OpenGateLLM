@@ -3,8 +3,16 @@ import reflex as rx
 from app.core.variables import (
     SPACING_MEDIUM,
 )
+from app.features.users.models import PLATFORM_PERMISSIONS
 from app.features.users.state import UsersState
-from app.shared.components.forms import entity_create_form, entity_form_input_field, entity_form_select_field
+from app.shared.components.forms import (
+    entity_form_input_field,
+    entity_form_permissions_field,
+    entity_form_select_field,
+)
+
+ADMIN_TOOLTIP = "An admin holds every permission and is never rate limited."
+PERMISSIONS_TOOLTIP = "Platform permissions granted one by one. Creating or updating users is enough to make anyone an admin."
 
 
 def user_settings_form_fields() -> rx.Component:
@@ -30,13 +38,6 @@ def user_settings_form_fields() -> rx.Component:
             disabled=UsersState.edit_entity_loading,
             type="password",
             placeholder="Edit password (optional)",
-        ),
-        entity_form_select_field(
-            label="Role",
-            items=UsersState.roles_name_list,
-            value=UsersState.entity.role,
-            on_change=lambda value: UsersState.set_edit_entity_attribut("role", value),
-            placeholder="Select role",
         ),
         entity_form_select_field(
             label="Organization",
@@ -70,6 +71,16 @@ def user_settings_form_fields() -> rx.Component:
             min=1,
             max=10,
         ),
+        entity_form_permissions_field(
+            groups=PLATFORM_PERMISSIONS,
+            values=UsersState.entity.permissions,
+            is_admin=UsersState.entity.is_admin,
+            on_item_change=UsersState.set_edit_entity_permission,
+            on_admin_change=lambda value: UsersState.set_edit_entity_attribut("is_admin", value),
+            tooltip=PERMISSIONS_TOOLTIP,
+            admin_tooltip=ADMIN_TOOLTIP,
+            disabled=UsersState.edit_entity_loading,
+        ),
         columns="2",
         spacing=SPACING_MEDIUM,
         width="100%",
@@ -97,14 +108,6 @@ def user_create_form_fields() -> rx.Component:
             on_change=lambda value: UsersState.set_new_entity_attribut("password", value),
             placeholder="Enter password",
             type="password",
-        ),
-        entity_form_select_field(
-            label="Role*",
-            items=UsersState.roles_name_list,
-            value=UsersState.entity_to_create.role,
-            on_change=lambda value: UsersState.set_new_entity_attribut("role", value),
-            placeholder="Select role",
-            on_open_change=UsersState.handle_form_select_open_change,
         ),
         entity_form_select_field(
             label="Organization*",
@@ -139,16 +142,16 @@ def user_create_form_fields() -> rx.Component:
             min=1,
             max=10,
         ),
+        entity_form_permissions_field(
+            groups=PLATFORM_PERMISSIONS,
+            values=UsersState.entity_to_create.permissions,
+            is_admin=UsersState.entity_to_create.is_admin,
+            on_item_change=UsersState.set_new_entity_permission,
+            on_admin_change=lambda value: UsersState.set_new_entity_attribut("is_admin", value),
+            tooltip=PERMISSIONS_TOOLTIP,
+            admin_tooltip=ADMIN_TOOLTIP,
+        ),
         columns="2",
         spacing=SPACING_MEDIUM,
         width="100%",
-    )
-
-
-def user_create_form() -> rx.Component:
-    """Form to create a new role."""
-    return entity_create_form(
-        state=UsersState,
-        title="Create new user",
-        fields=user_create_form_fields(),
     )

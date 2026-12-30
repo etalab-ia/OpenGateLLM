@@ -37,6 +37,19 @@ class TestCreateUser:
         assert result.role_id == role.id
         assert result.plan_id == plan.id
 
+    async def test_should_store_no_role_when_the_role_is_omitted(self, repository, db_session):
+        # Arrange
+        plan = PlanSQLFactory()
+        organization = OrganizationSQLFactory()
+        await db_session.flush()
+
+        # Act
+        result = await repository.create_user(email="user@test.com", plan_id=plan.id, organization_id=organization.id)
+
+        # Assert
+        assert isinstance(result, User)
+        assert result.role_id is None
+
     async def test_should_store_plan_independently_of_role(self, repository, db_session):
         # Arrange
         role = RoleSQLFactory()

@@ -146,7 +146,6 @@ class AuthenticatedUserFactory(factory.Factory):
     email = factory.Faker("email")
     name = factory.Faker("name")
     organization_id = factory.Faker("random_int", min=1, max=1000)
-    permissions = factory.LazyFunction(lambda: random.sample(list(PermissionType), k=random.randint(1, len(PermissionType))))
     is_admin = False
     policies = factory.LazyFunction(lambda: [PlanPolicyFactory() for _ in range(random.randint(1, 3))])
     expires = factory.LazyFunction(lambda: datetime.now(tz=UTC) + timedelta(days=365))
@@ -155,7 +154,6 @@ class AuthenticatedUserFactory(factory.Factory):
     class Params:
         no_expiration = factory.Trait(expires=None)
         admin = factory.Trait(is_admin=True)
-        without_permission = factory.Trait(permissions=[])
 
 
 class KeyFactory(factory.Factory):

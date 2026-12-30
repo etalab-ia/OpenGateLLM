@@ -27,7 +27,7 @@ class AuthState(rx.State):
 
     user_organization_id: int | None = None
     user_expires: int | None = None
-    user_permissions: list[str] = []
+    is_admin: bool = False
     session_expiration: int | None = None
 
     # Loading state
@@ -79,7 +79,7 @@ class AuthState(rx.State):
         self._api_key_id = api_key_id
         self.user_organization_id = user_data.get("organization_id")
         self.user_expires = user_data.get("expires")
-        self.user_permissions = user_data.get("permissions", [])
+        self.is_admin = user_data.get("is_admin", False)
         self.email_input = ""
         self.password_input = ""
         self.session_expiration = expires
@@ -279,11 +279,6 @@ class AuthState(rx.State):
         finally:
             self.is_loading = False
             yield
-
-    @rx.var
-    def is_admin(self) -> bool:
-        """Check if user has admin permission."""
-        return "admin" in self.user_permissions
 
     @rx.event
     def password_logout(self):

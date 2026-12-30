@@ -77,7 +77,7 @@ def router(provider):
 
 @pytest.fixture
 def user():
-    return AuthenticatedUserFactory(id=1, without_permission=True, policies=[PlanPolicy(router_id=1, rpm=100), PlanPolicy(router_id=999, tpm=50)])
+    return AuthenticatedUserFactory(id=1, policies=[PlanPolicy(router_id=1, rpm=100), PlanPolicy(router_id=999, tpm=50)])
 
 
 @pytest.fixture

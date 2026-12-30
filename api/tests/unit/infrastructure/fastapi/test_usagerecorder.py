@@ -25,7 +25,7 @@ def _open(tracer: RequestTracer) -> UsageRecorder:
         request_id="3f2a",
         endpoint="/v1/chat/completions",
         user=AuthenticatedUserView(
-            id=USER_ID, email="alice@example.com", name="Alice", organization_id=1, permissions=[], policies=[], expires=None, priority=UserPriority()
+            id=USER_ID, email="alice@example.com", name="Alice", organization_id=1, policies=[], expires=None, priority=UserPriority()
         ),
         key=Key(id=7, name="my-key", user_id=USER_ID, value="sk-...", expires=None, created=now),
     )

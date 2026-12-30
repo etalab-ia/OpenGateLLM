@@ -6,7 +6,6 @@ from api.domain.plan.entities import PlanPolicy
 from api.domain.user import AuthenticatedUserQuery
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
-from api.infrastructure.postgres.models import Permission as PermissionTable
 from api.infrastructure.postgres.models import PlanPolicy as PlanPolicyTable
 from api.infrastructure.postgres.models import User as UserTable
 
@@ -39,14 +38,6 @@ class PostgresAuthenticatedUserQuery(AuthenticatedUserQuery):
 
     @staticmethod
     def _build_statement() -> Select:
-        permissions_subquery = (
-            select(func.array_agg(PermissionTable.permission))
-            .where(PermissionTable.role_id == UserTable.role_id)
-            .correlate(UserTable)
-            .scalar_subquery()
-            .label("permissions")
-        )
-
         policies_subquery = (
             select(
                 func.json_agg(
@@ -77,7 +68,6 @@ class PostgresAuthenticatedUserQuery(AuthenticatedUserQuery):
             UserTable.organization_id,
             UserTable.expires,
             UserTable.priority,
-            permissions_subquery,
             policies_subquery,
         )
 
@@ -86,7 +76,6 @@ class PostgresAuthenticatedUserQuery(AuthenticatedUserQuery):
     @staticmethod
     def _row_to_view(row) -> AuthenticatedUserView:
         data = dict(row._mapping)
-        data["permissions"] = data.get("permissions") or []
         data["policies"] = [PlanPolicy(**policy) for policy in data.get("policies") or []]
 
         return AuthenticatedUserView(**data)

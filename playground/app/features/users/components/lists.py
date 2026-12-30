@@ -1,9 +1,10 @@
 import reflex as rx
 
 from app.core.variables import SELECT_LARGE_WIDTH, SELECT_MEDIUM_WIDTH, SPACING_SMALL, TEXT_SIZE_LABEL, TEXT_SIZE_LARGE
-from app.features.users.components.dialogs import user_delete_dialog, user_settings_dialog
+from app.features.users.components.dialogs import user_create_dialog, user_delete_dialog, user_settings_dialog
 from app.features.users.models import User
 from app.features.users.state import UsersState
+from app.shared.components.buttons import add_button
 from app.shared.components.lists import entity_list, entity_row
 
 
@@ -23,6 +24,18 @@ def user_row_content(user: User) -> rx.Component:
                     color_scheme="blue",
                 ),
                 content="ID",
+            ),
+            rx.cond(user.is_admin, rx.badge("Admin", variant="soft", color_scheme="red")),
+            rx.cond(
+                user.permissions.length() > 0,
+                rx.tooltip(
+                    rx.badge(
+                        user.permissions.length().to(str) + " permission" + rx.cond(user.permissions.length() != 1, "s", ""),
+                        variant="soft",
+                        color_scheme="green",
+                    ),
+                    content=user.permissions.join(", "),
+                ),
             ),
             spacing=SPACING_SMALL,
         ),
@@ -85,13 +98,6 @@ def user_filters() -> rx.Component:
         ),
         rx.input(
             type="text",
-            value=UsersState.search_role_value,
-            on_change=UsersState.set_search_role,
-            placeholder="Enter role",
-            width=SELECT_MEDIUM_WIDTH,
-        ),
-        rx.input(
-            type="text",
             value=UsersState.search_organization_value,
             on_change=UsersState.set_search_organization,
             placeholder="Enter organization",
@@ -104,24 +110,28 @@ def user_filters() -> rx.Component:
 
 def users_list() -> rx.Component:
     """Users list."""
-    return entity_list(
-        state=UsersState,
-        title="Users",
-        entities=UsersState.users,
-        renderer_entity_row=user_renderer_row,
-        no_entities_message=rx.cond(
-            UsersState.has_active_filters,
-            "No users found",
-            "No users yet",
+    return rx.fragment(
+        entity_list(
+            state=UsersState,
+            title="Users",
+            entities=UsersState.users,
+            renderer_entity_row=user_renderer_row,
+            no_entities_message=rx.cond(
+                UsersState.has_active_filters,
+                "No users found",
+                "No users yet",
+            ),
+            no_entities_description=rx.cond(
+                UsersState.has_active_filters,
+                "No user matches your search or filters",
+                "Create your first user to get started",
+            ),
+            settings_dialog=user_settings_dialog(),
+            delete_dialog=user_delete_dialog(),
+            filters=user_filters(),
+            pagination=True,
+            sorting=True,
+            actions=add_button("Create user", on_click=lambda: UsersState.handle_create_entity_dialog_change(is_open=True)),
         ),
-        no_entities_description=rx.cond(
-            UsersState.has_active_filters,
-            "No user matches your search or filters",
-            "Create your first user to get started",
-        ),
-        settings_dialog=user_settings_dialog(),
-        delete_dialog=user_delete_dialog(),
-        filters=user_filters(),
-        pagination=True,
-        sorting=True,
+        user_create_dialog(),
     )

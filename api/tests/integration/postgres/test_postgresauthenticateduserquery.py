@@ -1,13 +1,11 @@
 import pytest
 
 from api.domain.plan.entities import PlanPolicy
-from api.domain.role.entities import PermissionType
 from api.domain.user.entities import UserPriority
 from api.domain.user.errors import UserNotFoundError
 from api.domain.user.views import AuthenticatedUserView
 from api.infrastructure.postgres import PostgresAuthenticatedUserQuery
 from api.tests.integration.factories.sql import (
-    PermissionSQLFactory,
     PlanPolicySQLFactory,
     PlanSQLFactory,
     RoleSQLFactory,
@@ -25,14 +23,11 @@ def query(db_session):
 class TestGetAuthenticatedUserById:
     async def test_should_return_user_when_user_exists(self, query, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        PermissionSQLFactory(role=role, permission=PermissionType.ADMIN)
-        PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
         router = RouterSQLFactory()
         plan = PlanSQLFactory()
         PlanPolicySQLFactory(plan=plan, router=router, tpm=100, tpd=None, rpm=10, rpd=0)
 
-        user = UserSQLFactory(role=role, plan=plan, name="Alice", priority=2)
+        user = UserSQLFactory(plan=plan, name="Alice", priority=2)
         await db_session.flush()
 
         # Act
@@ -44,7 +39,6 @@ class TestGetAuthenticatedUserById:
         assert result.email == user.email
         assert result.name == "Alice"
         assert result.organization_id == user.organization_id
-        assert set(result.permissions) == {PermissionType.ADMIN, PermissionType.READ_METRIC}
         assert result.policies == [PlanPolicy(router_id=router.id, tpm=100, tpd=None, rpm=10, rpd=0)]
         assert result.priority == UserPriority(2)
 
@@ -140,9 +134,7 @@ class TestGetAuthenticatedUserById:
 class TestGetAuthenticatedUserByEmail:
     async def test_should_return_user_when_email_matches(self, query, db_session):
         # Arrange
-        role = RoleSQLFactory()
-        PermissionSQLFactory(role=role, permission=PermissionType.READ_METRIC)
-        user = UserSQLFactory(role=role, email="found@example.com")
+        user = UserSQLFactory(email="found@example.com")
         await db_session.flush()
 
         # Act
@@ -152,7 +144,6 @@ class TestGetAuthenticatedUserByEmail:
         assert isinstance(result, AuthenticatedUserView)
         assert result.id == user.id
         assert result.email == "found@example.com"
-        assert result.permissions == [PermissionType.READ_METRIC]
 
     async def test_should_return_user_not_found_when_email_does_not_exist(self, query, db_session):
         # Act

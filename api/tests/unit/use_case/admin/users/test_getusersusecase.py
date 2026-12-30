@@ -4,8 +4,9 @@ import pytest
 
 from api.domain import EntitiesPage, SortOrder
 from api.domain.user import UserAuthorization, UserRepository
-from api.domain.user.entities import UserSortField
+from api.domain.user.entities import PlatformAccess, PlatformPermission, UserSortField
 from api.domain.user.errors import UserCannotReadUsersError
+from api.domain.user.views import UserWithAccessView
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.users import GetUsersCommand, GetUsersUseCase, GetUsersUseCaseSuccess
 
@@ -19,6 +20,7 @@ def mock_user_repository():
 def mock_user_authorization():
     authorization = create_autospec(UserAuthorization, instance=True, spec_set=True)
     authorization.can_read_users.return_value = True
+    authorization.get_platform_accesses.return_value = {}
     return authorization
 
 
@@ -31,7 +33,6 @@ def use_case(mock_user_repository, mock_user_authorization):
 def default_command():
     return GetUsersCommand(
         authenticated_user_id=1,
-        role_id=None,
         plan_id=None,
         organization_id=None,
         offset=0,
@@ -43,19 +44,29 @@ def default_command():
 
 class TestGetUsersUseCase:
     @pytest.mark.asyncio
-    async def test_should_return_users_page_with_default_filter(self, use_case, mock_user_repository, default_command):
+    async def test_should_return_users_with_their_platform_access_read_once_for_the_page(
+        self, use_case, mock_user_repository, mock_user_authorization, default_command
+    ):
         # Arrange
-        users = [UserFactory(id=10), UserFactory(id=11)]
+        users = [UserFactory(id=10), UserFactory(id=11), UserFactory(id=12)]
+        admin_access = PlatformAccess(is_admin=True)
+        reader_access = PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER}))
+        mock_user_authorization.get_platform_accesses.return_value = {10: admin_access, 11: reader_access}
 
-        mock_user_repository.get_users.return_value = EntitiesPage(total=2, data=users)
+        mock_user_repository.get_users.return_value = EntitiesPage(total=3, data=users)
 
         # Act
         result = await use_case.execute(command=default_command)
 
         # Assert
         assert isinstance(result, GetUsersUseCaseSuccess)
-        assert result.user_page.total == 2
-        assert result.user_page.data == users
+        assert result.user_page.total == 3
+        assert result.user_page.data == [
+            UserWithAccessView.build(user=users[0], access=admin_access),
+            UserWithAccessView.build(user=users[1], access=reader_access),
+            UserWithAccessView.build(user=users[2], access=PlatformAccess()),
+        ]
+        mock_user_authorization.get_platform_accesses.assert_awaited_once_with()
 
     @pytest.mark.asyncio
     async def test_should_return_user_cannot_read_users_error_without_reading_when_the_user_is_not_allowed(
@@ -94,11 +105,9 @@ class TestGetUsersUseCase:
         mock_user_repository.get_users.return_value = EntitiesPage(total=0, data=[])
         command = GetUsersCommand(
             authenticated_user_id=1,
-            role_id=5,
             plan_id=7,
             organization_id=3,
             email="target",
-            role_name="admin",
             organization_name="acme",
             offset=20,
             limit=50,
@@ -111,11 +120,9 @@ class TestGetUsersUseCase:
 
         # Assert
         mock_user_repository.get_users.assert_awaited_once_with(
-            role_id=5,
             plan_id=7,
             organization_id=3,
             email="target",
-            role_name="admin",
             organization_name="acme",
             offset=20,
             limit=50,

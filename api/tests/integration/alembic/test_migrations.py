@@ -314,6 +314,25 @@ def test_should_refill_the_role_limits_from_the_plan_named_like_the_role_when_dr
     ]
 
 
+def test_should_give_a_role_without_permissions_to_the_users_without_one_when_the_nullable_role_is_rolled_back(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "head")
+    with Session(empty_database) as session, bind_sql_factories(session):
+        UserSQLFactory(email="with-role@test", role=RoleSQLFactory(name="role_a"))
+        UserSQLFactory(email="without-role@test", role=None)
+        session.commit()
+
+    # Act
+    command.downgrade(alembic_config, "cfc3d8ee2536")
+
+    # Assert
+    with empty_database.connect() as connection:
+        roles = dict(connection.execute(text('SELECT u.email, role.name FROM "user" u JOIN role ON role.id = u.role_id')).all())
+        permissions = connection.execute(text("SELECT count(*) FROM permission")).scalar()
+    assert roles == {"with-role@test": "role_a", "without-role@test": "without_role"}
+    assert permissions == 0
+
+
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):
     command.upgrade(alembic_config, "head")
     command.check(alembic_config)
