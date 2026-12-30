@@ -27,6 +27,10 @@ HostingZone = StrEnum("HostingZone", {str(code).upper(): str(code) for code in s
 
 
 class ProviderJsonResponse(BaseModel):
+    def get_error(self) -> str | None:
+        """An error the provider reported inside a well-formed response."""
+        return None
+
     def get_completions(self) -> list[str]:
         return []
 
@@ -315,6 +319,9 @@ class ProviderResponse(BaseModel):
             return self.data.get_completions()
         else:
             return [self.text.strip()]
+
+    def get_error(self) -> str | None:
+        return self.data.get_error() if self.data is not None else None
 
     def get_usage(self) -> Usage | None:
         if self.data is None or "usage" not in self.data.model_fields_set:

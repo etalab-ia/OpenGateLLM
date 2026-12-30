@@ -53,6 +53,8 @@ class ProviderStreamReader(Protocol):
 
     delivered_completions: list[str]
     provider_usage: Usage | None
+    provider_error: str | None
+    """An error the provider reported inside a well-formed stream; relayed to the client, recorded on the trace."""
     first_token_at: datetime | None
     has_reached_stream_end: bool
 
@@ -108,6 +110,12 @@ class ProviderRequestForwarder:
 
         match result:
             case ProviderResponse() as provider_response:
+                if (provider_error := provider_response.get_error()) is not None:
+                    self.usage_context.record_error(error=provider_error)
+                    return ForwardedResponse(
+                        response=provider_response.with_usage(Usage()), headers=admitted_request.build_limit_headers(charged=False)
+                    )
+
                 usage = self.usage_biller.bill(
                     authenticated_user=command.authenticated_user,
                     router=admitted_request.router,
@@ -241,6 +249,8 @@ class ProviderRequestForwarder:
                         )
 
                 if stream_was_fully_read:
+                    if stream_reader.provider_error is not None:
+                        self.usage_context.record_error(error=stream_reader.provider_error)
                     usage = self.usage_biller.bill(
                         authenticated_user=authenticated_user,
                         router=router,

@@ -59,6 +59,17 @@ class TestResponsesAdapter:
         # Assert
         assert result.body["store"] is False
 
+    def test_should_forward_the_stream_flag_to_the_provider(self, responses_adapter):
+        # Arrange
+        request = ProviderRequestFactory(responses=True)
+        request.payload.stream = True
+
+        # Act
+        result = responses_adapter.to_http_request(request)
+
+        # Assert
+        assert result.body["stream"] is True
+
     def test_should_return_the_response_with_the_requested_model_and_request_id(self, responses_adapter):
         # Arrange
         request = ProviderRequestFactory(responses=True)

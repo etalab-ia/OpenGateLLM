@@ -18,8 +18,8 @@ class AdmittedRequest:
     estimated_prompt_tokens: int
     remaining_rate_limits: RouterRateLimitState
 
-    def build_limit_headers(self) -> dict[str, str]:
-        return self.remaining_rate_limits.build_limit_headers(self.estimated_prompt_tokens)
+    def build_limit_headers(self, charged: bool = True) -> dict[str, str]:
+        return self.remaining_rate_limits.build_limit_headers(self.estimated_prompt_tokens, charged=charged)
 
 
 type RequestAdmissionError = (
