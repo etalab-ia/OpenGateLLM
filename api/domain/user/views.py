@@ -6,7 +6,7 @@ from api.domain import EntitiesPage, UtcDatetime
 from api.domain.plan.entities import LimitType, PlanPolicy
 from api.domain.user.entities import PlatformAccess, PlatformPermission, User, UserPriority
 
-UserViewPage = EntitiesPage["UserView"]
+UserWithAccessViewPage = EntitiesPage["UserWithAccessView"]
 
 
 class AuthenticatedUserView(BaseModel):
@@ -51,7 +51,7 @@ class MeView(BaseModel):
     expires: UtcDatetime | None
 
 
-class UserView(BaseModel):
+class UserWithAccessView(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: int
@@ -69,7 +69,7 @@ class UserView(BaseModel):
     priority: UserPriority
 
     @classmethod
-    def build(cls, user: User, access: PlatformAccess) -> "UserView":
+    def build(cls, user: User, access: PlatformAccess) -> "UserWithAccessView":
         return cls(
             id=user.id,
             email=user.email,

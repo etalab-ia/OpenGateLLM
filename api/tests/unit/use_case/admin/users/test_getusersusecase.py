@@ -6,7 +6,7 @@ from api.domain import EntitiesPage, SortOrder
 from api.domain.user import UserAuthorization, UserRepository
 from api.domain.user.entities import PlatformAccess, PlatformPermission, UserSortField
 from api.domain.user.errors import UserCannotReadUsersError
-from api.domain.user.views import UserView
+from api.domain.user.views import UserWithAccessView
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.users import GetUsersCommand, GetUsersUseCase, GetUsersUseCaseSuccess
 
@@ -62,9 +62,9 @@ class TestGetUsersUseCase:
         assert isinstance(result, GetUsersUseCaseSuccess)
         assert result.user_page.total == 3
         assert result.user_page.data == [
-            UserView.build(user=users[0], access=admin_access),
-            UserView.build(user=users[1], access=reader_access),
-            UserView.build(user=users[2], access=PlatformAccess()),
+            UserWithAccessView.build(user=users[0], access=admin_access),
+            UserWithAccessView.build(user=users[1], access=reader_access),
+            UserWithAccessView.build(user=users[2], access=PlatformAccess()),
         ]
         mock_user_authorization.get_platform_accesses.assert_awaited_once_with()
 

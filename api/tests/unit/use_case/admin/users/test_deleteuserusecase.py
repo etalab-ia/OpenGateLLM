@@ -6,7 +6,7 @@ from api.domain.organization import OrganizationAuthorization
 from api.domain.user import UserAuthorization, UserRepository
 from api.domain.user.entities import PlatformAccess, PlatformPermission
 from api.domain.user.errors import UserCannotDeleteUserError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
-from api.domain.user.views import UserView
+from api.domain.user.views import UserWithAccessView
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.users import DeleteUserCommand, DeleteUserUseCase, DeleteUserUseCaseSuccess
 
@@ -54,7 +54,9 @@ class TestDeleteUserUseCase:
 
         # Assert
         assert isinstance(result, DeleteUserUseCaseSuccess)
-        assert result.user == UserView.build(user=sample_user, access=PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER})))
+        assert result.user == UserWithAccessView.build(
+            user=sample_user, access=PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER}))
+        )
 
         mock_user_authorization.can_delete_user.assert_awaited_once_with(user_id=1, target_user_id=sample_user.id)
         mock_user_repository.delete_user.assert_awaited_once_with(user_id=sample_user.id)

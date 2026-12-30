@@ -4,7 +4,7 @@ from api.domain.organization import OrganizationAuthorization
 from api.domain.user import UserAuthorization, UserRepository
 from api.domain.user.entities import PlatformAccess, User
 from api.domain.user.errors import UserCannotDeleteUserError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
-from api.domain.user.views import UserView
+from api.domain.user.views import UserWithAccessView
 
 
 @dataclass
@@ -15,7 +15,7 @@ class DeleteUserCommand:
 
 @dataclass
 class DeleteUserUseCaseSuccess:
-    user: UserView
+    user: UserWithAccessView
 
 
 type DeleteUserUseCaseResult = DeleteUserUseCaseSuccess | UserNotFoundError | UserHasRoutersError | UserHasProvidersError | UserCannotDeleteUserError
@@ -40,7 +40,7 @@ class DeleteUserUseCase:
                 access = await self.user_authorization.get_platform_access(user_id=user.id)
                 await self.user_authorization.change_platform_access(user_id=user.id, access=PlatformAccess())
                 await self.organization_authorization.remove_organization_user(organization_id=user.organization_id, user_id=user.id)
-                return DeleteUserUseCaseSuccess(user=UserView.build(user=user, access=access))
+                return DeleteUserUseCaseSuccess(user=UserWithAccessView.build(user=user, access=access))
             case UserHasRoutersError() as error:
                 return error
             case UserHasProvidersError() as error:

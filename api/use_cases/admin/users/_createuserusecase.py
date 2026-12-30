@@ -10,7 +10,7 @@ from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyEx
 from api.domain.user import UserAuthorization, UserPasswordEncoder, UserRepository
 from api.domain.user.entities import PlatformAccess, User, UserPriority
 from api.domain.user.errors import UserAlreadyExistsError, UserCannotCreateUserError, UserNotFoundError
-from api.domain.user.views import UserView
+from api.domain.user.views import UserWithAccessView
 
 
 @dataclass
@@ -28,7 +28,7 @@ class CreateUserCommand:
 
 @dataclass
 class CreateUserUseCaseSuccess:
-    user: UserView
+    user: UserWithAccessView
 
 
 type CreateUserUseCaseResult = (
@@ -93,6 +93,6 @@ class CreateUserUseCase:
                 await self.organization_authorization.add_organization_user(organization_id=user.organization_id, user_id=user.id)
                 await self.project_authorization.add_project_user(project_id=project_user.project_id, user_id=user.id)
                 await self.user_authorization.change_platform_access(user_id=user.id, access=command.access)
-                return CreateUserUseCaseSuccess(user=UserView.build(user=user, access=command.access))
+                return CreateUserUseCaseSuccess(user=UserWithAccessView.build(user=user, access=command.access))
             case error:
                 return error

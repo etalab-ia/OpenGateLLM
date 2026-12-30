@@ -5,7 +5,7 @@ import pytest
 from api.domain.user import UserAuthorization, UserRepository
 from api.domain.user.entities import PlatformAccess, PlatformPermission
 from api.domain.user.errors import UserCannotReadUserError, UserNotFoundError
-from api.domain.user.views import UserView
+from api.domain.user.views import UserWithAccessView
 from api.tests.unit.use_case.factories import UserFactory
 from api.use_cases.admin.users import GetOneUserCommand, GetOneUserUseCase, GetOneUserUseCaseSuccess
 
@@ -46,7 +46,9 @@ class TestGetOneUserUseCase:
 
         # Assert
         assert isinstance(result, GetOneUserUseCaseSuccess)
-        assert result.user == UserView.build(user=sample_user, access=PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER})))
+        assert result.user == UserWithAccessView.build(
+            user=sample_user, access=PlatformAccess(permissions=frozenset({PlatformPermission.CAN_READ_USER}))
+        )
         mock_user_authorization.get_platform_access.assert_awaited_once_with(user_id=sample_user.id)
         mock_user_authorization.can_read_user.assert_awaited_once_with(user_id=1, target_user_id=sample_user.id)
         mock_user_repository.get_user_by_id.assert_awaited_once_with(user_id=sample_user.id)

@@ -4,7 +4,7 @@ from api.domain import SortOrder
 from api.domain.user import UserAuthorization, UserRepository
 from api.domain.user.entities import PlatformAccess, UserSortField
 from api.domain.user.errors import UserCannotReadUsersError
-from api.domain.user.views import UserView, UserViewPage
+from api.domain.user.views import UserWithAccessView, UserWithAccessViewPage
 
 
 @dataclass
@@ -22,7 +22,7 @@ class GetUsersCommand:
 
 @dataclass
 class GetUsersUseCaseSuccess:
-    user_page: UserViewPage
+    user_page: UserWithAccessViewPage
 
 
 type GetUsersUseCaseResult = GetUsersUseCaseSuccess | UserCannotReadUsersError
@@ -51,6 +51,6 @@ class GetUsersUseCase:
         )
 
         accesses = await self.user_authorization.get_platform_accesses()
-        users = [UserView.build(user=user, access=accesses.get(user.id, PlatformAccess())) for user in user_page.data]
+        users = [UserWithAccessView.build(user=user, access=accesses.get(user.id, PlatformAccess())) for user in user_page.data]
 
-        return GetUsersUseCaseSuccess(user_page=UserViewPage(total=user_page.total, data=users))
+        return GetUsersUseCaseSuccess(user_page=UserWithAccessViewPage(total=user_page.total, data=users))

@@ -12,7 +12,7 @@ from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyEx
 from api.domain.user import UserAuthorization, UserPasswordEncoder, UserRepository
 from api.domain.user.entities import PlatformAccess, User, UserPriority
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserCannotUpdateUserError, UserNotFoundError
-from api.domain.user.views import UserView
+from api.domain.user.views import UserWithAccessView
 
 
 @dataclass
@@ -32,7 +32,7 @@ class UpdateUserCommand:
 
 @dataclass
 class UpdateUserUseCaseSuccess:
-    user: UserView
+    user: UserWithAccessView
 
 
 type UpdateUserUseCaseResult = (
@@ -135,4 +135,4 @@ class UpdateUserUseCase:
                     case ProjectUserRole.USER:
                         await self.project_authorization.remove_project_user(project_id=removed_project_user.project_id, user_id=user.id)
             await self.project_authorization.add_project_user(project_id=default_project.id, user_id=user.id)
-        return UpdateUserUseCaseSuccess(user=UserView.build(user=user, access=command.access))
+        return UpdateUserUseCaseSuccess(user=UserWithAccessView.build(user=user, access=command.access))
