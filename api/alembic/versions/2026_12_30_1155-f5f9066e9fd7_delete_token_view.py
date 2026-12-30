@@ -19,7 +19,8 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema.
     
-    Contract: Delete Token view on Key Table
+    Contract: Delete Token view on Key Table,
+    which only kept the releases before 0.9.9 working after token was renamed to key.
     """
 
     op.execute("DROP VIEW token")
