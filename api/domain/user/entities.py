@@ -38,10 +38,11 @@ class PlatformPermission(StrEnum):
 
     CAN_READ_PROJECT = "can_read_project"
     CAN_UPDATE_PROJECT = "can_update_project"
+    CAN_DELETE_PROJECT = "can_delete_project"
+
     CAN_CREATE_PROJECT_USER = "can_create_project_user"
     CAN_UPDATE_PROJECT_USER = "can_update_project_user"
     CAN_DELETE_PROJECT_USER = "can_delete_project_user"
-    CAN_DELETE_PROJECT = "can_delete_project"
 
     CAN_CREATE_USER = "can_create_user"
     CAN_READ_USER = "can_read_user"
@@ -57,6 +58,9 @@ class PlatformPermission(StrEnum):
     CAN_READ_PLAN = "can_read_plan"
     CAN_UPDATE_PLAN = "can_update_plan"
     CAN_DELETE_PLAN = "can_delete_plan"
+
+    CAN_READ_KEY = "can_read_key"
+    CAN_DELETE_KEY = "can_delete_key"
 
     CAN_READ_METRICS = "can_read_metrics"
 

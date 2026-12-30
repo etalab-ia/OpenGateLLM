@@ -25,7 +25,10 @@ These rights are stored in OpenFGA and apply from the user's next request.
 | Users | `can_create_user`, `can_read_user`, `can_update_user`, `can_delete_user` |
 | Routers and providers | `can_create_router`, `can_read_router`, `can_update_router`, `can_delete_router` |
 | Plans | `can_create_plan`, `can_read_plan`, `can_update_plan`, `can_delete_plan` |
+| Keys | `can_read_key`, `can_delete_key` |
 | Metrics | `can_read_metrics` |
+
+`can_read_key` and `can_delete_key` apply to the keys of every user, through `/v1/admin/keys`. Only an admin can create a key for another user, because the response holds the full key: whoever creates it can act as that user. Users need no permission to manage their own keys with `/v1/keys`.
 
 <Aside type="danger" title="Managing users is equivalent to being admin">
 A user holding `can_create_user` or `can_update_user` can set `is_admin` to `true` on any user, themselves included. Grant these two permissions only to people you would make admin.

@@ -44,6 +44,12 @@ tuples:
   - user: user:judy
     relation: can_read_metrics
     object: platform:api
+  - user: user:heidi
+    relation: can_read_key
+    object: platform:api
+  - user: user:ivan
+    relation: can_delete_key
+    object: platform:api
 
 tests:
   - name: a platform admin has every platform permission
@@ -78,6 +84,9 @@ tests:
           can_read_plan: true
           can_update_plan: true
           can_delete_plan: true
+          can_create_key: true
+          can_read_key: true
+          can_delete_key: true
           can_read_metrics: true
 
   - name: a user who is not a platform admin has no platform permission
@@ -112,6 +121,9 @@ tests:
           can_read_plan: false
           can_update_plan: false
           can_delete_plan: false
+          can_create_key: false
+          can_read_key: false
+          can_delete_key: false
           can_read_metrics: false
 
   - name: a user granted one platform permission holds that permission only
@@ -146,6 +158,9 @@ tests:
           can_read_plan: false
           can_update_plan: false
           can_delete_plan: false
+          can_create_key: false
+          can_read_key: false
+          can_delete_key: false
           can_read_metrics: false
 
   - name: a user granted can_read_metrics can read the metrics and holds no admin right
@@ -157,6 +172,23 @@ tests:
           can_read_metrics: true
           can_read_user: false
           can_create_role: false
+
+  - name: a user granted one key permission holds that permission only, and cannot create keys
+    check:
+      - user: user:heidi
+        object: platform:api
+        assertions:
+          admin: false
+          can_create_key: false
+          can_read_key: true
+          can_delete_key: false
+      - user: user:ivan
+        object: platform:api
+        assertions:
+          admin: false
+          can_create_key: false
+          can_read_key: false
+          can_delete_key: true
 
   - name: a platform admin can act on the platform's organizations
     check:

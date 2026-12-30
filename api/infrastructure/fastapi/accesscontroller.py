@@ -17,16 +17,12 @@ from api.infrastructure.fastapi.endpoints.exceptions import (
     AccountExpiredHTTPException,
     InvalidAPIKeyHTTPException,
     InvalidAuthenticationSchemeHTTPException,
-    NotAdminUserHTTPException,
 )
 
 http_bearer = HTTPBearer()
 
 
 class AccessController:
-    def __init__(self, only_admin: bool = False):
-        self.only_admin = only_admin
-
     @staticmethod
     def _set_value_in_request_context(request_context: ContextVar[RequestContext], key: str, value: Any) -> None:
         setattr(request_context.get(), key, value)
@@ -71,8 +67,5 @@ class AccessController:
             raise AccountExpiredHTTPException()
 
         user = user.model_copy(update={"is_admin": await user_authorization.is_platform_admin(user_id=user.id)})
-
-        if self.only_admin and not user.is_admin:
-            raise NotAdminUserHTTPException()
 
         self._set_value_in_request_context(request_context=request_context, key="user", value=user)

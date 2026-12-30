@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 
 from api.dependencies import create_key_use_case_factory
-from api.domain.key.errors import KeyExpirationInvalidError, KeyNameReservedError
+from api.domain.key.errors import KeyExpirationInvalidError, KeyNameReservedError, UserCannotCreateKeyError
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import create_key
@@ -69,6 +69,11 @@ class TestCreateKey:
                 404,
                 "User 99 not found.",
             ),
+            (
+                UserCannotCreateKeyError(user_id=7),
+                403,
+                "User 7 is not allowed to perform this action.",
+            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -85,7 +90,7 @@ class TestCreateKey:
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
 
-    async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
+    async def test_should_return_403_when_the_user_holds_no_permission(self, client: AsyncClient, db_session):
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
@@ -96,7 +101,19 @@ class TestCreateKey:
         )
 
         assert response.status_code == 403, response.text
-        assert response.json().get("detail") == "User has no admin rights."
+        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
+
+    async def test_should_create_the_key_when_a_user_without_permission_targets_themselves(self, client: AsyncClient, db_session):
+        # Arrange
+        regular_user = UserSQLFactory(regular_user=True)
+        key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
+
+        # Act
+        response = await client.post(url=URL, headers={"Authorization": f"Bearer {key.value}"}, json=_valid_body(user_id=regular_user.id))
+
+        # Assert
+        assert response.status_code == 201, response.text
+        assert response.json()["user_id"] == regular_user.id
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",

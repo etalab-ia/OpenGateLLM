@@ -1,4 +1,5 @@
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
 import pytest
 import pytest_asyncio
 
@@ -128,7 +129,7 @@ class TestGetKeys:
         assert data["data"][0]["name"] == "revoked-key"
         assert data["data"][0]["revoked"] is True
 
-    async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
+    async def test_should_return_403_when_the_user_holds_no_permission(self, client: AsyncClient, db_session):
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
@@ -138,7 +139,23 @@ class TestGetKeys:
         )
 
         assert response.status_code == 403, response.text
-        assert response.json().get("detail") == "User has no admin rights."
+        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
+
+    async def test_should_return_the_keys_of_another_user_when_the_user_holds_can_read_key(self, client: AsyncClient, db_session, openfga_client):
+        # Arrange
+        reader = UserSQLFactory(regular_user=True)
+        reader_key = await create_key(db_session, name="reader_key", user=reader, never_expires=True)
+        user = UserSQLFactory()
+        key = KeySQLFactory(user=user, never_expires=True)
+        await db_session.flush()
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{reader.id}", relation="can_read_key", object="platform:api")])
+
+        # Act
+        response = await client.get(url=URL, params={"user": user.id}, headers={"Authorization": f"Bearer {reader_key.value}"})
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert [item["id"] for item in response.json()["data"]] == [key.id]
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",

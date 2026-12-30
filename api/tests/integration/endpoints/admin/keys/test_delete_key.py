@@ -1,11 +1,12 @@
 from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
+from openfga_sdk.client.models import ClientTuple
 import pytest
 import pytest_asyncio
 
 from api.dependencies import delete_key_use_case_factory
-from api.domain.key.errors import KeyNotFoundError
+from api.domain.key.errors import KeyNotFoundError, UserCannotDeleteKeyError
 from api.infrastructure.fastapi.routes import EndpointRoute
 from api.tests.helpers import INVALID_API_KEY, create_key
 from api.tests.integration.factories.sql import KeySQLFactory, UserSQLFactory
@@ -48,6 +49,11 @@ class TestDeleteKey:
                 404,
                 "Key 1 not found.",
             ),
+            (
+                UserCannotDeleteKeyError(user_id=7),
+                403,
+                "User 7 is not allowed to perform this action.",
+            ),
         ],
     )
     async def test_error_maps_to_correct_http_status(self, client: AsyncClient, app, use_case_result, expected_status, expected_detail):
@@ -63,7 +69,7 @@ class TestDeleteKey:
         assert response.status_code == expected_status
         assert response.json().get("detail") == expected_detail
 
-    async def test_rejects_non_admin_user(self, client: AsyncClient, db_session):
+    async def test_should_return_403_when_the_user_holds_no_permission(self, client: AsyncClient, db_session):
         regular_user = UserSQLFactory(regular_user=True)
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
@@ -73,7 +79,22 @@ class TestDeleteKey:
         )
 
         assert response.status_code == 403, response.text
-        assert response.json().get("detail") == "User has no admin rights."
+        assert response.json().get("detail") == f"User {regular_user.id} is not allowed to perform this action."
+
+    async def test_should_revoke_the_key_of_another_user_when_the_user_holds_can_delete_key(self, client: AsyncClient, db_session, openfga_client):
+        # Arrange
+        revoker = UserSQLFactory(regular_user=True)
+        revoker_key = await create_key(db_session, name="revoker_key", user=revoker, never_expires=True)
+        key = KeySQLFactory(user=UserSQLFactory(), never_expires=True)
+        await db_session.flush()
+        await openfga_client.write_tuples([ClientTuple(user=f"user:{revoker.id}", relation="can_delete_key", object="platform:api")])
+
+        # Act
+        response = await client.delete(url=f"{URL}/{key.id}", headers={"Authorization": f"Bearer {revoker_key.value}"})
+
+        # Assert
+        assert response.status_code == 200, response.text
+        assert response.json()["revoked"] is True
 
     @pytest.mark.parametrize(
         "headers,expected_status,expected_detail",

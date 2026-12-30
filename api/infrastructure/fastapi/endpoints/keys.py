@@ -67,7 +67,7 @@ async def create_key(
     Create a new API key for the authenticated user.
     """
 
-    command = CreateKeyCommand(user_id=authenticated_user.id, name=body.name, expire=body.expires)
+    command = CreateKeyCommand(authenticated_user_id=authenticated_user.id, user_id=authenticated_user.id, name=body.name, expire=body.expires)
     result = await create_me_key_use_case.execute(command)
 
     match result:
@@ -110,6 +110,7 @@ async def get_keys(
     """
 
     command = GetKeysCommand(
+        authenticated_user_id=authenticated_user.id,
         user_id=authenticated_user.id,
         offset=offset,
         limit=limit,
@@ -151,7 +152,7 @@ async def get_key(
     Get one of your API keys by ID.
     """
 
-    command = GetOneKeyCommand(key_id=key_id, user_id=authenticated_user.id)
+    command = GetOneKeyCommand(authenticated_user_id=authenticated_user.id, key_id=key_id, user_id=authenticated_user.id)
     result = await get_one_key_use_case.execute(command)
 
     match result:
@@ -216,7 +217,7 @@ async def delete_key(
     Revoke an API key. A revoked key can no longer be used.
     """
 
-    command = DeleteKeyCommand(key_id=key_id, user_id=authenticated_user.id)
+    command = DeleteKeyCommand(authenticated_user_id=authenticated_user.id, key_id=key_id, user_id=authenticated_user.id)
     result = await delete_key_use_case.execute(command)
 
     match result:
