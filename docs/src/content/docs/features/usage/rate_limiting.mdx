@@ -51,7 +51,7 @@ The policies of a plan also decide which models its users can access:
 1. **Before the provider call**: the request is rejected with a 429 if no request is left in the RPM or RPD window, or if fewer tokens are left in the TPM or TPD window than the prompt counts. A rejected request never reaches the provider and is not counted.
 2. **After a successful response**: the request counts as 1 against RPM and RPD, and its tokens count against TPM and TPD, see [Token counts](#token-counts).
 
-Failed requests are never counted. A streamed chat completion is counted when the stream ends; if it is cut off, only the tokens already delivered are counted.
+Failed requests are not counted. A streamed response (`/v1/chat/completions` or `/v1/responses`) is counted when the stream ends, even if the provider reports a failure in it; if it is cut off, only the tokens already delivered are counted.
 
 ### Token counts
 

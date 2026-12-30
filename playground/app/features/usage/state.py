@@ -41,6 +41,7 @@ class UsageState(EntityState):
             "/v1/embeddings",
             "/v1/ocr",
             "/v1/rerank",
+            "/v1/responses",
             "/v1/search",
         ]
 

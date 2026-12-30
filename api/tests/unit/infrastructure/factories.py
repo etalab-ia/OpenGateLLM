@@ -8,6 +8,7 @@ from api.domain.chat.entities import CreateChatCompletionsBody
 from api.domain.embeddings.entities import CreateEmbeddingsBody, Embeddings
 from api.domain.provider.entities import ProviderEndpoint, ProviderModel, ProviderModels, ProviderRequest, ProviderResponse
 from api.domain.rerank.entities import CreateRerankBody, Rerank, RerankResult
+from api.domain.response.entities import CreateResponsesBody
 from api.domain.router.entities import RouterType
 
 fake = Faker()
@@ -51,6 +52,12 @@ class ProviderRequestFactory(factory.Factory):
             ),
         )
         models = factory.Trait(endpoint=ProviderEndpoint.MODELS)
+        responses = factory.Trait(
+            endpoint=ProviderEndpoint.RESPONSES,
+            payload=factory.LazyAttribute(
+                lambda self: CreateResponsesBody(model="openweight-chat", input=[{"role": "user", "content": fake.sentence()}])
+            ),
+        )
         rerank = factory.Trait(
             endpoint=ProviderEndpoint.RERANK,
             payload=factory.LazyAttribute(

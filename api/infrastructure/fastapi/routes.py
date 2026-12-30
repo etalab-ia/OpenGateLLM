@@ -17,6 +17,7 @@ class RouterName(StrEnum):
     ORGANIZATIONS = ("organizations", "api.infrastructure.fastapi.endpoints.organizations")
     PROJECTS = ("projects", "api.infrastructure.fastapi.endpoints.projects")
     RERANK = ("rerank", "api.infrastructure.fastapi.endpoints.rerank")
+    RESPONSES = ("responses", "api.infrastructure.fastapi.endpoints.responses")
     USAGE = ("usage", "api.infrastructure.fastapi.endpoints.usage")
 
     def __new__(cls, value: str, module_path: str):
@@ -56,4 +57,5 @@ class EndpointRoute(StrEnum):
     PROJECTS = "/organizations/projects"
     PROJECT_USERS = "/organizations/projects/{project_id}/users"
     RERANK = "/rerank"
+    RESPONSES = "/responses"
     USAGE = "/usage"
