@@ -27,12 +27,29 @@ class TestResponsesUsage:
         # Assert
         assert usage.input_tokens_details.cached_tokens == 7
 
-    def test_should_report_no_reasoning_tokens(self):
+    def test_should_report_no_reasoning_tokens_when_the_provider_reported_none(self):
         # Act
         usage = ResponsesUsage.model_validate(_usage())
 
         # Assert
         assert usage.output_tokens_details.reasoning_tokens == 0
+
+    def test_should_forward_the_reasoning_and_cache_write_tokens_the_provider_reported(self):
+        # Act
+        usage = ResponsesUsage.model_validate(
+            _usage(
+                input_tokens=32,
+                output_tokens=12,
+                input_tokens_details={"cached_tokens": 16, "cache_write_tokens": 16},
+                output_tokens_details={"reasoning_tokens": 3},
+            )
+        )
+
+        # Assert
+        assert (usage.input_tokens, usage.output_tokens) == (32, 12)
+        assert usage.input_tokens_details.cache_write_tokens == 16
+        assert usage.output_tokens_details.reasoning_tokens == 3
+        assert (usage.prompt_tokens, usage.completion_tokens) == (3, 2)
 
     def test_should_default_to_an_empty_usage(self):
         # Act
