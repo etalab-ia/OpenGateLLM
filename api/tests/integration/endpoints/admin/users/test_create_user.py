@@ -11,12 +11,13 @@ from api.dependencies import _get_user_authorization, create_user_use_case_facto
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
+from api.domain.user.entities import PlatformAccess
 from api.domain.user.errors import UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaUserAuthorization
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.infrastructure.postgres.models import User as UserTable
 from api.tests.helpers import create_key
-from api.tests.integration.endpoints.admin.users.utils import override_with_failing_platform_access_change, read_platform_relations
 from api.tests.integration.factories.sql import OrganizationSQLFactory, PlanSQLFactory, ProjectSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
@@ -93,7 +94,8 @@ class TestCreateUser:
         assert response.status_code == 201, response.text
         assert response.json()["is_admin"] is True
         assert response.json()["permissions"] == []
-        assert await read_platform_relations(openfga_client, user_id=response.json()["id"]) == {"admin"}
+        platform_relations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{response.json()['id']}", object="platform:api"))
+        assert {relation_tuple.key.relation for relation_tuple in platform_relations.tuples} == {"admin"}
 
     async def test_should_only_allow_the_granted_permissions_when_the_user_is_not_admin(self, client: AsyncClient, db_session, openfga_client):
         # Arrange
@@ -114,7 +116,8 @@ class TestCreateUser:
         assert response.json()["is_admin"] is False
         assert response.json()["permissions"] == ["can_create_router", "can_read_user"]
         user_id = response.json()["id"]
-        assert await read_platform_relations(openfga_client, user_id=user_id) == {"can_read_user", "can_create_router"}
+        platform_relations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user_id}", object="platform:api"))
+        assert {relation_tuple.key.relation for relation_tuple in platform_relations.tuples} == {"can_read_user", "can_create_router"}
 
         user = await db_session.get(UserTable, user_id)
         key = await create_key(db_session, name="created_user_key", user=user, never_expires=True)
@@ -122,13 +125,20 @@ class TestCreateUser:
         assert (await client.get(url=URL, headers=headers)).status_code == 200
         assert (await client.delete(url=f"{URL}/{user_id}", headers=headers)).status_code == 403
 
-    async def test_should_not_create_the_user_when_openfga_fails(self, client: AsyncClient, app, db_session):
+    async def test_should_not_create_the_user_when_openfga_fails(self, client: AsyncClient, app, db_session, openfga_client):
         # Arrange
         plan = PlanSQLFactory()
         organization = OrganizationSQLFactory()
         ProjectSQLFactory(organization=organization, default=True)
         await db_session.flush()
-        app.dependency_overrides[_get_user_authorization] = override_with_failing_platform_access_change(app)
+
+        class FailingUserAuthorization(OpenFgaUserAuthorization):
+            async def change_platform_access(self, user_id: int, access: PlatformAccess) -> None:
+                raise ConnectionError("OpenFGA is unavailable")
+
+        app.dependency_overrides[_get_user_authorization] = lambda: FailingUserAuthorization(
+            openfga_client=OpenFgaAuthorizationClient(client=openfga_client)
+        )
 
         # Act
         response = await client.post(

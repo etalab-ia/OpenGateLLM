@@ -13,12 +13,13 @@ from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
 from api.domain.project.entities import ProjectUserRole
 from api.domain.project.errors import ProjectNotFoundError, ProjectUserAlreadyExistsError
+from api.domain.user.entities import PlatformAccess
 from api.domain.user.errors import IncorrectCurrentPasswordError, UserAlreadyExistsError, UserNotFoundError
 from api.infrastructure.fastapi.routes import EndpointRoute
+from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaUserAuthorization
 from api.infrastructure.postgres.models import ProjectUser as ProjectUserTable
 from api.infrastructure.postgres.models import User as UserTable
 from api.tests.helpers import INVALID_API_KEY, create_key
-from api.tests.integration.endpoints.admin.users.utils import override_with_failing_platform_access_change, read_platform_relations
 from api.tests.integration.factories.sql import OrganizationSQLFactory, ProjectSQLFactory, ProjectUserSQLFactory, UserSQLFactory
 
 URL = f"/v1{EndpointRoute.ADMIN_USERS}"
@@ -121,13 +122,21 @@ class TestUpdateUser:
         assert response.status_code == 200, response.text
         assert response.json()["is_admin"] is ("admin" in expected_relations)
         assert response.json()["permissions"] == sorted(expected_relations - {"admin"})
-        assert await read_platform_relations(openfga_client, user_id=user.id) == expected_relations
+        platform_relations = await openfga_client.read(ReadRequestTupleKey(user=f"user:{user.id}", object="platform:api"))
+        assert {relation_tuple.key.relation for relation_tuple in platform_relations.tuples} == expected_relations
 
-    async def test_should_not_update_the_user_when_openfga_fails(self, client: AsyncClient, app, db_session):
+    async def test_should_not_update_the_user_when_openfga_fails(self, client: AsyncClient, app, db_session, openfga_client):
         # Arrange
         user = UserSQLFactory()
         await db_session.flush()
-        app.dependency_overrides[_get_user_authorization] = override_with_failing_platform_access_change(app)
+
+        class FailingUserAuthorization(OpenFgaUserAuthorization):
+            async def change_platform_access(self, user_id: int, access: PlatformAccess) -> None:
+                raise ConnectionError("OpenFGA is unavailable")
+
+        app.dependency_overrides[_get_user_authorization] = lambda: FailingUserAuthorization(
+            openfga_client=OpenFgaAuthorizationClient(client=openfga_client)
+        )
 
         # Act
         response = await client.patch(
