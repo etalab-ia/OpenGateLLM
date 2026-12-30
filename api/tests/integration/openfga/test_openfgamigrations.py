@@ -1,9 +1,12 @@
+from collections.abc import Awaitable, Callable
+
 import asyncpg
 from openfga_sdk.client import OpenFgaClient
 from openfga_sdk.client.models import ClientTuple
 from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 
 from api.domain.project.entities import ProjectUserRole
 from api.infrastructure.openfga.migrations import (
@@ -42,42 +45,57 @@ async def read_stored_relations(openfga_client: OpenFgaClient) -> list[tuple[str
     return [(stored.key.user, stored.key.relation, stored.key.object) for stored in response.tuples]
 
 
+@pytest_asyncio.fixture
+async def create_user_with_permission(db_session) -> Callable[[str], Awaitable[int]]:
+    """The tables `m001` reads are gone from the models: recreate them in the transaction of the test, which is rolled back."""
+    await db_session.execute(text("CREATE TABLE permission (role_id integer NOT NULL, permission varchar NOT NULL)"))
+    await db_session.execute(text('ALTER TABLE "user" ADD COLUMN role_id integer'))
+
+    async def create(permission: str) -> int:
+        user = UserSQLFactory()
+        await db_session.flush()
+        await db_session.execute(text("INSERT INTO permission VALUES (1, :permission)"), {"permission": permission})
+        await db_session.execute(text('UPDATE "user" SET role_id = 1 WHERE id = :id'), {"id": user.id})
+        return user.id
+
+    return create
+
+
 @pytest.mark.asyncio(loop_scope="session")
-async def test_should_grant_admin_when_the_user_role_holds_the_admin_permission(db_session, postgres_connection, openfga_client, migration_client):
+async def test_should_grant_admin_when_the_user_role_holds_the_admin_permission(
+    postgres_connection, create_user_with_permission, openfga_client, migration_client
+):
     # Arrange
-    user = UserSQLFactory(admin_user=True)
-    await db_session.flush()
+    user_id = await create_user_with_permission("ADMIN")
 
     # Act
     report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
 
     # Assert
     assert report == {"admins_found": 1, "granted": 1, "already_granted": 0}
-    assert await read_stored_relations(openfga_client) == [(f"user:{user.id}", "admin", "platform:api")]
+    assert await read_stored_relations(openfga_client) == [(f"user:{user_id}", "admin", "platform:api")]
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_should_skip_the_user_when_already_admin(db_session, postgres_connection, openfga_client, migration_client):
+async def test_should_skip_the_user_when_already_admin(postgres_connection, create_user_with_permission, openfga_client, migration_client):
     # Arrange
-    user = UserSQLFactory(admin_user=True)
-    await db_session.flush()
-    await openfga_client.write_tuples([ClientTuple(user=f"user:{user.id}", relation="admin", object="platform:api")])
+    user_id = await create_user_with_permission("ADMIN")
+    await openfga_client.write_tuples([ClientTuple(user=f"user:{user_id}", relation="admin", object="platform:api")])
 
     # Act
     report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
 
     # Assert
     assert report == {"admins_found": 1, "granted": 0, "already_granted": 1}
-    assert await read_stored_relations(openfga_client) == [(f"user:{user.id}", "admin", "platform:api")]
+    assert await read_stored_relations(openfga_client) == [(f"user:{user_id}", "admin", "platform:api")]
 
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_should_not_grant_admin_when_the_user_role_lacks_the_admin_permission(
-    db_session, postgres_connection, openfga_client, migration_client
+    postgres_connection, create_user_with_permission, openfga_client, migration_client
 ):
     # Arrange
-    UserSQLFactory(regular_user=True)
-    await db_session.flush()
+    await create_user_with_permission("READ_METRIC")
 
     # Act
     report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
@@ -88,16 +106,29 @@ async def test_should_not_grant_admin_when_the_user_role_lacks_the_admin_permiss
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_should_write_no_admin_when_dry_run(db_session, postgres_connection, openfga_client, migration_client):
+async def test_should_write_no_admin_when_dry_run(postgres_connection, create_user_with_permission, openfga_client, migration_client):
     # Arrange
-    UserSQLFactory(admin_user=True)
-    await db_session.flush()
+    await create_user_with_permission("ADMIN")
 
     # Act
     report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=True)
 
     # Assert
     assert report == {"admins_found": 1, "granted": 1, "already_granted": 0}
+    assert await read_stored_relations(openfga_client) == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_should_grant_no_admin_when_the_permission_table_does_not_exist(db_session, postgres_connection, openfga_client, migration_client):
+    # Arrange
+    UserSQLFactory()
+    await db_session.flush()
+
+    # Act
+    report = await m001_platform_admins.run(connection=postgres_connection, openfga=migration_client, dry_run=False)
+
+    # Assert
+    assert report == {"admins_found": 0, "granted": 0, "already_granted": 0}
     assert await read_stored_relations(openfga_client) == []
 
 

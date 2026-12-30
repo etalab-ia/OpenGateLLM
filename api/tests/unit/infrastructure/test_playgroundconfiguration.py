@@ -172,4 +172,18 @@ class TestPlansPage:
         # Assert
         assert result.returncode == 0, result.stderr
         assert "plans" not in result.stdout
-        assert "roles" in result.stdout
+        assert "users" in result.stdout
+
+
+class TestDisabledPages:
+    def test_should_ignore_the_removed_roles_page_when_the_file_still_disables_it(self, run_in_playground):
+        # Arrange
+        config = CONFIG_FILE_SSO + "  playground_disabled_pages: [roles, users]\n"
+        program = "import json; from app.core.configuration import configuration; print(json.dumps(configuration.settings.playground_disabled_pages))"
+
+        # Act
+        result = run_in_playground(program, config)
+
+        # Assert
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == ["users"]

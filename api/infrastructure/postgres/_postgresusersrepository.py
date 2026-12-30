@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.domain import SortOrder
 from api.domain.organization.errors import OrganizationNotFoundError
 from api.domain.plan.errors import PlanNotFoundError
-from api.domain.role.errors import RoleNotFoundError
 from api.domain.user import UserRepository
 from api.domain.user.entities import User, UserPage, UserPriority, UserSortField
 from api.domain.user.errors import UserAlreadyExistsError, UserHasProvidersError, UserHasRoutersError, UserNotFoundError
@@ -25,7 +24,6 @@ _USER_COLUMNS = (
     UserTable.sub,
     UserTable.iss,
     UserTable.claims,
-    UserTable.role_id,
     UserTable.plan_id,
     UserTable.organization_id,
     UserTable.expires,
@@ -49,7 +47,6 @@ class PostgresUserRepository(UserRepository):
             sub=row.sub,
             iss=row.iss,
             claims=row.claims,
-            role_id=row.role_id,
             plan_id=row.plan_id,
             organization_id=row.organization_id,
             priority=row.priority,
@@ -71,7 +68,6 @@ class PostgresUserRepository(UserRepository):
         email: str,
         plan_id: int,
         organization_id: int,
-        role_id: int | None = None,
         password: str | None = None,
         name: str | None = None,
         sub: str | None = None,
@@ -79,7 +75,7 @@ class PostgresUserRepository(UserRepository):
         claims: dict[str, Any] | None = None,
         expires: datetime | None = None,
         priority: UserPriority = UserPriority(),
-    ) -> User | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
+    ) -> User | UserAlreadyExistsError | PlanNotFoundError | OrganizationNotFoundError:
         try:
             result = await self.postgres_session.execute(
                 insert(UserTable)
@@ -90,7 +86,6 @@ class PostgresUserRepository(UserRepository):
                     claims=claims,
                     sub=sub,
                     iss=iss,
-                    role_id=role_id,
                     plan_id=plan_id,
                     organization_id=organization_id,
                     expires=expires,
@@ -102,8 +97,6 @@ class PostgresUserRepository(UserRepository):
         except IntegrityError as e:
             if "user_organization_id_fkey" in str(e.orig):
                 return OrganizationNotFoundError(id=organization_id)
-            if "user_role_id_fkey" in str(e.orig):
-                return RoleNotFoundError(id=role_id)
             if "user_plan_id_fkey" in str(e.orig):
                 return PlanNotFoundError(id=plan_id)
             if "ix_user_email" in str(e.orig) or "unique_user_sub_iss" in str(e.orig):
@@ -169,9 +162,7 @@ class PostgresUserRepository(UserRepository):
         return UserPage(total=total, data=[self._row_to_user(row) for row in rows])
 
     @with_lock(namespace="user", key="user.id")
-    async def update_user(
-        self, user: User
-    ) -> User | UserNotFoundError | UserAlreadyExistsError | RoleNotFoundError | PlanNotFoundError | OrganizationNotFoundError:
+    async def update_user(self, user: User) -> User | UserNotFoundError | UserAlreadyExistsError | PlanNotFoundError | OrganizationNotFoundError:
         statement = (
             update(table=UserTable)
             .values(
@@ -181,7 +172,6 @@ class PostgresUserRepository(UserRepository):
                 sub=user.sub,
                 iss=user.iss,
                 claims=user.claims,
-                role_id=user.role_id,
                 plan_id=user.plan_id,
                 organization_id=user.organization_id,
                 expires=user.expires,
@@ -196,8 +186,6 @@ class PostgresUserRepository(UserRepository):
         except IntegrityError as e:
             if "user_organization_id_fkey" in str(e.orig):
                 return OrganizationNotFoundError(id=user.organization_id)
-            if "user_role_id_fkey" in str(e.orig):
-                return RoleNotFoundError(id=user.role_id)
             if "user_plan_id_fkey" in str(e.orig):
                 return PlanNotFoundError(id=user.plan_id)
             if "ix_user_email" in str(e.orig) or "unique_user_sub_iss" in str(e.orig):

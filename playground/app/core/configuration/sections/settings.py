@@ -16,7 +16,6 @@ class PlaygroundPages(StrEnum):
     LIMITS = "limits"
     ORGANIZATIONS = "organizations"
     PLANS = "plans"
-    ROLES = "roles"
     ROUTERS = "routers"
     USAGE = "usage"
     USERS = "users"
@@ -42,6 +41,12 @@ class Settings(ConfigBaseModel):
     playground_reference_url: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^http[s]?://"), Field(default="http://localhost:8000/redoc", description="Reference URL. If not provided, deactivated reference link in the navigation bar.")]  # fmt: off
     playground_documentation_url: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^http[s]?://"), Field(default="https://docs.opengatellm.org", description="Documentation URL. If not provided, deactivated documentation link in the navigation bar.")]  # fmt: off
     playground_sso_access_denied_documentation_url: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^http[s]?://"), Field(default=None, description="URL displayed in the access denied page when SSO access is denied. If not provided, use the documentation URL.")]  # fmt: off
+
+    @field_validator("playground_disabled_pages", mode="before")
+    @classmethod
+    def ignore_the_removed_roles_page(cls, pages: Any) -> Any:
+        # The production guide advised to disable it: a file that still lists it must keep loading.
+        return [page for page in pages if page != "roles"] if isinstance(pages, list) else pages
 
     @model_validator(mode="after")
     def validate_sso_access_denied_documentation_url(cls, value: str | None) -> str | None:

@@ -18,7 +18,7 @@ URL = f"/v1{EndpointRoute.ORGANIZATIONS_ME}"
 class TestRequestLog:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session, openfga_client):
-        self.user = UserSQLFactory(regular_user=True)
+        self.user = UserSQLFactory()
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
         await openfga_client.write_tuples(
             [ClientTuple(user=f"user:{self.user.id}", relation="user", object=f"organization:{self.user.organization_id}")]

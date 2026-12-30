@@ -26,7 +26,7 @@ def mock_get_my_project_use_case(app):
 
 @pytest.fixture
 def member(db_session):
-    return UserSQLFactory(regular_user=True)
+    return UserSQLFactory()
 
 
 @pytest_asyncio.fixture

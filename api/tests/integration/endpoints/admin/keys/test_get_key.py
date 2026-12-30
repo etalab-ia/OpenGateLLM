@@ -18,7 +18,7 @@ URL = f"/v1{EndpointRoute.ADMIN_KEYS}"
 class TestGetKey:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session, grant_platform_admin):
-        self.admin_user = UserSQLFactory(admin_user=True)
+        self.admin_user = UserSQLFactory()
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
         self.key = await create_key(db_session, name="admin_key", user=self.admin_user)
@@ -69,7 +69,7 @@ class TestGetKey:
         assert response.json().get("detail") == expected_detail
 
     async def test_should_return_403_when_the_user_holds_no_permission(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         response = await client.get(
@@ -82,7 +82,7 @@ class TestGetKey:
 
     async def test_should_return_the_key_of_another_user_when_the_user_holds_can_read_key(self, client: AsyncClient, db_session, openfga_client):
         # Arrange
-        reader = UserSQLFactory(regular_user=True)
+        reader = UserSQLFactory()
         reader_key = await create_key(db_session, name="reader_key", user=reader, never_expires=True)
         key = KeySQLFactory(user=UserSQLFactory(), never_expires=True)
         await db_session.flush()

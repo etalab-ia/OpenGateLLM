@@ -2,7 +2,7 @@ from openfga_sdk.client.models import ClientTuple
 from openfga_sdk.models import ReadRequestTupleKey
 import pytest
 
-from api.domain.authorization.entities import AuthorizationObject, PlatformRelation
+from api.domain.authorization.entities import PlatformRelation
 from api.domain.user.entities import PlatformAccess, PlatformPermission
 from api.infrastructure.openfga import OpenFgaUserAuthorization
 
@@ -40,33 +40,6 @@ async def test_should_deny_when_the_user_is_not_platform_admin(user_authorizatio
 
     # Assert
     assert allowed is False
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_should_make_the_user_platform_admin_when_granting(user_authorization, authorization_client):
-    # Act
-    await user_authorization.grant_platform_admin(user_id=NON_ADMIN_ID)
-
-    # Assert
-    assert await authorization_client.check(AuthorizationObject.user(NON_ADMIN_ID), PlatformRelation.ADMIN, AuthorizationObject.platform())
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_should_remove_platform_admin_when_revoking(user_authorization, authorization_client, platform_admin_id):
-    # Act
-    await user_authorization.revoke_platform_admin(user_id=platform_admin_id)
-
-    # Assert
-    assert not await authorization_client.check(AuthorizationObject.user(platform_admin_id), PlatformRelation.ADMIN, AuthorizationObject.platform())
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_should_not_raise_when_revoking_a_user_who_is_not_platform_admin(user_authorization, authorization_client):
-    # Act
-    await user_authorization.revoke_platform_admin(user_id=NON_ADMIN_ID)
-
-    # Assert
-    assert not await authorization_client.check(AuthorizationObject.user(NON_ADMIN_ID), PlatformRelation.ADMIN, AuthorizationObject.platform())
 
 
 async def read_platform_relations(openfga_client, user_id: int) -> set[str]:

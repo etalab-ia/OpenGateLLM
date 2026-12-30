@@ -42,7 +42,7 @@ def repository(db_session):
 class TestCreateProvider:
     async def test_create_provider_should_return_created_provider(self, repository, db_session):
         # Arrange
-        user = UserSQLFactory(admin_user=True)
+        user = UserSQLFactory()
         router = RouterSQLFactory(user=user, type=RouterType.TEXT_GENERATION)
         await db_session.flush()
 
@@ -72,7 +72,7 @@ class TestCreateProvider:
 
     async def test_create_provider_should_return_provider_already_exists_when_same_url_name_and_router_are_used(self, repository, db_session):
         # Arrange
-        user = UserSQLFactory(admin_user=True)
+        user = UserSQLFactory()
         router = RouterSQLFactory(user=user, type=RouterType.TEXT_GENERATION)
         ProviderSQLFactory(type=ProviderType.ALBERT, url="http://test.com/", model_name="duplicate-provider", router=router)
         await db_session.flush()

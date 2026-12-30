@@ -51,7 +51,7 @@ The `db-migrate` service of `compose.example.yml` runs, in order and stopping at
 
 The `api` service waits for `db-migrate` to complete successfully. `scripts/startup_api.sh` still runs `setup_openfga.sh`, a no-op when the model is unchanged, so a deployment that does not run `db-migrate` keeps working.
 
-Every migration is idempotent and non-destructive: no ledger is kept, every deployment re-runs all of them at the cost of one `check` per row, and a second run writes nothing (`granted=0`). The source rows are never deleted, and no Alembic contract may drop a table or column a migration still reads.
+Every migration is idempotent and non-destructive: no ledger is kept, every deployment re-runs all of them at the cost of one `check` per row, and a second run writes nothing (`granted=0`). The source rows are never deleted, and no Alembic contract may drop a table or column a migration still reads. The one exception is the removal of the roles ([#1789](https://github.com/etalab-ia/OpenGateLLM/issues/1789)), which drops the `permission` table `m001_platform_admins` reads: the release notes require running the migrations on the previous release first, and `m001` does nothing when the table is missing.
 
 ### 4. Lifetime
 

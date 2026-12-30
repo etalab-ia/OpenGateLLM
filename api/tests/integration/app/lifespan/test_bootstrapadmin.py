@@ -6,7 +6,6 @@ from sqlalchemy import func, select
 
 from api.infrastructure.configuration import Configuration, Dependencies, Settings
 from api.infrastructure.openfga import OpenFgaAuthorizationClient, OpenFgaBootstrapAuthorization
-from api.infrastructure.postgres.models import Role as RoleTable
 from api.infrastructure.postgres.models import User as UserTable
 from api.lifespan import bootstrap_admin
 from api.tests.integration.factories.sql import UserSQLFactory
@@ -66,22 +65,17 @@ def bootstrap_authorization(openfga_client) -> Iterator[OpenFgaBootstrapAuthoriz
 
 @pytest.mark.asyncio(loop_scope="session")
 class TestBootstrapAdminOnDatabaseAndStore:
-    async def test_should_create_the_admin_without_any_role_when_database_and_store_are_empty(
-        self, bootstrap_configuration, db_session, bootstrap_authorization
-    ):
+    async def test_should_create_the_admin_when_database_and_store_are_empty(self, bootstrap_configuration, db_session, bootstrap_authorization):
         # Act
         user_id = await bootstrap_admin(configuration=bootstrap_configuration, postgres_session=db_session)
 
         # Assert
-        user = (await db_session.execute(select(UserTable.email, UserTable.role_id).where(UserTable.id == user_id))).one()
-        assert user.email == ADMIN_USERNAME
-        assert user.role_id is None
-        assert await db_session.scalar(select(func.count()).select_from(RoleTable)) == 0
+        assert await db_session.scalar(select(UserTable.email).where(UserTable.id == user_id)) == ADMIN_USERNAME
         assert await bootstrap_authorization.get_platform_admin_ids() == [user_id]
 
     async def test_should_change_nothing_when_the_store_holds_an_admin(self, bootstrap_configuration, db_session, bootstrap_authorization):
         # Arrange
-        admin = UserSQLFactory(regular_user=True)
+        admin = UserSQLFactory()
         await db_session.flush()
         await bootstrap_authorization.grant_platform_admin(user_id=admin.id)
 

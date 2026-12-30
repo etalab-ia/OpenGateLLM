@@ -39,11 +39,6 @@ class PlatformRelation(StrEnum):
     CAN_UPDATE_ROUTER = "can_update_router"
     CAN_DELETE_ROUTER = "can_delete_router"
 
-    CAN_CREATE_ROLE = "can_create_role"
-    CAN_READ_ROLE = "can_read_role"
-    CAN_UPDATE_ROLE = "can_update_role"
-    CAN_DELETE_ROLE = "can_delete_role"
-
     CAN_CREATE_PLAN = "can_create_plan"
     CAN_READ_PLAN = "can_read_plan"
     CAN_UPDATE_PLAN = "can_update_plan"

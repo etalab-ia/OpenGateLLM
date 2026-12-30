@@ -18,7 +18,14 @@ _ADMIN_USER_IDS = """
 """
 
 
+# The table goes with the roles: it is missing on a fresh install, and once the Alembic upgrade dropped it.
+_PERMISSION_TABLE_EXISTS = "SELECT to_regclass('permission') IS NOT NULL"
+
+
 async def run(connection: asyncpg.Connection, openfga: OpenFgaMigrationClient, dry_run: bool) -> dict[str, int]:
+    if not await connection.fetchval(_PERMISSION_TABLE_EXISTS):
+        return {"admins_found": 0, "granted": 0, "already_granted": 0}
+
     rows = await connection.fetch(_ADMIN_USER_IDS)
 
     granted, already_granted = 0, 0

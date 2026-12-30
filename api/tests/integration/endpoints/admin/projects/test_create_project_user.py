@@ -49,7 +49,7 @@ class TestCreateProjectUser:
     ):
         # Arrange
         project = ProjectSQLFactory()
-        new_user = UserSQLFactory(regular_user=True, organization=project.organization)
+        new_user = UserSQLFactory(organization=project.organization)
         await db_session.flush()
         await grant_platform_admin(admin_user.id)
 
@@ -75,7 +75,7 @@ class TestCreateProjectUser:
     async def test_should_return_403_when_the_user_is_not_platform_admin(self, client: AsyncClient, db_session):
         # Arrange
         project = ProjectSQLFactory()
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act

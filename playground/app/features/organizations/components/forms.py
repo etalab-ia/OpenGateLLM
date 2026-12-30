@@ -36,7 +36,7 @@ def organization_create_form_fields() -> rx.Component:
 
 
 def organization_create_form() -> rx.Component:
-    """Form to create a new role."""
+    """Form to create a new organization."""
     return entity_create_form(
         state=OrganizationsState,
         title="Create new organization",

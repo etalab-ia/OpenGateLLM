@@ -8,7 +8,6 @@ from api.infrastructure.postgres import PostgresAuthenticatedUserQuery
 from api.tests.integration.factories.sql import (
     PlanPolicySQLFactory,
     PlanSQLFactory,
-    RoleSQLFactory,
     RouterSQLFactory,
     UserSQLFactory,
 )
@@ -42,16 +41,15 @@ class TestGetAuthenticatedUserById:
         assert result.policies == [PlanPolicy(router_id=router.id, tpm=100, tpd=None, rpm=10, rpd=0)]
         assert result.priority == UserPriority(2)
 
-    async def test_should_return_different_limits_when_same_role_different_plans(self, query, db_session):
+    async def test_should_return_different_limits_when_users_have_different_plans(self, query, db_session):
         # Arrange
-        role = RoleSQLFactory()
         router = RouterSQLFactory()
         plan_a = PlanSQLFactory()
         plan_b = PlanSQLFactory()
         PlanPolicySQLFactory(plan=plan_a, router=router, tpm=100, tpd=100, rpm=100, rpd=100)
         PlanPolicySQLFactory(plan=plan_b, router=router, tpm=200, tpd=200, rpm=200, rpd=200)
-        user_a = UserSQLFactory(role=role, plan=plan_a)
-        user_b = UserSQLFactory(role=role, plan=plan_b)
+        user_a = UserSQLFactory(plan=plan_a)
+        user_b = UserSQLFactory(plan=plan_b)
         await db_session.flush()
 
         # Act
@@ -108,18 +106,6 @@ class TestGetAuthenticatedUserById:
         assert len(result.policies) == 2
         assert result.policy_for(router_a.id) == PlanPolicy(router_id=router_a.id, tpm=1, tpd=2, rpm=3, rpd=4)
         assert result.policy_for(router_b.id) == PlanPolicy(router_id=router_b.id, tpm=5, tpd=6, rpm=7, rpd=8)
-
-    async def test_should_not_read_the_admin_from_the_role_permissions(self, query, db_session):
-        # Arrange
-        user = UserSQLFactory(admin_user=True)
-        await db_session.flush()
-
-        # Act
-        result = await query.get_user_by_id(user_id=user.id)
-
-        # Assert
-        assert isinstance(result, AuthenticatedUserView)
-        assert result.is_admin is False
 
     async def test_should_return_user_not_found_when_id_does_not_exist(self, query, db_session):
         # Act

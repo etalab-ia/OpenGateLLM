@@ -27,7 +27,7 @@ def _valid_body(user_id: int, **overrides) -> dict:
 class TestCreateKey:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session, grant_platform_admin):
-        self.admin_user = UserSQLFactory(admin_user=True)
+        self.admin_user = UserSQLFactory()
         await db_session.flush()
         await grant_platform_admin(self.admin_user.id)
         self.target_user = UserSQLFactory()
@@ -91,7 +91,7 @@ class TestCreateKey:
         assert response.json().get("detail") == expected_detail
 
     async def test_should_return_403_when_the_user_holds_no_permission(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         response = await client.post(
@@ -105,7 +105,7 @@ class TestCreateKey:
 
     async def test_should_create_the_key_when_a_user_without_permission_targets_themselves(self, client: AsyncClient, db_session):
         # Arrange
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         # Act

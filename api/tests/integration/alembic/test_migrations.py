@@ -11,17 +11,14 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 import yaml
 
-from api.domain.role.entities import PermissionType
 from api.infrastructure.postgres.models import Base
 from api.tests.integration.factories.sql import (
     KeySQLFactory,
-    PermissionSQLFactory,
     PlanPolicySQLFactory,
     PlanSQLFactory,
     ProjectSQLFactory,
     ProjectUserSQLFactory,
     ProviderSQLFactory,
-    RoleSQLFactory,
     RouterAliasSQLFactory,
     RouterSQLFactory,
     UsageSQLFactory,
@@ -226,7 +223,7 @@ def test_should_give_every_user_the_plan_of_their_role_when_upgrading(alembic_co
             )
 
     # Act
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "7f4b2d9c6e13")
 
     # Assert
     with empty_database.begin() as connection:
@@ -288,14 +285,13 @@ def test_should_bound_the_priority_and_reset_it_when_users_already_have_one(alem
 
 def test_should_refill_the_role_limits_from_the_plan_named_like_the_role_when_dropping_the_limit_table_is_rolled_back(alembic_config, empty_database):
     # Arrange
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "7f4b2d9c6e13")
     with Session(empty_database) as session, bind_sql_factories(session):
         router = RouterSQLFactory(name="router_1")
-        role = RoleSQLFactory(name="role_a")
+        role_id = session.scalar(text("INSERT INTO role (name) VALUES ('role_a') RETURNING id"))
         PlanPolicySQLFactory(plan=PlanSQLFactory(name="role_a"), router=router, tpm=100, tpd=None, rpm=10, rpd=0)
         PlanPolicySQLFactory(plan=PlanSQLFactory(name="not_a_role"), router=router)
         session.commit()
-        role_id = role.id
 
     # Act
     command.downgrade(alembic_config, "b4d17c9e2f60")
@@ -316,10 +312,12 @@ def test_should_refill_the_role_limits_from_the_plan_named_like_the_role_when_dr
 
 def test_should_give_a_role_without_permissions_to_the_users_without_one_when_the_nullable_role_is_rolled_back(alembic_config, empty_database):
     # Arrange
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "7f4b2d9c6e13")
     with Session(empty_database) as session, bind_sql_factories(session):
-        UserSQLFactory(email="with-role@test", role=RoleSQLFactory(name="role_a"))
-        UserSQLFactory(email="without-role@test", role=None)
+        UserSQLFactory(email="with-role@test")
+        UserSQLFactory(email="without-role@test")
+        session.execute(text("INSERT INTO role (name) VALUES ('role_a')"))
+        session.execute(text("UPDATE \"user\" SET role_id = (SELECT id FROM role) WHERE email = 'with-role@test'"))
         session.commit()
 
     # Act
@@ -331,6 +329,31 @@ def test_should_give_a_role_without_permissions_to_the_users_without_one_when_th
         permissions = connection.execute(text("SELECT count(*) FROM permission")).scalar()
     assert roles == {"with-role@test": "role_a", "without-role@test": "without_role"}
     assert permissions == 0
+
+
+def test_should_give_every_user_one_role_without_permissions_when_dropping_the_roles_is_rolled_back(alembic_config, empty_database):
+    # Arrange
+    command.upgrade(alembic_config, "7f4b2d9c6e13")
+    with Session(empty_database) as session, bind_sql_factories(session):
+        UserSQLFactory(email="admin@test")
+        UserSQLFactory(email="without-role@test")
+        role_id = session.scalar(text("INSERT INTO role (name) VALUES ('admin') RETURNING id"))
+        session.execute(text("INSERT INTO permission (role_id, permission) VALUES (:role, 'ADMIN'), (:role, 'READ_METRIC')"), {"role": role_id})
+        session.execute(text("UPDATE \"user\" SET role_id = :role WHERE email = 'admin@test'"), {"role": role_id})
+        session.commit()
+    command.upgrade(alembic_config, "c4a81e6f0b27")
+
+    # Act
+    command.downgrade(alembic_config, "7f4b2d9c6e13")
+
+    # Assert
+    with empty_database.connect() as connection:
+        roles = dict(connection.execute(text('SELECT u.email, role.name FROM "user" u JOIN role ON role.id = u.role_id')).all())
+        permissions = connection.execute(text("SELECT count(*) FROM permission")).scalar()
+    assert roles == {"admin@test": "without_role", "without-role@test": "without_role"}
+    assert permissions == 0
+
+    command.upgrade(alembic_config, "c4a81e6f0b27")
 
 
 def test_should_match_the_models_and_downgrade_with_rows(alembic_config, empty_database):
@@ -352,8 +375,6 @@ def _insert_a_row_in_every_table(engine: Engine) -> None:
         provider = ProviderSQLFactory(router=router)
         RouterAliasSQLFactory(router=router)
         ProjectUserSQLFactory(project=ProjectSQLFactory(organization=user.organization), user=user)
-        for permission in PermissionType:
-            PermissionSQLFactory(role=user.role, permission=permission)
         PlanPolicySQLFactory(plan=PlanSQLFactory(), router=router)
         UsageSQLFactory(user=user, key_id=key.id, router_id=router.id, provider_id=provider.id)
         session.commit()

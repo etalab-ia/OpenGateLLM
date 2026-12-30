@@ -7,7 +7,6 @@ from sqlalchemy.types import JSON
 
 from api.domain.project.entities import ProjectUserRole
 from api.domain.provider.entities import HostingZone, ProviderType
-from api.domain.role.entities import PermissionType
 from api.domain.router.entities import RouterType
 from api.domain.user.entities import DEFAULT_USER_PRIORITY, HIGHEST_USER_PRIORITY, LOWEST_USER_PRIORITY
 from api.infrastructure.configuration import DEFAULT_TIMEOUT
@@ -67,31 +66,6 @@ class Usage(Base):
     provider: Mapped[Optional["Provider"]] = relationship(back_populates="usage")
 
 
-class Role(Base):
-    __tablename__ = "role"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(unique=True, index=True)
-    created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
-    updated: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now(), onupdate=func.now())
-
-    user: Mapped[list["User"]] = relationship(back_populates="role", passive_deletes=True)
-    permissions: Mapped[list["Permission"]] = relationship(back_populates="role", cascade="all, delete-orphan", passive_deletes=True)
-
-
-class Permission(Base):
-    __tablename__ = "permission"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    role_id: Mapped[int] = mapped_column(ForeignKey(column="role.id", ondelete="CASCADE"))
-    permission: Mapped[PermissionType]
-    created: Mapped[dt.datetime] = mapped_column(UtcDateTime, insert_default=func.now())
-
-    role: Mapped["Role"] = relationship(back_populates="permissions")
-
-    __table_args__ = (UniqueConstraint("role_id", "permission", name="unique_permission_per_role"),)
-
-
 class Plan(Base):
     __tablename__ = "plan"
 
@@ -134,7 +108,6 @@ class User(Base):
     sub: Mapped[str | None]
     iss: Mapped[str | None]
     claims: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=True)
-    role_id: Mapped[int | None] = mapped_column(ForeignKey(column="role.id", ondelete="RESTRICT"))
     plan_id: Mapped[int] = mapped_column(ForeignKey(column="plan.id", ondelete="RESTRICT"))
     organization_id: Mapped[int] = mapped_column(ForeignKey(column="organization.id", ondelete="RESTRICT"))
     expires: Mapped[dt.datetime | None] = mapped_column(UtcDateTime)
@@ -144,7 +117,6 @@ class User(Base):
 
     usage: Mapped[list["Usage"]] = relationship(back_populates="user", passive_deletes=True)
     key: Mapped[list["Key"]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
-    role: Mapped["Role | None"] = relationship(back_populates="user", passive_deletes=True)
     plan: Mapped["Plan"] = relationship(back_populates="user", passive_deletes=True)
     organization: Mapped["Organization"] = relationship(back_populates="user", passive_deletes=True)
     router: Mapped[list["Router"]] = relationship(back_populates="user", passive_deletes=True)

@@ -32,7 +32,7 @@ class TestGetHealthModels:
     async def setup(self, db_session, grant_platform_admin):
         self.user = UserSQLFactory(name="Alice", email="alice@example.com")
         self.key = await create_key(db_session, name="user_key", user=self.user)
-        self.router_owner = UserSQLFactory(name="Bob", email="bob@example.com", admin_user=True)
+        self.router_owner = UserSQLFactory(name="Bob", email="bob@example.com")
         await db_session.flush()
         await grant_platform_admin(self.router_owner.id)
 

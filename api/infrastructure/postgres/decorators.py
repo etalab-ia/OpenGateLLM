@@ -18,7 +18,7 @@ def with_lock(namespace: str, key: str) -> Callable:
     would commit right after the lock statement and release the lock before the method even runs, so
     the decorator refuses it rather than silently dropping the mutual exclusion.
 
-    :param namespace: Prefix scoping the lock across tables (e.g. ``"role"``, ``"user"``).
+    :param namespace: Prefix scoping the lock across tables (e.g. ``"plan"``, ``"user"``).
     :param key: Name of a parameter of the wrapped method whose value will be used as the lock key.
         Dotted paths are supported to access an attribute of the argument (e.g. ``"user.id"``).
 

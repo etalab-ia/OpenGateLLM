@@ -29,7 +29,7 @@ def organization(db_session):
 
 @pytest.fixture
 def member(db_session, organization):
-    return UserSQLFactory(regular_user=True, organization=organization)
+    return UserSQLFactory(organization=organization)
 
 
 @pytest_asyncio.fixture

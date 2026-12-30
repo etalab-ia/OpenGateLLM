@@ -19,7 +19,7 @@ URL = f"/v1{EndpointRoute.ME}"
 class TestUpdateMeInfo:
     @pytest_asyncio.fixture(autouse=True)
     async def setup(self, db_session):
-        self.user = UserSQLFactory(regular_user=True, name="Original Name", email="original@example.com")
+        self.user = UserSQLFactory(name="Original Name", email="original@example.com")
         self.key = await create_key(db_session, name="user_key", user=self.user, never_expires=True)
 
     async def test_happy_path(self, client: AsyncClient, db_session):
@@ -140,7 +140,7 @@ class TestUpdateMeInfo:
         assert response.json().get("detail") == expected_detail
 
     async def test_rejects_expired_user(self, client: AsyncClient, db_session):
-        expired_user = UserSQLFactory(role=self.user.role, expires=datetime.now(tz=UTC) - timedelta(days=1))
+        expired_user = UserSQLFactory(expires=datetime.now(tz=UTC) - timedelta(days=1))
         key = await create_key(db_session, name="expired_user_key", user=expired_user, never_expires=True)
         response = await client.patch(
             url=URL, headers={"Authorization": f"Bearer {key.value}"}, json={"email": expired_user.email, "name": "New Name"}

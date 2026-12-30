@@ -73,7 +73,7 @@ class TestGetOrganizations:
         assert [organization["id"] for organization in data["data"]] == [matching.id]
 
     async def test_should_return_403_when_the_user_cannot_read_organizations(self, client: AsyncClient, db_session):
-        regular_user = UserSQLFactory(regular_user=True)
+        regular_user = UserSQLFactory()
         key = await create_key(db_session, name="regular_user_key", user=regular_user, never_expires=True)
 
         response = await client.get(

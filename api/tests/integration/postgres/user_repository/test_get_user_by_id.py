@@ -3,7 +3,7 @@ import pytest
 from api.domain.user.entities import User
 from api.domain.user.errors import UserNotFoundError
 from api.infrastructure.postgres import PostgresUserRepository
-from api.tests.integration.factories.sql import OrganizationSQLFactory, RoleSQLFactory, UserSQLFactory
+from api.tests.integration.factories.sql import OrganizationSQLFactory, UserSQLFactory
 
 
 @pytest.fixture
@@ -15,9 +15,8 @@ def repository(db_session):
 class TestGetUserById:
     async def test_returns_user_when_it_exists(self, repository, db_session):
         # Arrange
-        role = RoleSQLFactory()
         organization = OrganizationSQLFactory()
-        user = UserSQLFactory(role=role, organization=organization)
+        user = UserSQLFactory(organization=organization)
         await db_session.flush()
 
         # Act
@@ -27,7 +26,6 @@ class TestGetUserById:
         assert isinstance(result, User)
         assert result.id == user.id
         assert result.email == user.email
-        assert result.role_id == role.id
         assert result.plan_id == user.plan_id
         assert result.organization_id == organization.id
 

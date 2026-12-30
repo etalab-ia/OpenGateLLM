@@ -35,7 +35,7 @@ def mock_delete_my_project_user_use_case(app):
 
 @pytest.fixture
 def member(db_session):
-    return UserSQLFactory(regular_user=True)
+    return UserSQLFactory()
 
 
 @pytest_asyncio.fixture
@@ -51,7 +51,7 @@ class TestDeleteProjectUser:
     ):
         # Arrange
         project = ProjectSQLFactory()
-        target = UserSQLFactory(role=member.role, organization=project.organization)
+        target = UserSQLFactory(organization=project.organization)
         ProjectUserSQLFactory(project=project, user=target, role=ProjectUserRole.USER)
         await db_session.flush()
         requester_tuples = {
@@ -96,7 +96,7 @@ class TestDeleteProjectUser:
     async def test_should_return_404_when_the_user_is_not_in_the_project(self, client: AsyncClient, db_session, openfga_client, member, member_key):
         # Arrange
         project = ProjectSQLFactory()
-        outsider = UserSQLFactory(role=member.role, organization=project.organization)
+        outsider = UserSQLFactory(organization=project.organization)
         await db_session.flush()
         await openfga_client.write_tuples([ClientTuple(user=f"user:{member.id}", relation="admin", object=f"project:{project.id}")])
 
@@ -110,7 +110,7 @@ class TestDeleteProjectUser:
     async def test_should_return_409_when_the_project_is_the_default_one(self, client: AsyncClient, db_session, openfga_client, member, member_key):
         # Arrange
         project = ProjectSQLFactory(default=True)
-        target = UserSQLFactory(role=member.role, organization=project.organization)
+        target = UserSQLFactory(organization=project.organization)
         ProjectUserSQLFactory(project=project, user=target)
         await db_session.flush()
         await openfga_client.write_tuples([ClientTuple(user=f"user:{member.id}", relation="admin", object=f"project:{project.id}")])

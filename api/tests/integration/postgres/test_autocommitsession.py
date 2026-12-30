@@ -164,7 +164,7 @@ async def seed_forward_auth(probe_engine, scenario, grant_platform_admin):
     seed_factory = async_sessionmaker(probe_engine, class_=AsyncSession, expire_on_commit=False)
     async with seed_factory() as seed_session:
         with bind_sql_factories(seed_session):
-            admin = sql_factories.UserSQLFactory(admin_user=True)
+            admin = sql_factories.UserSQLFactory()
             await seed_session.flush()
             await grant_platform_admin(admin.id)
             key = await create_key(seed_session, user=admin, name="forward_probe_key")
